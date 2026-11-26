@@ -1,0 +1,159 @@
+import { createServer } from 'node:http';
+import { randomBytes, randomUUID } from 'node:crypto';
+
+const pathPrefix = '/local/v1/tenant-accounts/';
+const usernamePattern = /^[a-z0-9][a-z0-9._-]{3,31}$/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function generatePassword() {
+  return randomBytes(18).toString('base64url');
+}
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function readJson(request) {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) {
+    throw new RequestError(415, 'JSON 요청이 필요합니다.');
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 4096) throw new RequestError(413, '요청 크기가 너무 큽니다.');
+    chunks.push(chunk);
+  }
+  try {
+    const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid body');
+    return data;
+  } catch {
+    throw new RequestError(400, '요청 내용을 확인해 주세요.');
+  }
+}
+
+function send(response, status, data) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  response.end(JSON.stringify(data));
+}
+
+export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, serviceToken }) {
+  const browserOrigins = new Set([appOrigin, appOrigin.replace('127.0.0.1', 'localhost')]);
+  const loginAttempts = new Map();
+  let windowStart = 0;
+  let loginCount = 0;
+
+  async function call(url, method, body, bearer) {
+    const headers = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (bearer) headers.Authorization = bearer;
+    const response = await fetch(url, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: 'error', signal: AbortSignal.timeout(8000),
+    });
+    return { ok: response.ok, data: await response.json().catch(() => null), status: response.status };
+  }
+
+  function admin(path, method, body) {
+    return call(`${authOrigin}/admin/users${path}`, method, body, `Bearer ${serviceToken()}`);
+  }
+
+  function db(name, body) {
+    return call(`${restOrigin}/rpc/${name}`, 'POST', body, `Bearer ${serviceToken()}`);
+  }
+
+  function requireDatabaseSuccess(result) {
+    if (result.ok) return result.data;
+    if (result.data?.code === '42501') throw new RequestError(403, '이 계약에 접근할 권한이 없습니다.');
+    if (result.data?.code === '23505') throw new RequestError(409, '이미 사용 중인 아이디이거나 계약에 연결된 계정이 있습니다.');
+    if (result.data?.code === 'P0001') throw new RequestError(409, result.data.message);
+    throw new RequestError(503, '계정 정보를 확인하지 못했습니다. 다시 시도해 주세요.');
+  }
+
+  async function getLandlord(bearer) {
+    if (typeof bearer !== 'string' || !/^Bearer [\w.-]+$/i.test(bearer)) throw new RequestError(401, '임대인 계정으로 로그인해 주세요.');
+    const { ok, data } = await call(`${authOrigin}/user`, 'GET', undefined, bearer);
+    if (!ok || !uuidPattern.test(data?.id ?? '') || data.app_metadata?.managed_tenant === true) {
+      throw new RequestError(401, '임대인 계정으로 로그인해 주세요.');
+    }
+    return data.id;
+  }
+
+  async function login(username, password) {
+    const now = Date.now();
+    if (now - windowStart >= 60_000) {
+      windowStart = now;
+      loginCount = 0;
+      loginAttempts.clear();
+    }
+    const attempts = loginAttempts.get(username) ?? 0;
+    if (loginCount >= 180 || attempts >= 10) throw new RequestError(429, '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+    loginCount += 1;
+    loginAttempts.set(username, attempts + 1);
+    const email = requireDatabaseSuccess(await db('tenant_account_login_identity', { p_username: username }));
+    const { ok, data, status } = await call(`${authOrigin}/token?grant_type=password`, 'POST', {
+      email: email ?? 'unknown-account@tenant.housemanager.invalid', password,
+    });
+    if (status === 429) throw new RequestError(429, '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+    if (!email || !ok || typeof data?.access_token !== 'string' || typeof data.refresh_token !== 'string') {
+      throw new RequestError(401, '아이디 또는 비밀번호가 올바르지 않습니다.');
+    }
+    loginAttempts.delete(username);
+    return { access_token: data.access_token, refresh_token: data.refresh_token };
+  }
+
+  async function issue(target) {
+    const username = `hm-${randomBytes(8).toString('hex')}`;
+    const password = generatePassword();
+    requireDatabaseSuccess(await db('tenant_account_owner_target', { ...target, p_username: username }));
+    const email = `${randomUUID()}@tenant.housemanager.invalid`;
+    const { ok, data } = await admin('', 'POST', {
+      email, password, email_confirm: true,
+      app_metadata: { managed_tenant: true, managed_contract: target.p_contract, managed_username: username },
+      user_metadata: { portal_role: 'tenant' },
+    });
+    if (!ok || !uuidPattern.test(data?.id ?? '')) throw new RequestError(503, '세입자 계정을 만들지 못했습니다. 다시 시도해 주세요.');
+    const linked = await db('tenant_account_bind', { ...target, p_username: username, p_tenant: data.id });
+    if (!linked.ok && ['42501', '23505', 'P0001', '23503'].includes(linked.data?.code)) {
+      // PostgreSQL rejected and rolled back the link, so only this new unused Auth user can be discarded.
+      await admin(`/${data.id}`, 'DELETE').catch(() => null);
+    }
+    requireDatabaseSuccess(linked);
+    return { username, password };
+  }
+
+  return createServer({ requestTimeout: 15_000 }, async (request, response) => {
+    try {
+      const operation = request.url?.startsWith(pathPrefix) ? request.url.slice(pathPrefix.length) : '';
+      if (request.method !== 'POST' || !['login', 'issue', 'reset'].includes(operation)) throw new RequestError(404, '요청 경로를 찾을 수 없습니다.');
+      if (request.headers.origin && !browserOrigins.has(request.headers.origin)) throw new RequestError(403, '이 주소에서 요청할 수 없습니다.');
+      const data = await readJson(request);
+      if (operation === 'login') {
+        const username = typeof data.username === 'string' ? data.username.trim().toLowerCase() : '';
+        if (!usernamePattern.test(username) || typeof data.password !== 'string' || !data.password || Buffer.byteLength(data.password) > 72) {
+          throw new RequestError(400, '아이디 또는 비밀번호가 올바르지 않습니다.');
+        }
+        return send(response, 200, await login(username, data.password));
+      }
+      const actor = await getLandlord(request.headers.authorization);
+      if (typeof data.contractId !== 'string' || !uuidPattern.test(data.contractId)) throw new RequestError(400, '계약을 확인해 주세요.');
+      const target = { p_actor: actor, p_contract: data.contractId };
+      if (operation === 'issue') return send(response, 201, await issue(target));
+      const id = requireDatabaseSuccess(await db('tenant_account_owner_target', { ...target, p_username: null }));
+      if (!uuidPattern.test(id ?? '')) throw new RequestError(409, '발급받은 세입자 계정을 찾을 수 없습니다.');
+      const password = generatePassword();
+      const reset = await admin(`/${id}`, 'PUT', { password });
+      if (!reset.ok) throw new RequestError(503, '비밀번호를 변경하지 못했습니다. 다시 시도해 주세요.');
+      send(response, 200, { password });
+    } catch (error) {
+      if (!response.destroyed) {
+        if (error instanceof RequestError) send(response, error.status, { message: error.message });
+        else send(response, 503, { message: '계정 서비스에 연결하지 못했습니다. 다시 시도해 주세요.' });
+      }
+    }
+  });
+}

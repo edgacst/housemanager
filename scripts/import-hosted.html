@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>하우스매니저 기존 데이터 가져오기</title>
+    <style>
+      body{font:16px system-ui,sans-serif;background:#f8fafc;color:#172554;margin:0;padding:24px}
+      main{background:white;border:1px solid #dbe3ef;border-radius:16px;padding:24px;max-width:480px;margin:32px auto}
+      h1{font-size:24px;margin:0} p{line-height:1.55} label{display:block;margin-top:12px;font-weight:600}
+      input{box-sizing:border-box;width:100%;padding:10px;margin-top:4px;border-radius:8px;border:1px solid #a3b4cf}
+      button{margin-top:14px;padding:10px 14px;border:0;border-radius:8px;background:#1d4ed8;color:white;font-weight:700}
+      button:disabled{opacity:.65} #status{white-space:pre-line}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>기존 데이터 가져오기</h1>
+      <p>기존 하우스매니저 계정의 기록을 이 PC에 복사합니다.</p>
+      <p id="status" role="status">연결 확인 중입니다.</p>
+      <form id="login" hidden>
+        <label>이메일<input type="email" name="email" required autocomplete="username" /></label>
+        <label>비밀번호<input type="password" name="password" required autocomplete="current-password" /></label>
+        <button type="submit">로그인하고 가져오기</button>
+      </form>
+      <button type="button" id="recover" hidden>비밀번호 찾기</button>
+      <form id="recovery-email" hidden>
+        <label>가입 이메일<input type="email" name="email" required autocomplete="username" /></label>
+        <button type="submit">재설정 메일 보내기</button>
+        <button type="button" id="login-again">기존 로그인 화면</button>
+      </form>
+      <form id="recovery-proof" hidden>
+        <p>메일의 비밀번호 재설정 버튼을 우클릭해 링크 주소를 복사하세요. 숫자 코드가 왔다면 코드를 입력하세요.</p>
+        <label>재설정 링크 또는 코드<input type="text" name="proof" required autocomplete="off" spellcheck="false" /></label>
+        <button type="submit">재설정 확인</button>
+        <button type="button" id="resend">메일 다시 요청</button>
+      </form>
+      <form id="recovery-password" hidden>
+        <label>새 비밀번호<input type="password" name="password" required minlength="6" autocomplete="new-password" /></label>
+        <label>새 비밀번호 확인<input type="password" name="repeat" required minlength="6" autocomplete="new-password" /></label>
+        <button type="submit">새 비밀번호 저장하고 가져오기</button>
+      </form>
+      <a id="back" href="/" hidden>로컬 하우스매니저 열기</a>
+    </main>
+    <script type="module" src="./import-hosted-client.mjs"></script>
+  </body>
+</html>

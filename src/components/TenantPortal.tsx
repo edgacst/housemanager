@@ -1,0 +1,212 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Building2, LogOut } from 'lucide-react';
+import { Button, Field, Input, Select, Textarea } from '@/components/forms';
+import { DeviceNotifications } from '@/components/DeviceNotifications';
+import { expectedMonthly, monthlyDueDate, receivedAmount } from '@/lib/billing';
+import { contractCoversMonth } from '@/lib/contracts';
+import { signOutWithDevicePush } from '@/lib/devicePush';
+import { formatDate, formatKRW, todayISO } from '@/lib/format';
+import { portalPaths } from '@/lib/portalEntry';
+import { supabase } from '@/lib/supabase';
+import { repairStatuses, type PortalContract } from '@/lib/tenantPortal';
+
+const paymentLabels = { paid: '완납', partial: '일부납', unpaid: '미납' };
+
+export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
+  showLandlordLink: boolean;
+  managed: boolean;
+  onContractLinked: () => void;
+}) {
+  const [contracts, setContracts] = useState<PortalContract[] | null>(null);
+  const [selected, setSelected] = useState('');
+  const [invite, setInvite] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('invite')?.trim() ?? '');
+  const [loadingError, setLoadingError] = useState('');
+  const [inviteError, setInviteError] = useState('');
+  const [claiming, setClaiming] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoadingError('');
+    const { data, error } = await supabase.rpc('tenant_portal_overview');
+    if (error) {
+      setContracts(null);
+      setLoadingError('계약과 납부 내역을 불러오지 못했습니다.');
+      return;
+    }
+    setContracts(data as PortalContract[]);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    function syncInvite() {
+      setInvite(new URLSearchParams(window.location.hash.slice(1)).get('invite')?.trim() ?? '');
+      setInviteError('');
+    }
+    window.addEventListener('hashchange', syncInvite);
+    return () => window.removeEventListener('hashchange', syncInvite);
+  }, []);
+
+  async function acceptInvite() {
+    if (!invite || claiming) return;
+    setClaiming(true);
+    setInviteError('');
+    const { error } = await supabase.rpc('claim_tenant_portal_invite', { p_code: invite });
+    setClaiming(false);
+    if (error) {
+      setInviteError(error.code === 'P0001' ? error.message : '계약을 연결하지 못했습니다. 다시 시도해 주세요.');
+      return;
+    }
+    setInvite('');
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    onContractLinked();
+  }
+
+  const contract = contracts?.find((item) => item.id === selected) ?? contracts?.[0];
+  const hasInvite = !managed && Boolean(invite);
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <header className="border-b border-blue-100 bg-white">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+          <h1 className="flex items-center gap-2 text-lg font-bold text-blue-900"><Building2 className="h-5 w-5" /> 하우스매니저 세입자 포털</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            {showLandlordLink && <a href={portalPaths.landlord} className="text-sm font-medium text-blue-700 hover:underline">임대인 화면</a>}
+            <DeviceNotifications />
+            <Button variant="ghost" onClick={signOutWithDevicePush}><LogOut className="h-4 w-4" /> 로그아웃</Button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
+        {hasInvite && <section className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+          <h2 className="font-bold text-gray-900">임대인 초대</h2>
+          <Button type="button" onClick={acceptInvite} disabled={claiming}>{claiming ? '수락 중…' : '초대 수락'}</Button>
+          {inviteError && <p role="alert" className="text-sm text-red-700">{inviteError}</p>}
+        </section>}
+
+        {loadingError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadingError} <button type="button" onClick={load} className="font-semibold underline">다시 불러오기</button></p>}
+        {!loadingError && contracts === null && <p role="status" className="text-sm text-gray-600">계약을 불러오는 중입니다.</p>}
+        {!hasInvite && contracts?.length === 0 && <p className="rounded-xl bg-white p-5 text-sm text-gray-600">{managed ? '연결된 계약이 없습니다. 임대인에게 계정 상태를 확인해 주세요.' : '연결된 계약이 없습니다. 임대인에게 세입자 계정 발급을 요청해 주세요.'}</p>}
+        {contract && (
+          <>
+            {contracts && contracts.length > 1 && (
+              <Field label="확인할 계약">
+                <Select value={contract.id} onChange={(event) => setSelected(event.target.value)}>
+                  {contracts.map((item) => <option key={item.id} value={item.id}>{item.building_name} {item.room_number}호 · {formatDate(item.start_date)}</option>)}
+                </Select>
+              </Field>
+            )}
+            <section className="rounded-2xl bg-white p-5 shadow-sm">
+              <h2 className="text-xl font-bold text-gray-900">{contract.building_name} {contract.room_number}호</h2>
+              <p className="mt-1 text-sm text-gray-600">계약 기간 {formatDate(contract.start_date)} ~ {formatDate(contract.end_date)}</p>
+              <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                {[
+                  ['보증금', formatKRW(contract.deposit)], ['월세', formatKRW(contract.monthly_rent)],
+                  ['관리비', formatKRW(contract.maintenance_fee)], ['납부일', `매월 ${contract.payment_day}일`],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-gray-50 p-3">
+                    <dt className="text-gray-600">{label}</dt><dd className="mt-1 font-semibold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <TenantPayments contract={contract} />
+            <TenantRepairs key={contract.id} contract={contract} onSaved={load} />
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function TenantPayments({ contract }: { contract: PortalContract }) {
+  const today = todayISO();
+  const ym = today.slice(0, 7);
+  const thisMonth = contract.status === 'active' && contractCoversMonth(contract, ym);
+  const payment = contract.payments.find((item) => item.period_ym === ym) ?? null;
+  const remaining = payment?.status === 'paid' ? 0 : Math.max(0, expectedMonthly(contract, payment) - receivedAmount(payment));
+  const dueDate = monthlyDueDate(contract, ym, payment);
+  const invoices = contract.payments.filter((item) => item.invoice_issued_at && item.invoice_due_date);
+
+  return (
+    <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <h2 className="font-bold text-gray-900">월세 납부 내역</h2>
+      {(thisMonth || payment?.invoice_issued_at) && <p className="my-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">이번 달 납부일 {formatDate(dueDate)} · {remaining === 0 ? '납부할 잔액 없음' : `${dueDate < today ? '미납' : '남은 금액'} ${formatKRW(remaining)}`}</p>}
+      {invoices.length > 0 && (
+        <details className="my-3 rounded-xl border border-blue-100 p-3 text-sm">
+          <summary className="cursor-pointer font-semibold text-blue-900">발행된 월별 청구서 {invoices.length}건</summary>
+          <ul className="mt-2 divide-y divide-gray-100">
+            {invoices.map((item) => (
+              <li key={item.period_ym} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>{item.period_ym} · 납부기한 {formatDate(item.invoice_due_date ?? '')}</span>
+                <strong>{formatKRW(expectedMonthly(contract, item))}</strong>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {contract.payments.length === 0 ? <p className="mt-3 text-sm text-gray-600">등록된 납부 기록이 없습니다.</p> : (
+        <table className="mt-3 w-full text-left text-sm">
+          <thead className="border-b text-gray-600"><tr><th className="py-2">납부 월</th><th>상태</th><th>납부액</th><th>납부일</th></tr></thead>
+          <tbody className="divide-y divide-gray-100">
+            {contract.payments.map((item) => <tr key={item.period_ym}><td className="py-2">{item.period_ym}</td><td>{paymentLabels[item.status]}</td><td>{formatKRW(receivedAmount(item))}</td><td>{item.paid_at ? formatDate(item.paid_at) : '–'}</td></tr>)}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function TenantRepairs({ contract, onSaved }: { contract: PortalContract; onSaved: () => Promise<void> }) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError('');
+    setSaved(false);
+    if (!title.trim() || !description.trim()) {
+      setError('제목과 수리 내용을 입력해 주세요.');
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.rpc('tenant_request_repair', { p_contract_id: contract.id, p_title: title.trim(), p_description: description.trim() });
+    if (error) {
+      setError(error.code === '42501' ? '현재 거주 중인 연결된 계약에서 수리를 요청할 수 있습니다.' : '수리 요청을 등록하지 못했습니다.');
+    } else {
+      setTitle('');
+      setDescription('');
+      setSaved(true);
+      await onSaved();
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+      <h2 className="font-bold text-gray-900">수리 요청</h2>
+      {contract.can_request_repair && (
+        <form onSubmit={submit} className="space-y-3">
+          <Field label="제목" required><Input required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
+          <Field label="수리 내용" required><Textarea required maxLength={2000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
+          <Button type="submit" disabled={busy}>{busy ? '접수 중…' : '수리 요청 등록'}</Button>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {saved && <p role="status" className="text-sm text-green-700">수리 요청을 접수했습니다.</p>}
+        </form>
+      )}
+      {contract.repairs.length === 0 ? <p className="text-sm text-gray-600">등록된 수리 요청이 없습니다.</p> : (
+        <ul className="space-y-2">
+          {contract.repairs.map((repair) => (
+            <li key={repair.id} className="rounded-xl border border-gray-200 p-3 text-sm">
+              <p className="flex items-start justify-between gap-2 font-semibold"><span className="break-all">{repair.title}</span><span className="shrink-0 rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-800">{repairStatuses[repair.status]}</span></p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-gray-600">{repair.description}</p>
+              <p className="mt-1 text-xs text-gray-500">{formatDate(todayISO(new Date(repair.created_at)))}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
