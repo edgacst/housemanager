@@ -13,11 +13,16 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ['lucide-react'],
+    include: ['write-excel-file/browser', 'fflate', '@zip.js/zip.js'],
   },
   server: process.env.HOUSEMANAGER_LOCAL_PROXY === '1' ? {
     fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.housemanager-local/**'] },
     watch: { ignored: ['**/.housemanager-local/**'] },
     proxy: {
+      '/local/v1/site-backup': {
+        target: 'http://127.0.0.1:45435',
+        changeOrigin: true,
+      },
       '/local/v1/tenant-accounts': {
         target: 'http://127.0.0.1:45435',
         changeOrigin: true,

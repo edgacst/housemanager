@@ -4,9 +4,11 @@ import { Modal } from '@/components/Modal';
 import { ContractPortalSection } from '@/components/ContractPortalSection';
 import { ContractHandover } from '@/components/ContractHandover';
 import { ContractFiles } from '@/components/ContractFiles';
+import { RenewalForm, RenewalHistory } from '@/components/ContractRenewals';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
-import { formatKRW, formatDate, daysUntil } from '@/lib/format';
-import { contractPhase, hasOverlappingContract } from '@/lib/contracts';
+import { formatKRW, formatDate, daysUntil, formatBuildingRoom } from '@/lib/format';
+import { contractPhase, contractTermsAt, hasOverlappingContract } from '@/lib/contracts';
+import { uploadContractFile } from '@/lib/contractFiles';
 import { supabase } from '@/lib/supabase';
 import type { Building, Contract, Unit } from '@/lib/types';
 
@@ -15,21 +17,29 @@ interface ContractsPageProps {
   units: Unit[];
   buildings: Building[];
   today: string;
-  reload: () => Promise<void>;
+  reload: (showLoading?: boolean) => Promise<void>;
 }
 
 const phaseLabels = {
   current: '계약중',
   scheduled: '계약 예정',
   expired: '만료',
-  terminated: '종료',
+  terminated: '종료 처리됨',
 };
 
 export function ContractsPage({ contracts, units, buildings, today, reload }: ContractsPageProps) {
   const [modal, setModal] = useState<Contract | 'new' | null>(null);
-  const [view, setView] = useState<Contract | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [renewing, setRenewing] = useState<Contract | null>(null);
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachmentRevision, setAttachmentRevision] = useState(0);
+  const [savingAttachment, setSavingAttachment] = useState(false);
+  const detailBusy = busy || savingAttachment;
+  const view = contracts.find((contract) => contract.id === viewId);
+  const terms = view ? contractTermsAt(view, today) : null;
 
   const unitById = new Map(units.map((u) => [u.id, u]));
   const buildingByUnit = new Map(units.map((u) => [u.id, buildings.find((b) => b.id === u.building_id)]));
@@ -37,6 +47,34 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
     if (a.status !== b.status) return a.status === 'active' ? -1 : 1;
     return a.end_date.localeCompare(b.end_date);
   });
+
+  function showDetail(id: string | null) {
+    setAttachment(null);
+    setViewId(id);
+  }
+
+  async function editOrSaveAttachment(contract: Contract) {
+    if (detailBusy) return;
+    if (!attachment) {
+      setModal(contract);
+      showDetail(null);
+      return;
+    }
+
+    setSavingAttachment(true);
+    setActionError(null);
+    setNotice('');
+    try {
+      await uploadContractFile(contract.id, attachment);
+      setAttachment(null);
+      setAttachmentRevision((current) => current + 1);
+      setNotice('계약서 파일을 저장했습니다.');
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : '계약서 파일을 저장하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      setSavingAttachment(false);
+    }
+  }
 
   async function deleteContract(id: string) {
     if (!confirm('계약과 관련 납부·정산·수리 내역 및 계약서 파일이 모두 삭제됩니다. 계속할까요?')) return;
@@ -48,7 +86,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
       setActionError(error?.message ?? '삭제할 계약을 찾을 수 없습니다.');
       return;
     }
-    setView(null);
+    showDetail(null);
     await reload();
   }
 
@@ -63,13 +101,13 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
       setActionError(error?.message ?? '계약 상태가 변경되었습니다. 목록을 새로고침해 주세요.');
       return;
     }
-    setView(null);
+    showDetail(null);
     await reload();
   }
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between">
         <h1 className="text-2xl font-bold text-gray-900">계약 관리</h1>
         <Button onClick={() => setModal('new')} className="!px-3 !py-2">
           <Plus className="h-4 w-4" />
@@ -78,7 +116,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
       </div>
 
       {sorted.length === 0 ? (
-        <div className="rounded-2xl bg-white p-10 text-center shadow-sm">
+        <div data-tone="indigo" className="tinted-card rounded-2xl p-10 text-center shadow-sm">
           <FileText className="mx-auto h-10 w-10 text-gray-300" />
           <p className="mt-3 text-sm text-gray-500">등록된 계약이 없습니다.</p>
           <p className="text-xs text-gray-400">호실에 세입자 계약을 등록해 보세요.</p>
@@ -89,30 +127,32 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
             const unit = unitById.get(c.unit_id);
             const building = unit ? buildingByUnit.get(c.unit_id) : undefined;
             const phase = contractPhase(c, today);
+            const current = contractTermsAt(c, today);
             const d = daysUntil(c.end_date, today);
             return (
               <button
                 key={c.id}
-                onClick={() => { setActionError(null); setView(c); }}
-                className="rounded-2xl bg-white p-4 text-left shadow-sm hover:shadow-md transition-shadow"
+                onClick={() => { setActionError(null); setNotice(''); showDetail(c.id); }}
+                data-tone={phase === 'current' ? 'indigo' : phase === 'scheduled' ? 'blue' : 'slate'}
+                className="tinted-card rounded-2xl p-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-indigo-600"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${c.status === 'active' ? 'bg-blue-50' : 'bg-gray-100'}`}>
-                      <UserRound className={`h-5 w-5 ${c.status === 'active' ? 'text-blue-600' : 'text-gray-400'}`} />
+                    <div className="tint-icon flex h-10 w-10 items-center justify-center rounded-xl">
+                      <UserRound className="h-5 w-5" />
                     </div>
                     <div>
                       <p className="font-bold text-gray-900">{c.tenant_name}</p>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-gray-600">
                         {building?.name ?? ''} {unit ? `${unit.room_number}호` : ''}
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-gray-300" />
+                  <ChevronRight className="tint-accent h-5 w-5" />
                 </div>
                 <div className="mt-3 flex items-center justify-between">
                   <p className="text-sm font-semibold text-gray-900">
-                    월 {formatKRW(c.monthly_rent + c.maintenance_fee)}
+                    월 {formatKRW(current.monthly_rent + current.maintenance_fee)}
                   </p>
                   {phase === 'current' ? (
                     d <= 30 ? (
@@ -130,7 +170,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-gray-400">
+                <p className="mt-1 text-xs text-gray-600">
                   {formatDate(c.start_date)} ~ {formatDate(c.end_date)}
                 </p>
               </button>
@@ -140,10 +180,10 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
       )}
 
       {/* 계약 상세 */}
-      <Modal open={!!view} title="계약 상세" onClose={() => setView(null)}>
-        {view && (
+      <Modal open={!!view} title="계약 상세" onClose={() => { if (!savingAttachment) showDetail(null); }}>
+        {view && terms && (
           <ContractDetailTabs key={view.id} account={<ContractPortalSection contractId={view.id} section="account" tenantName={view.tenant_name} />} summary={(
-            <div className="rounded-xl bg-blue-50 p-4">
+            <div data-tone="indigo" className="tinted-card rounded-xl p-4">
               <p className="text-base font-bold text-blue-900">{view.tenant_name}</p>
               <p className="mt-0.5 text-xs text-blue-700">
                 {(() => {
@@ -156,16 +196,17 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
             </div>
           )}>
             <dl className="grid grid-cols-2 gap-3 text-sm">
-              <DetailItem label="보증금" value={formatKRW(view.deposit)} />
-              <DetailItem label="월세" value={formatKRW(view.monthly_rent)} />
-              <DetailItem label="관리비" value={formatKRW(view.maintenance_fee)} />
-              <DetailItem label="납부일" value={`매월 ${view.payment_day}일`} />
-              <DetailItem label="계약 기간" value={`${formatDate(view.start_date)} ~ ${formatDate(view.end_date)}`} />
+              <DetailItem label="보증금" value={formatKRW(terms.deposit)} tone="violet" />
+              <DetailItem label="월세" value={formatKRW(terms.monthly_rent)} tone="sky" />
+              <DetailItem label="관리비" value={formatKRW(terms.maintenance_fee)} tone="teal" />
+              <DetailItem label="납부일" value={`매월 ${view.payment_day}일`} tone="gold" />
+              <DetailItem label="계약 기간" value={`${formatDate(view.start_date)} ~ ${formatDate(view.end_date)}`} tone="indigo" />
               <DetailItem
                 label="상태"
                 value={phaseLabels[contractPhase(view, today)]}
               />
             </dl>
+            <RenewalHistory contract={view} today={today} disabled={detailBusy} onRenew={() => { setRenewing(view); showDetail(null); }} />
             {view.memo && <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">{view.memo}</p>}
             <div key={view.id} className="space-y-2">
               <details className="rounded-xl border border-gray-200 p-3">
@@ -174,30 +215,51 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
               </details>
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-gray-900">입주·퇴거 및 보증금 정산</summary>
-                <div className="mt-3"><ContractHandover contract={view} /></div>
+                <div className="mt-3">
+                  <ContractHandover key={view.id} contract={{ ...view, deposit: terms.deposit }}
+                    location={formatBuildingRoom(buildingByUnit.get(view.unit_id)?.name, unitById.get(view.unit_id)?.room_number)} />
+                </div>
               </details>
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-gray-900">계약서 파일</summary>
-                <div className="mt-3"><ContractFiles contractId={view.id} /></div>
+                <div className="mt-3">
+                  <ContractFiles
+                    contractId={view.id} attachmentRevision={attachmentRevision} hasAttachment={attachment !== null} disabled={detailBusy}
+                    onFileChange={(file) => {
+                      setAttachment(file);
+                      setActionError(null);
+                      setNotice('');
+                    }}
+                  />
+                </div>
               </details>
             </div>
             {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
+            {notice && <p role="status" className="text-sm font-medium text-emerald-700">{notice}</p>}
             <div className="flex gap-2 border-t border-gray-100 pt-4">
-              <Button variant="ghost" disabled={busy} onClick={() => { setModal(view); setView(null); }} className="flex-1">
-                수정
+              <Button type="button" variant={attachment ? 'primary' : 'ghost'} disabled={detailBusy}
+                onClick={() => void editOrSaveAttachment(view)} className="flex-1">
+                {savingAttachment ? '저장 중…' : attachment ? '첨부 저장' : '수정'}
               </Button>
               {view.status === 'active' && (
-                <Button variant="secondary" disabled={busy} onClick={() => terminateContract(view)}>
+                <Button variant="secondary" disabled={detailBusy} onClick={() => terminateContract(view)}>
                   계약 종료
                 </Button>
               )}
-              <Button variant="danger" disabled={busy} aria-label="계약 삭제" onClick={() => deleteContract(view.id)}>
+              <Button variant="danger" disabled={detailBusy} aria-label="계약 삭제" onClick={() => deleteContract(view.id)}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>
           </ContractDetailTabs>
         )}
       </Modal>
+
+      {renewing && <RenewalForm contract={renewing} onClose={() => { setRenewing(null); showDetail(renewing.id); }} onSaved={async () => {
+        await reload(false);
+        setRenewing(null);
+        showDetail(renewing.id);
+        setNotice('계약 갱신을 저장했습니다.');
+      }} />}
 
       {/* 계약 등록/수정 */}
       {modal && (
@@ -206,6 +268,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
           contracts={contracts}
           units={units}
           buildings={buildings}
+          today={today}
           onClose={() => setModal(null)}
           onSaved={async () => {
             setModal(null);
@@ -276,10 +339,10 @@ function ContractDetailTabs({ account, summary, children }: { account: ReactNode
   );
 }
 
-function DetailItem({ label, value }: { label: string; value: string }) {
+function DetailItem({ label, value, tone = 'slate' }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-xl border border-gray-100 p-3">
-      <dt className="text-xs text-gray-400">{label}</dt>
+    <div data-tone={tone} className="tinted-card rounded-xl p-3">
+      <dt className="tint-accent text-xs">{label}</dt>
       <dd className="mt-0.5 font-semibold text-gray-900">{value}</dd>
     </div>
   );
@@ -290,6 +353,7 @@ function ContractForm({
   contracts,
   units,
   buildings,
+  today,
   onClose,
   onSaved,
 }: {
@@ -297,6 +361,7 @@ function ContractForm({
   contracts: Contract[];
   units: Unit[];
   buildings: Building[];
+  today: string;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -308,12 +373,15 @@ function ContractForm({
   const [maintenanceFee, setMaintenanceFee] = useState(String(existing?.maintenance_fee ?? '0'));
   const [startDate, setStartDate] = useState(existing?.start_date ?? '');
   const [endDate, setEndDate] = useState(existing?.end_date ?? '');
+  const [resumeContract, setResumeContract] = useState(false);
   const [paymentDay, setPaymentDay] = useState(String(existing?.payment_day ?? 25));
   const [memo, setMemo] = useState(existing?.memo ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isTerminated = existing?.status === 'terminated';
 
   async function handleSave() {
+    if (busy) return;
     if (!unitId) {
       setError('계약할 호실을 선택해 주세요. 먼저 건물과 호실을 등록해 주세요.');
       return;
@@ -326,8 +394,13 @@ function ContractForm({
       setError('계약 종료일은 시작일 이후여야 합니다.');
       return;
     }
+    if (resumeContract && endDate < today) {
+      setError('계약을 다시 진행하려면 종료일을 오늘 또는 이후 날짜로 선택해 주세요.');
+      return;
+    }
+    const status = resumeContract ? 'active' : existing?.status ?? 'active';
     const overlapMessage = '이 호실에 계약 기간이 겹치는 계약이 이미 있습니다.';
-    if (existing?.status !== 'terminated' && hasOverlappingContract(contracts, unitId, startDate, endDate, existing?.id)) {
+    if (status === 'active' && hasOverlappingContract(contracts, unitId, startDate, endDate, existing?.id)) {
       setError(overlapMessage);
       return;
     }
@@ -342,11 +415,13 @@ function ContractForm({
       maintenance_fee: parseInt(maintenanceFee.replace(/\D/g, ''), 10) || 0,
       start_date: startDate,
       end_date: endDate,
+      status,
       payment_day: parseInt(paymentDay, 10) || 25,
       memo: memo.trim(),
     };
     const query = existing
       ? supabase.from('contracts').update(values).eq('id', existing.id).eq('status', existing.status)
+        .eq('start_date', existing.start_date).eq('end_date', existing.end_date).eq('unit_id', existing.unit_id)
       : supabase.from('contracts').insert(values);
     const { data, error: err } = await query.select('id').maybeSingle();
     setBusy(false);
@@ -389,6 +464,7 @@ function ContractForm({
             />
           </Field>
         </div>
+        {Boolean(existing?.renewal_history?.length) && <p className="text-sm text-gray-600">금액 수정은 마지막 계약 기간의 조건에 적용됩니다.</p>}
         <div className="grid grid-cols-3 gap-3">
           <Field label="보증금">
             <Input
@@ -426,6 +502,16 @@ function ContractForm({
             <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </Field>
         </div>
+        {isTerminated && (
+          <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+              <input type="checkbox" checked={resumeContract} disabled={busy} className="size-4 accent-blue-600"
+                onChange={(event) => { setResumeContract(event.target.checked); setError(null); }} />
+              계약 다시 진행
+            </label>
+            <p className="text-xs leading-relaxed text-gray-700">현재 종료 처리된 계약입니다. 기존 임차인과 계약을 계속하는 경우 선택해 주세요.</p>
+          </div>
+        )}
         <Field label="매월 납부일">
           <Select value={paymentDay} onChange={(e) => setPaymentDay(e.target.value)}>
             {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
@@ -438,7 +524,7 @@ function ContractForm({
         <Field label="메모">
           <Textarea rows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="계약 특이사항" />
         </Field>
-        {error && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
         <div className="flex gap-2 pt-2">
           <Button variant="ghost" className="flex-1" onClick={onClose}>
             취소

@@ -7,6 +7,8 @@
     "dev": "node scripts/start-local.mjs",
     "dev:cloud": "vite",
     "setup:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-local-windows.ps1",
+    "admin:access": "node scripts/site-admin.mjs",
+    "backup:local": "node scripts/local-backup.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -15,10 +17,13 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
+    "@zip.js/zip.js": "^2.25.1",
+    "fflate": "^0.8.3",
     "lucide-react": "^0.446.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "web-push": "3.6.7"
+    "web-push": "3.6.7",
+    "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",

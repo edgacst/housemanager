@@ -1,8 +1,10 @@
-import { contractCoversMonth } from '@/lib/contracts';
+import { contractCoversMonth, contractTermsAt } from '@/lib/contracts';
 import type { Contract, Payment, PaymentStatus } from '@/lib/types';
 
-export function expectedMonthly(contract: Pick<Contract, 'monthly_rent' | 'maintenance_fee'>, payment?: Pick<Payment, 'invoice_rent' | 'invoice_fee'> | null): number {
-  return (payment?.invoice_rent ?? contract.monthly_rent) + (payment?.invoice_fee ?? contract.maintenance_fee);
+export function expectedMonthly(contract: Pick<Contract, 'monthly_rent' | 'maintenance_fee' | 'renewal_history'>,
+  payment?: Pick<Payment, 'invoice_rent' | 'invoice_fee' | 'period_ym'> | null, month = payment?.period_ym): number {
+  const terms = month ? contractTermsAt(contract, `${month}-01`) : contract;
+  return (payment?.invoice_rent ?? terms.monthly_rent) + (payment?.invoice_fee ?? terms.maintenance_fee);
 }
 
 export function receivedAmount(payment: Pick<Payment, 'status' | 'amount_paid'> | null): number {
@@ -29,7 +31,7 @@ export function monthlyDueInfo(contracts: Contract[], payments: Payment[], ym: s
     // 계약이 종료되거나 기간이 수정돼도 이미 기록된 해당 월의 수납액은 보존한다.
     if (!isBillable && paid === 0 && !payment?.invoice_issued_at) return [];
 
-    const expected = isBillable || payment?.invoice_issued_at ? expectedMonthly(contract, payment) : paid;
+    const expected = isBillable || payment?.invoice_issued_at ? expectedMonthly(contract, payment, ym) : paid;
     const remaining = payment?.status === 'paid' ? 0 : Math.max(expected - paid, 0);
     const dueDate = monthlyDueDate(contract, ym, payment);
     return [{ contract, payment, expected, paid, remaining, dueDate, overdue: remaining > 0 && dueDate < today }];

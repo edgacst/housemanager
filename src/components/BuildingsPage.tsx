@@ -6,7 +6,7 @@ import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { buildingTypeLabel, BUILDING_TYPES, type Building, type BuildingType, type Unit } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { formatKRW } from '@/lib/format';
-import { contractPhase } from '@/lib/contracts';
+import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import type { Contract } from '@/lib/types';
 
 interface BuildingsPageProps {
@@ -27,7 +27,10 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
   const activeContractByUnit = new Map<string, Contract>();
   contracts
     .filter((c) => contractPhase(c, today) === 'current')
-    .forEach((c) => activeContractByUnit.set(c.unit_id, c));
+    .forEach((c) => {
+      const { monthly_rent, maintenance_fee } = contractTermsAt(c, today);
+      activeContractByUnit.set(c.unit_id, { ...c, monthly_rent, maintenance_fee });
+    });
 
   async function deleteBuilding(id: string) {
     if (!confirm('이 건물의 호실·계약과 연결된 납부·정산·수리 내역 및 계약서 파일이 모두 삭제됩니다. 계속할까요?')) return;
@@ -47,7 +50,7 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between">
         <h1 className="text-2xl font-bold text-gray-900">건물 관리</h1>
         <Button onClick={() => setBuildingModal('new')} className="!px-3 !py-2">
           <Plus className="h-4 w-4" />
@@ -56,7 +59,7 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
       </div>
 
       {buildings.length === 0 ? (
-        <div className="rounded-2xl bg-white p-10 text-center shadow-sm">
+        <div data-tone="blue" className="tinted-card rounded-2xl p-10 text-center shadow-sm">
           <Building2 className="mx-auto h-10 w-10 text-gray-300" />
           <p className="mt-3 text-sm text-gray-500">등록된 건물이 없습니다.</p>
           <p className="text-xs text-gray-400">먼저 건물을 등록하고 호실을 추가하세요.</p>
@@ -70,19 +73,20 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
               <button
                 key={b.id}
                 onClick={() => { setDeleteError(null); setViewBuilding(b); }}
-                className="rounded-2xl bg-white p-4 text-left shadow-sm hover:shadow-md transition-shadow"
+                data-tone="blue"
+                className="tinted-card rounded-2xl p-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-blue-600"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50">
-                      <Building2 className="h-5 w-5 text-blue-600" />
+                    <div className="tint-icon flex h-10 w-10 items-center justify-center rounded-xl">
+                      <Building2 className="h-5 w-5" />
                     </div>
                     <div>
                       <p className="font-bold text-gray-900">{b.name}</p>
-                      <p className="text-xs text-gray-400">{buildingTypeLabel(b.building_type)}</p>
+                      <p className="text-xs text-gray-600">{buildingTypeLabel(b.building_type)}</p>
                     </div>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-gray-300" />
+                  <ChevronRight className="tint-accent h-5 w-5" />
                 </div>
                 {b.address && <p className="mt-2 truncate text-xs text-gray-500">{b.address}</p>}
                 <div className="mt-3 flex gap-2">

@@ -20,6 +20,12 @@ export function formatDate(dateStr: string): string {
   return `${y}.${m}.${d}`;
 }
 
+export function formatBuildingRoom(buildingName: string | undefined, roomNumber?: string): string {
+  const building = buildingName || '건물 정보 없음';
+  if (!roomNumber) return building;
+  return `${building} · ${roomNumber}${roomNumber.endsWith('호') ? '' : '호'}`;
+}
+
 const seoulDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Seoul',
   year: 'numeric',

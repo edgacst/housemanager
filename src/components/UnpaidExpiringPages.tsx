@@ -1,38 +1,133 @@
-import { useState } from 'react';
-import { AlertTriangle, Bell, CalendarClock, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, Bell, CalendarClock, ChevronDown, Sparkles } from 'lucide-react';
 import { PaymentModal } from '@/components/PaymentModal';
+import { PrintReportButton } from '@/components/PrintReport';
 import { ReminderModal } from '@/components/ReminderModal';
-import { formatKRW, formatDate, daysUntil } from '@/lib/format';
+import { formatBuildingRoom, formatKRW, formatDate, daysUntil } from '@/lib/format';
 import { EXPIRY_REMINDER_DAYS, EXPIRY_REMINDER_WINDOWS, isDueSoon } from '@/lib/dashboard';
-import { monthlyDueInfo, missingPaymentContracts } from '@/lib/billing';
+import { missingPaymentContracts } from '@/lib/billing';
+import { contractTermsAt } from '@/lib/contracts';
 import { generateMonthlyPayments } from '@/lib/payments';
+import { fetchPreviousUnpaidPayments } from '@/lib/renterQueries';
+import { cumulativeArrears, monthlyArrears, type ArrearsRow } from '@/lib/settlement';
 import { supabase } from '@/lib/supabase';
-import { Button, Field, Select } from '@/components/forms';
-import type { Contract, Payment, RenewalStatus, Unit } from '@/lib/types';
+import { usePaymentMonth } from '@/lib/usePaymentMonth';
+import { Button, Field, Input, Select } from '@/components/forms';
+import type { Building, Contract, Payment, RenewalStatus, Unit } from '@/lib/types';
 
 interface UnpaidPageProps {
+  buildings: Building[];
   contracts: Contract[];
   payments: Payment[];
   units: Unit[];
   today: string;
-  reload: () => Promise<void>;
+  reload: (showLoading?: boolean) => Promise<void>;
 }
 
-export function UnpaidPage({ contracts, payments, units, today, reload }: UnpaidPageProps) {
-  const [target, setTarget] = useState<{ contract: Contract; ym: string; payment: Payment | null } | null>(null);
-  const [reminder, setReminder] = useState<{ contract: Contract; ym: string; remaining: number } | null>(null);
+const arrearsViews = { monthly: '월별 미납', cumulative: '누적 미납' } as const;
+type ArrearsView = keyof typeof arrearsViews;
+
+function monthLabel(month: string) {
+  return `${month.replace('-', '년 ')}월`;
+}
+
+export function UnpaidPage({ buildings, contracts, payments, units, today, reload }: UnpaidPageProps) {
+  const [target, setTarget] = useState<{ contract: Contract; ym: string } | null>(null);
+  const [reminder, setReminder] = useState<{ contract: Contract; unit: Unit | null; ym: string; remaining: number } | null>(null);
+  const [buildingId, setBuildingId] = useState('');
+  const [view, setView] = useState<ArrearsView>('monthly');
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
-  const unitById = new Map(units.map((u) => [u.id, u]));
-  const ym = today.slice(0, 7);
-  const missingCount = missingPaymentContracts(contracts, payments, ym).length;
+  const [refreshing, setRefreshing] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [history, setHistory] = useState<{ cutoff: string; version: number; payments: Payment[] | null }>();
+  const currentMonth = today.slice(0, 7);
+  const cumulative = view === 'cumulative';
+  const { month: ym, isCurrentMonth, payments: selectedPayments, changeMonth, reloadHistory } = usePaymentMonth(currentMonth, payments);
+
+  useEffect(() => {
+    if (!cumulative) return;
+    const controller = new AbortController();
+    fetchPreviousUnpaidPayments(currentMonth, controller.signal).then((payments) => {
+      if (!controller.signal.aborted) setHistory({ cutoff: currentMonth, version: historyVersion, payments });
+    }).catch(() => {
+      if (!controller.signal.aborted) setHistory({ cutoff: currentMonth, version: historyVersion, payments: null });
+    });
+    return () => controller.abort();
+  }, [cumulative, currentMonth, historyVersion]);
+
+  const previousPayments = history?.cutoff === currentMonth ? history.payments : undefined;
+  const historyPending = cumulative && (history?.cutoff !== currentMonth || history.version !== historyVersion);
+  const updating = refreshing || historyPending;
+  const loadError = cumulative ? previousPayments === null && !historyPending : selectedPayments === null;
+  const missingCount = !cumulative && isCurrentMonth && !buildingId ? missingPaymentContracts(contracts, payments, ym).length : 0;
+  const monthly = !cumulative && selectedPayments && !refreshing
+    ? monthlyArrears({ units, contracts, payments: selectedPayments, month: ym, today, buildingId })
+    : null;
+  const accumulated = cumulative && previousPayments
+    ? cumulativeArrears({ units, contracts, currentPayments: payments, previousPayments, today, buildingId })
+    : null;
+  const arrears = accumulated ?? monthly;
+  const buildingNames = new Map(buildings.map((building) => [building.id, building.name]));
+  const selectedBuilding = buildingId ? buildingNames.get(buildingId) ?? '선택한 건물' : '전체 건물';
+
+  function location(row: ArrearsRow) {
+    return formatBuildingRoom(buildingNames.get(row.unit?.building_id ?? ''), row.unit?.room_number);
+  }
+
+  const printable = arrears && !updating ? {
+    title: cumulative ? '누적 임대 미납 보고서' : '월별 임대 미납 보고서',
+    period: cumulative ? '전체 기간' : monthLabel(ym), building: selectedBuilding, date: formatDate(today),
+    summary: [
+      { label: cumulative ? '월별 미납 건수' : '미납 건수', amount: `${arrears.rows.length.toLocaleString('ko-KR')}건` },
+      { label: '미납 합계', amount: formatKRW(arrears.total) },
+    ],
+    note: `납부 기한이 지난 전액 미납과 일부 납부 건의 남은 금액을 집계합니다.${cumulative || !isCurrentMonth ? ' 이전 달은 저장된 납부 기록을 기준으로 합니다.' : ''}`,
+    tables: [
+      ...(accumulated ? [{
+        title: '임차인·호실별 미납', columns: ['건물·호실', '임차인', '미납 개월', '미납 합계'], amounts: [3],
+        rows: accumulated.groups.map(({ rows, monthCount, total }) => [location(rows[0]), rows[0].contract.tenant_name, `${monthCount}개월`, formatKRW(total)]),
+      }] : []),
+      {
+        title: cumulative ? '월별 미납 내역' : '미납 내역',
+        columns: ['건물·호실', '임차인', ...(cumulative ? ['납부 대상 월', '납부 기한'] : ['납부 기한', '상태']), '청구액', '납부액', '미납액'],
+        amounts: [4, 5, 6],
+        rows: arrears.rows.map((row) => [
+          location(row), row.contract.tenant_name,
+          ...(cumulative ? [row.month, formatDate(row.dueDate)] : [formatDate(row.dueDate), row.paid > 0 ? '일부 납부' : '전액 미납']),
+          formatKRW(row.expected), formatKRW(row.paid), formatKRW(row.remaining),
+        ]),
+      },
+    ],
+  } : null;
+
+  async function refreshAfterPayment() {
+    if (target && target.ym !== currentMonth) {
+      reloadHistory();
+      setHistoryVersion((value) => value + 1);
+      return;
+    }
+    setRefreshing(true);
+    try {
+      await reload(false);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  function renderRow(row: ArrearsRow, inGroup = false) {
+    return <ArrearsEntry key={`${row.contract.id}-${row.month}`} row={row} location={location(row)} inGroup={inGroup} disabled={updating}
+      onPayment={() => setTarget({ contract: row.contract, ym: row.month })}
+      onReminder={() => setReminder({ contract: row.contract, unit: row.unit ?? null, ym: row.month, remaining: row.remaining })} />;
+  }
 
   async function handleGenerate() {
     setGenerating(true);
     setGenerateError(null);
     try {
       await generateMonthlyPayments(contracts, payments, ym);
-      await reload();
+      await reload(false);
     } catch {
       setGenerateError('납부 기록 생성에 실패했습니다. 다시 시도해 주세요.');
     } finally {
@@ -40,24 +135,44 @@ export function UnpaidPage({ contracts, payments, units, today, reload }: Unpaid
     }
   }
 
-  const rows = monthlyDueInfo(contracts, payments, ym, today)
-    .filter((row) => row.overdue)
-    .sort((a, b) => b.remaining - a.remaining);
-
-  const total = rows.reduce((s, r) => s + r.remaining, 0);
-
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gray-900">미납 목록</h1>
-
-      <div className="rounded-2xl bg-red-500 p-4 text-white shadow-sm">
-        <div className="flex items-center gap-2 text-red-100">
-          <AlertTriangle className="h-4 w-4" />
-          <span className="text-xs font-medium">{ym.replace('-', '년 ')}월 미납</span>
-        </div>
-        <p className="mt-1.5 text-3xl font-bold">{formatKRW(total)}</p>
-        <p className="mt-1 text-xs text-red-100">{rows.length}건 미납</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-2xl font-bold text-gray-900">미납 목록</h1>
+        <PrintReportButton report={printable} label="미납 보고서 인쇄 / PDF" />
       </div>
+
+      <div data-tone="slate" className="tinted-card grid grid-cols-2 gap-3 rounded-2xl p-4 shadow-sm">
+        <div role="group" aria-label="미납 조회 범위" className="col-span-2 flex w-fit flex-wrap gap-1 rounded-lg bg-gray-100 p-1">
+          {(Object.keys(arrearsViews) as ArrearsView[]).map((value) => (
+            <Button key={value} type="button" variant={view === value ? 'primary' : 'ghost'} aria-pressed={view === value}
+              className="border !px-3 !py-2 aria-pressed:border-transparent" onClick={() => setView(value)}>{arrearsViews[value]}</Button>
+          ))}
+        </div>
+        {cumulative ? <dl>
+          <dt className="mb-1.5 text-sm font-medium text-gray-700">조회 기준일</dt>
+          <dd className="rounded-lg bg-gray-50 px-3.5 py-2.5 text-[15px] text-gray-900">{formatDate(today)}</dd>
+        </dl> : <Field label="조회 월">
+          <Input type="month" className="min-w-0" value={ym} max={currentMonth} onChange={(event) => changeMonth(event.target.value)} />
+        </Field>}
+        <Field label="건물">
+          <Select className="![appearance:auto]" value={buildingId} onChange={(event) => setBuildingId(event.target.value)}>
+            <option value="">전체 건물</option>
+            {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
+          </Select>
+        </Field>
+      </div>
+
+      {arrears && (
+        <div data-tone={arrears.total > 0 ? 'red' : 'mint'} className={`tinted-card rounded-2xl p-4 shadow-sm ${arrears.total > 0 ? 'text-red-950' : 'text-emerald-950'}`}>
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <AlertTriangle aria-hidden="true" className="h-4 w-4" />
+            {cumulative ? '누적 미납 합계' : '미납 합계'}
+          </div>
+          <p className="mt-1.5 text-3xl font-bold">{formatKRW(arrears.total)}</p>
+          <p className="mt-1 text-sm">{cumulative ? `미납 내역 ${arrears.rows.length.toLocaleString('ko-KR')}건` : `${arrears.rows.length.toLocaleString('ko-KR')}건 미납`}</p>
+        </div>
+      )}
 
       {missingCount > 0 && (
         <button
@@ -70,66 +185,65 @@ export function UnpaidPage({ contracts, payments, units, today, reload }: Unpaid
         </button>
       )}
 
-      {generateError && <p role="alert" className="text-sm text-red-600">{generateError}</p>}
+      {missingCount > 0 && generateError && <p role="alert" className="text-sm text-red-600">{generateError}</p>}
+      {accumulated && updating && <p role="status" className="text-sm text-gray-600">미납 합계를 갱신하는 중입니다.</p>}
 
-      {rows.length === 0 ? (
-        <div className="rounded-2xl bg-white p-10 text-center shadow-sm">
+      {!arrears ? (
+        <div className="rounded-2xl bg-white p-8 text-center text-sm text-gray-600 shadow-sm">
+          {loadError ? (
+            <>
+              <p role="alert" className="font-medium text-red-700">미납 목록을 불러오지 못했습니다.</p>
+              <Button className="mt-3" variant="secondary" onClick={() => {
+                if (cumulative) setHistoryVersion((value) => value + 1);
+                else reloadHistory();
+              }}>다시 시도</Button>
+            </>
+          ) : <p role="status">미납 내역을 불러오는 중입니다.</p>}
+        </div>
+      ) : arrears.rows.length === 0 ? (
+        <div data-tone="red" className="tinted-card rounded-2xl p-10 text-center shadow-sm">
           <p className="text-sm text-green-600 font-medium">납부일이 지난 미납 건이 없습니다.</p>
         </div>
-      ) : (
+      ) : accumulated ? (
         <ul className="space-y-3">
-          {rows.map(({ contract, payment, expected, paid, remaining, dueDate }) => {
-            const unit = unitById.get(contract.unit_id);
+          {accumulated.groups.map((group) => {
+            const first = group.rows[0];
+            const open = expanded === group.id;
             return (
-              <li key={contract.id} className="rounded-2xl bg-white p-4 shadow-sm">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-bold text-gray-900">{contract.tenant_name}</p>
-                    <p className="text-xs text-gray-400">
-                      {unit ? `${unit.room_number}호 · ` : ''}납부일 {formatDate(dueDate)}
-                    </p>
-                  </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${paid > 0 ? 'bg-amber-50 text-amber-600' : 'bg-red-50 text-red-600'}`}>
-                    {paid > 0 ? '일부납' : '미납'}
+              <li key={group.id} data-tone="red" className="tinted-card rounded-2xl shadow-sm">
+                <button type="button" aria-expanded={open} onClick={() => setExpanded(open ? null : group.id)}
+                  className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl p-4 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  <span className="min-w-0 break-words">
+                    <span className="block font-bold text-gray-900">{first.contract.tenant_name}</span>
+                    <span className="block text-sm text-gray-600">{location(first)}</span>
                   </span>
-                </div>
-                <div className="mt-3 flex items-end justify-between">
-                  <div>
-                    <p className="text-xs text-gray-400">
-                      {formatKRW(paid)} / {formatKRW(expected)}
-                    </p>
-                    <p className="text-lg font-bold text-red-600">미납 {formatKRW(remaining)}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setReminder({ contract, ym, remaining })}
-                      className="flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-300 transition-colors"
-                    >
-                      <Bell className="h-3.5 w-3.5" />
-                      납부 안내
-                    </button>
-                    <button
-                      onClick={() => setTarget({ contract, ym, payment })}
-                      className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
-                    >
-                      납부 처리
-                    </button>
-                  </div>
-                </div>
+                  <span className="flex items-center gap-2">
+                    <span>
+                      <span className="block text-xs text-gray-600">{group.monthCount}개월 미납</span>
+                      <span className="block font-bold text-red-700">{formatKRW(group.total)}</span>
+                    </span>
+                    <ChevronDown aria-hidden="true" className={`h-4 w-4 text-gray-500 ${open ? 'rotate-180' : ''}`} />
+                  </span>
+                </button>
+                {open && <ul className="divide-y divide-gray-100 border-t border-gray-100">{group.rows.map((row) => renderRow(row, true))}</ul>}
               </li>
             );
           })}
+        </ul>
+      ) : (
+        <ul className="space-y-3">
+          {arrears.rows.map((row) => renderRow(row))}
         </ul>
       )}
 
       {target && (
         <PaymentModal
           open
-          contract={target.contract}
+          contractId={target.contract.id}
+          tenantName={target.contract.tenant_name}
           ym={target.ym}
-          payment={target.payment}
           onClose={() => setTarget(null)}
-          onSaved={reload}
+          onSaved={refreshAfterPayment}
         />
       )}
 
@@ -137,13 +251,48 @@ export function UnpaidPage({ contracts, payments, units, today, reload }: Unpaid
         <ReminderModal
           open
           contract={reminder.contract}
-          unit={unitById.get(reminder.contract.unit_id) ?? null}
+          unit={reminder.unit}
           ym={reminder.ym}
           remaining={reminder.remaining}
           onClose={() => setReminder(null)}
         />
       )}
     </div>
+  );
+}
+
+function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder }: {
+  row: ArrearsRow;
+  location: string;
+  inGroup: boolean;
+  disabled: boolean;
+  onPayment: () => void;
+  onReminder: () => void;
+}) {
+  return (
+    <li data-tone={inGroup ? undefined : row.paid > 0 ? 'gold' : 'red'} className={inGroup ? 'p-4' : 'tinted-card rounded-2xl p-4 shadow-sm'}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 break-words">
+          <p className="font-bold text-gray-900">{inGroup ? monthLabel(row.month) : row.contract.tenant_name}</p>
+          <p className="mt-0.5 text-sm text-gray-600">{!inGroup && `${location} · `}납부 기한 {formatDate(row.dueDate)}</p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${row.paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`}>
+          {row.paid > 0 ? '일부 납부' : '전액 미납'}
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-xs text-gray-600">납부액 {formatKRW(row.paid)} / 청구액 {formatKRW(row.expected)}</p>
+          <p className="text-lg font-bold text-red-600">미납 {formatKRW(row.remaining)}</p>
+        </div>
+        <div className="flex gap-2">
+          <Button type="button" variant="secondary" className="!px-3 !py-2 text-xs" disabled={disabled} onClick={onReminder}>
+            <Bell aria-hidden="true" className="h-3.5 w-3.5" /> 납부 안내
+          </Button>
+          <Button type="button" className="!px-4 !py-2 text-xs" disabled={disabled} onClick={onPayment}>납부 처리</Button>
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -193,7 +342,7 @@ export function ExpiringPage({ contracts, units, today, reload }: ExpiringPagePr
       </div>
 
       {expiring.length === 0 ? (
-        <div className="rounded-2xl bg-white p-10 text-center shadow-sm">
+        <div data-tone="gold" className="tinted-card rounded-2xl p-10 text-center shadow-sm">
           <CalendarClock className="mx-auto h-10 w-10 text-gray-300" />
           <p className="mt-3 text-sm text-gray-500">{windowDays}일 이내 만료되는 계약이 없습니다.</p>
         </div>
@@ -202,8 +351,9 @@ export function ExpiringPage({ contracts, units, today, reload }: ExpiringPagePr
           {expiring.map((c) => {
             const unit = unitById.get(c.unit_id);
             const d = daysUntil(c.end_date, today);
+            const terms = contractTermsAt(c, today);
             return (
-              <li key={c.id} className="rounded-2xl bg-white p-4 shadow-sm">
+              <li key={c.id} data-tone="gold" className="tinted-card rounded-2xl p-4 shadow-sm">
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="font-bold text-gray-900">{c.tenant_name}</p>
@@ -220,7 +370,7 @@ export function ExpiringPage({ contracts, units, today, reload }: ExpiringPagePr
                   </div>
                   <div className="rounded-xl bg-gray-50 p-3">
                     <p className="text-xs text-gray-400">월 납부액</p>
-                    <p className="font-semibold text-gray-900">{formatKRW(c.monthly_rent + c.maintenance_fee)}</p>
+                    <p className="font-semibold text-gray-900">{formatKRW(terms.monthly_rent + terms.maintenance_fee)}</p>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-end justify-between gap-2">

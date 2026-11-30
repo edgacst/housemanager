@@ -1,3 +1,4 @@
+import { supabase } from '@/lib/supabase';
 import type { Contract, Payment } from '@/lib/types';
 
 export const repairStatuses = {
@@ -14,6 +15,10 @@ export interface RepairRequest {
   created_at: string;
 }
 
+export function updateOwnerRepairStatus(id: string, status: RepairRequest['status']) {
+  return supabase.rpc('owner_set_repair_status', { p_repair_id: id, p_status: status });
+}
+
 export interface OwnerPortalOverview {
   linked: boolean;
   managed_username: string | null;
@@ -21,7 +26,7 @@ export interface OwnerPortalOverview {
   repairs: RepairRequest[];
 }
 
-export interface PortalContract extends Pick<Contract, 'id' | 'deposit' | 'monthly_rent' | 'maintenance_fee' | 'start_date' | 'end_date' | 'payment_day' | 'status'> {
+export interface PortalContract extends Pick<Contract, 'id' | 'deposit' | 'monthly_rent' | 'maintenance_fee' | 'start_date' | 'end_date' | 'payment_day' | 'status' | 'renewal_history'> {
   building_name: string;
   room_number: string;
   can_request_repair: boolean;

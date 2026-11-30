@@ -1,7 +1,11 @@
 import { createServer } from 'node:http';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { LocalRestoreError } from './local-backup.mjs';
 
 const pathPrefix = '/local/v1/tenant-accounts/';
+const backupPath = '/local/v1/site-backup';
+const restorePath = `${backupPath}/restore`;
+const restoreStatusPath = `${restorePath}/status`;
 const usernamePattern = /^[a-z0-9][a-z0-9._-]{3,31}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,11 +45,13 @@ function send(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, serviceToken }) {
+export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, serviceToken, backup, listBackups, restore, maintenance = () => false }) {
   const browserOrigins = new Set([appOrigin, appOrigin.replace('127.0.0.1', 'localhost')]);
   const loginAttempts = new Map();
   let windowStart = 0;
   let loginCount = 0;
+  let backingUp = false;
+  let restoreJob;
 
   async function call(url, method, body, bearer) {
     const headers = { Accept: 'application/json' };
@@ -81,6 +87,25 @@ export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, 
       throw new RequestError(401, '임대인 계정으로 로그인해 주세요.');
     }
     return data.id;
+  }
+
+  function requireOrigin(request) {
+    if (request.headers.origin && !browserOrigins.has(request.headers.origin)) throw new RequestError(403, '이 주소에서 요청할 수 없습니다.');
+  }
+
+  async function requireSiteAdmin(request) {
+    requireOrigin(request);
+    const bearer = request.headers.authorization;
+    if (typeof bearer !== 'string' || !/^Bearer [\w.-]+$/i.test(bearer)) throw new RequestError(401, '운영 관리자 계정으로 로그인해 주세요.');
+    const authority = await call(`${restOrigin}/rpc/is_site_admin`, 'POST', {}, bearer);
+    if (!authority.ok || authority.data !== true) throw new RequestError(403, '운영 관리자 권한이 필요합니다.');
+    return bearer;
+  }
+
+  function requireBackupIdle() {
+    if (backingUp || restoreJob?.state === 'running') {
+      throw new RequestError(409, '다른 백업 또는 복원이 진행 중입니다.');
+    }
   }
 
   async function login(username, password) {
@@ -128,9 +153,55 @@ export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, 
 
   return createServer({ requestTimeout: 15_000 }, async (request, response) => {
     try {
+      if (request.url === backupPath && request.method === 'GET' && listBackups) {
+        await requireSiteAdmin(request);
+        return send(response, 200, await listBackups());
+      }
+      if (request.url === restorePath && request.method === 'POST' && restore) {
+        const bearer = await requireSiteAdmin(request);
+        const { filename } = await readJson(request);
+        const actor = await getLandlord(bearer);
+        requireBackupIdle();
+        const progressToken = randomBytes(32).toString('base64url');
+        const job = { token: progressToken, progress: 5, state: 'running', message: '복원할 백업을 확인하고 있습니다.' };
+        restoreJob = job;
+        send(response, 202, { progressToken });
+        void Promise.resolve().then(async () => {
+          try {
+            const result = await restore(filename, actor, (progress, message) => Object.assign(job, { progress, message }));
+            Object.assign(job, { progress: 100, state: 'completed', message: '복원이 완료되었습니다.', ...result });
+          } catch (error) {
+            Object.assign(job, { state: 'failed', message: error instanceof LocalRestoreError
+              ? error.message : '복원을 완료하지 못했습니다. 백업 파일과 로컬 서버 상태를 확인해 주세요.' });
+            if (!(error instanceof LocalRestoreError)) console.error('Local restore failed:', error.code ?? error.name);
+          }
+        });
+        return;
+      }
+      if (request.url === restoreStatusPath && request.method === 'GET' && restore) {
+        requireOrigin(request);
+        if (!restoreJob || request.headers.authorization !== `Bearer ${restoreJob.token}`) {
+          throw new RequestError(404, '복원 진행 상태를 찾을 수 없습니다.');
+        }
+        const { progress, state, message, safetyBackup } = restoreJob;
+        return send(response, 200, { progress, state, message, safetyBackup });
+      }
+      if (request.url === backupPath && request.method === 'POST' && backup) {
+        await requireSiteAdmin(request);
+        requireBackupIdle();
+        backingUp = true;
+        try {
+          return send(response, 201, await backup());
+        } catch {
+          throw new RequestError(503, '백업을 저장하지 못했습니다. PostgreSQL 실행 상태와 저장 공간을 확인해 주세요.');
+        } finally {
+          backingUp = false;
+        }
+      }
       const operation = request.url?.startsWith(pathPrefix) ? request.url.slice(pathPrefix.length) : '';
       if (request.method !== 'POST' || !['login', 'issue', 'reset'].includes(operation)) throw new RequestError(404, '요청 경로를 찾을 수 없습니다.');
-      if (request.headers.origin && !browserOrigins.has(request.headers.origin)) throw new RequestError(403, '이 주소에서 요청할 수 없습니다.');
+      requireOrigin(request);
+      if (maintenance()) throw new RequestError(503, '데이터 복원 중입니다. 완료 후 다시 시도해 주세요.');
       const data = await readJson(request);
       if (operation === 'login') {
         const username = typeof data.username === 'string' ? data.username.trim().toLowerCase() : '';

@@ -15,7 +15,7 @@ const roles = {
   staff: { title: '하우스매니저 직원 포털', description: '담당 건물의 이번 달 수납 현황을 확인하세요' },
 };
 
-export function AuthScreen({ role, initialMode = 'signin' }: { role: PortalRole; initialMode?: Mode }) {
+export function AuthScreen({ role, initialMode = 'signin', admin = false }: { role: PortalRole; initialMode?: Mode; admin?: boolean }) {
   return (
     <div className="min-h-screen bg-gradient-to-b from-blue-600 to-blue-800 flex flex-col justify-center px-4 py-12">
       <div className="mx-auto w-full max-w-sm">
@@ -23,19 +23,19 @@ export function AuthScreen({ role, initialMode = 'signin' }: { role: PortalRole;
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 backdrop-blur">
             <Building2 className="h-9 w-9 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">{roles[role].title}</h1>
+          <h1 className="text-3xl font-bold text-white tracking-tight">{admin ? '사이트 운영 관리자 로그인' : roles[role].title}</h1>
           <p className="mt-2 text-sm text-blue-100">
-            {roles[role].description}
+            {admin ? '권한이 부여된 하우스매니저 계정으로 로그인하세요.' : roles[role].description}
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white p-6 shadow-xl">
-          <AuthForm role={role} initialMode={initialMode} />
+        <div data-tone="blue" className="tinted-card rounded-2xl p-6 shadow-xl">
+          <AuthForm role={role} initialMode={initialMode} showModeSwitch={!admin} />
         </div>
 
         <div className="mt-6 flex justify-center gap-4 text-sm text-blue-100 [&_a]:underline [&_a]:underline-offset-4">
           <a href="/">서비스 소개</a>
-          {role === 'landlord' ? <><a href={portalPaths.tenant}>세입자 포털</a><a href={portalPaths.staff}>직원 포털</a></> : <a href={portalPaths.landlord}>임대인 관리 화면</a>}
+          {!admin && (role === 'landlord' ? <><a href={portalPaths.tenant}>세입자 포털</a><a href={portalPaths.staff}>직원 포털</a></> : <a href={portalPaths.landlord}>임대인 관리 화면</a>)}
         </div>
       </div>
     </div>
@@ -221,6 +221,12 @@ export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, 
         <Button type="submit" disabled={busy} className="w-full py-3">
           {busy ? '처리 중...' : mode === 'signin' ? '로그인' : '회원가입'}
         </Button>
+        {mode === 'signup' && (
+          <nav aria-label="회원가입 이용 안내" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-medium text-blue-700 underline underline-offset-4">
+            <a href="/terms" target="_blank" rel="noopener noreferrer">이용약관</a>
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>
+          </nav>
+        )}
       </form>
     </>
   );

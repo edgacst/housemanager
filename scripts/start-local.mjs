@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createTenantAccountService } from './tenant-account-service.mjs';
 import { loadPushKeys, startDevicePush } from './device-push.mjs';
+import {
+  createLocalBackup, discardRestoreDatabase, listLocalBackups, LocalRestoreError, replaceLocalDatabase, restoreSavedLocalBackup,
+} from './local-backup.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const local = join(root, '.housemanager-local');
@@ -27,7 +30,8 @@ const authBin = join(runtime, 'gotrue.exe');
 const restBin = join(runtime, 'postgrest', 'postgrest.exe');
 const authMigrations = join(runtime, 'supabase-auth', 'migrations');
 const migrations = join(root, 'supabase', 'migrations');
-const children = [];
+const children = new Set();
+const ignoredExits = new Set();
 let invoiceTimer;
 let tenantAccounts;
 let stopDevicePush;
@@ -41,12 +45,29 @@ function run(exe, args, options = {}) {
   return result.stdout?.trim();
 }
 
-function start(exe, args, env) {
+function start(exe, args, env, optional = false) {
   const child = spawn(exe, args, { cwd: root, env: { ...process.env, ...env }, windowsHide: true, stdio: 'inherit' });
-  children.push(child);
-  child.once('error', (error) => { console.error(error.message); stop(1); });
-  child.once('exit', (code) => stop(code ?? 1));
+  children.add(child);
+  if (optional) ignoredExits.add(child);
+  child.once('error', (error) => {
+    console.error(error.message);
+    if (!ignoredExits.has(child)) stop(1);
+  });
+  child.once('close', (code) => {
+    children.delete(child);
+    if (!ignoredExits.delete(child)) stop(code ?? 1);
+  });
   return child;
+}
+
+function stopDatabaseProcess(child) {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  ignoredExits.add(child);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Local database service did not stop.')), 10000);
+    child.once('close', () => { clearTimeout(timer); resolve(); });
+    child.kill();
+  });
 }
 
 function stop(code) {
@@ -69,8 +90,9 @@ async function checkPort(port) {
   });
 }
 
-async function waitFor(url, headers) {
+async function waitFor(url, headers, child) {
   for (let attempt = 0; attempt < 60 && !stopping; attempt += 1) {
+    if (child && (!child.pid || child.exitCode !== null || child.signalCode !== null)) break;
     try {
       const response = await fetch(url, { headers, signal: AbortSignal.timeout(1000) });
       if (response.ok) return;
@@ -121,8 +143,8 @@ async function main() {
     startedDb = true;
   }
   const dbUrl = (user, password) => `postgres://${user}:${password}@${host}:${dbPort}/postgres?sslmode=disable`;
-  const psql = (sql, timeout) => run(join(pg, 'psql.exe'),
-    ['-XqAt', '-w', '-v', 'ON_ERROR_STOP=1', '-h', host, '-p', String(dbPort), '-U', 'postgres', '-d', 'postgres'],
+  const psql = (sql, timeout, database = 'postgres') => run(join(pg, 'psql.exe'),
+    ['-XqAt', '-w', '-v', 'ON_ERROR_STOP=1', '-h', host, '-p', String(dbPort), '-U', 'postgres', '-d', database],
     { input: sql, timeout, env: { ...process.env, PGPASSWORD: keys.admin, PGCLIENTENCODING: 'UTF8', PGOPTIONS: '' } });
 
   psql(`
@@ -145,37 +167,134 @@ async function main() {
     GRANT USAGE ON SCHEMA auth TO authenticated;
   `);
 
-  start(authBin, [], {
+  const authEnv = {
     DATABASE_URL: `${dbUrl('postgres', keys.admin)}&search_path=auth`, DB_NAMESPACE: 'auth', GOTRUE_DB_DRIVER: 'postgres',
     GOTRUE_DB_MIGRATIONS_PATH: authMigrations, API_EXTERNAL_URL: `${appUrl}/auth/v1`, GOTRUE_SITE_URL: appUrl,
     GOTRUE_API_HOST: host, PORT: String(authPort), GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true', GOTRUE_MAILER_AUTOCONFIRM: 'true',
     GOTRUE_JWT_SECRET: keys.jwt, GOTRUE_JWT_AUD: 'authenticated', GOTRUE_JWT_DEFAULT_GROUP_NAME: 'authenticated',
     GOTRUE_LOG_LEVEL: 'warn',
-  });
-  await waitFor(`http://${host}:${authPort}/health`);
-
-  const applied = new Set(psql('SELECT filename FROM housemanager_local.migrations;')?.split(/\r?\n/) ?? []);
-  for (const filename of readdirSync(migrations).filter((name) => /^\d+_[a-z0-9_]+\.sql$/.test(name)).sort()) {
-    if (applied.has(filename)) continue;
-    const source = readFileSync(join(migrations, filename), 'utf8').trim();
-    const sql = /^BEGIN;[\s\S]*COMMIT;$/i.test(source)
-      ? source.replace(/^BEGIN;|COMMIT;$/gi, '')
-      : source;
-    psql(`BEGIN;\n${sql}\nINSERT INTO housemanager_local.migrations VALUES ('${filename}');\nCOMMIT;`);
-    console.log(`Applied local migration: ${filename}`);
-  }
-
-  start(restBin, [], {
+  };
+  const restEnv = {
     PGRST_DB_URI: dbUrl('authenticator', keys.rest), PGRST_DB_SCHEMAS: 'public', PGRST_DB_ANON_ROLE: 'anon',
     PGRST_SERVER_HOST: host, PGRST_SERVER_PORT: String(apiPort), PGRST_JWT_SECRET: keys.jwt,
     [Object.keys(process.env).find((key) => key.toLowerCase() === 'path') ?? 'Path']: `${pg}${delimiter}${process.env.Path ?? process.env.PATH ?? ''}`,
-  });
-  await waitFor(`http://${host}:${apiPort}/`);
+  };
+  const authOrigin = `http://${host}:${authPort}`;
   const restOrigin = `http://${host}:${apiPort}`;
   const serviceToken = () => token(keys.jwt, 'service_role', Math.floor(Date.now() / 1000) + 60);
+  let databaseServices = [];
+  let databaseMaintenance = false;
+
+  function applyMigrations(database = 'postgres') {
+    const applied = new Set(psql('SELECT filename FROM housemanager_local.migrations;', undefined, database)?.split(/\r?\n/) ?? []);
+    for (const filename of readdirSync(migrations).filter((name) => /^\d+_[a-z0-9_]+\.sql$/.test(name)).sort()) {
+      if (applied.has(filename)) continue;
+      const source = readFileSync(join(migrations, filename), 'utf8').trim();
+      const sql = /^BEGIN;[\s\S]*COMMIT;$/i.test(source)
+        ? source.replace(/^BEGIN;|COMMIT;$/gi, '')
+        : source;
+      psql(`BEGIN;\n${sql}\nINSERT INTO housemanager_local.migrations VALUES ('${filename}');\nCOMMIT;`, undefined, database);
+      console.log(`Applied local migration: ${filename}`);
+    }
+  }
+
+  async function startDatabaseServices(beforeApi) {
+    const auth = start(authBin, [], authEnv, true);
+    databaseServices.push(auth);
+    await waitFor(`${authOrigin}/health`, undefined, auth);
+    beforeApi?.();
+    const api = start(restBin, [], restEnv, true);
+    databaseServices.push(api);
+    await waitFor(`${restOrigin}/`, undefined, api);
+    for (const child of databaseServices) ignoredExits.delete(child);
+  }
+
+  async function stopDatabaseServices() {
+    await Promise.all(databaseServices.map(stopDatabaseProcess));
+    databaseServices = [];
+  }
+
+  const backupOptions = { pg, password: keys.admin };
+  let pushKeys;
+  function startNotifications() {
+    if (!pushKeys || stopping) return;
+    stopDevicePush = startDevicePush({
+      restOrigin, serviceToken,
+      vapidDetails: { subject: process.env.HOUSEMANAGER_PUSH_SUBJECT || 'mailto:admin@housemanager.invalid', ...pushKeys },
+    });
+  }
+
+  async function restoreDatabase(filename, actor, update) {
+    const restoreId = randomUUID().replace(/-/g, '');
+    const staged = `housemanager_restore_${restoreId}`;
+    const previous = `housemanager_previous_${restoreId}`;
+    let prepared = false;
+    let switched = false;
+    let ready = false;
+    try {
+      update(15, '선택한 백업을 임시 데이터베이스에 복원하고 있습니다.');
+      await restoreSavedLocalBackup({ ...backupOptions, filename, database: staged });
+      prepared = true;
+      update(55, '복원본의 계정과 데이터 구조를 확인하고 있습니다.');
+      applyMigrations(staged);
+      const allowed = psql(`
+        SELECT EXISTS (
+          SELECT 1 FROM public.site_admins a JOIN auth.users u ON u.id = a.user_id
+          WHERE a.user_id = '${actor}'::uuid AND u.deleted_at IS NULL
+            AND COALESCE(u.raw_app_meta_data ->> 'managed_tenant', 'false') <> 'true'
+        );`, undefined, staged);
+      if (allowed !== 't') {
+        throw new LocalRestoreError('선택한 백업에 현재 운영 관리자 계정이 없습니다. 이 계정으로 만든 시기의 백업을 선택해 주세요.');
+      }
+      psql('DELETE FROM public.device_push_deliveries;', undefined, staged);
+
+      databaseMaintenance = true;
+      stopDevicePush?.();
+      update(68, '복원 전 현재 데이터를 백업하고 있습니다.');
+      await stopDatabaseServices();
+      const safetyBackup = await createLocalBackup(backupOptions);
+      update(83, '검증한 복원본으로 전환하고 있습니다.');
+      await replaceLocalDatabase({ ...backupOptions, replacement: staged, previous });
+      switched = true;
+      update(94, '로그인과 데이터 조회 서비스를 다시 연결하고 있습니다.');
+      await startDatabaseServices();
+      ready = true;
+      return { safetyBackup: safetyBackup.filename };
+    } catch (error) {
+      if (databaseMaintenance) {
+        try {
+          await stopDatabaseServices();
+          if (switched) {
+            await replaceLocalDatabase({ ...backupOptions, replacement: previous, previous: staged });
+            switched = false;
+          }
+          await startDatabaseServices();
+          ready = true;
+        } catch (recoveryError) {
+          console.error('Local services could not be restarted after restore:', recoveryError.code ?? recoveryError.name);
+          throw new LocalRestoreError('복원 중 서비스를 다시 시작하지 못했습니다. 복원 전 백업 파일을 보관하고 로컬 서버를 확인해 주세요.');
+        }
+      }
+      throw error;
+    } finally {
+      if (prepared && !switched) {
+        await discardRestoreDatabase({ ...backupOptions, database: staged }).catch(() => {
+          console.error('The temporary restore database could not be removed.');
+        });
+      }
+      if (databaseMaintenance) {
+        if (ready) startNotifications();
+        databaseMaintenance = !ready;
+      }
+    }
+  }
+
+  await startDatabaseServices(applyMigrations);
 
   tenantAccounts = createTenantAccountService({
-    authOrigin: `http://${host}:${authPort}`, restOrigin, appOrigin: appUrl, serviceToken,
+    authOrigin, restOrigin, appOrigin: appUrl, serviceToken,
+    backup: () => createLocalBackup(backupOptions), listBackups: listLocalBackups,
+    restore: restoreDatabase, maintenance: () => databaseMaintenance,
   });
   await new Promise((resolve, reject) => {
     tenantAccounts.once('error', reject);
@@ -183,6 +302,7 @@ async function main() {
   });
 
   function issueInvoices() {
+    if (databaseMaintenance) return;
     try {
       const count = Number(psql("SET statement_timeout = '8s'; SELECT public.issue_current_rent_invoices(NULL);", 10000));
       if (count > 0) console.log(`Issued rent invoices: ${count}`);
@@ -197,18 +317,15 @@ async function main() {
 
   let pushPublicKey = '';
   try {
-    const pushKeys = loadPushKeys(join(local, 'push-vapid.json'));
-    stopDevicePush = startDevicePush({
-      restOrigin, serviceToken,
-      vapidDetails: { subject: process.env.HOUSEMANAGER_PUSH_SUBJECT || 'mailto:admin@housemanager.invalid', ...pushKeys },
-    });
+    pushKeys = loadPushKeys(join(local, 'push-vapid.json'));
+    startNotifications();
     pushPublicKey = pushKeys.publicKey;
   } catch {
     console.error('PC notifications could not be started. The local app is still available.');
   }
 
   start(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', host, '--port', String(webPort), '--strictPort'], {
-    HOUSEMANAGER_LOCAL_PROXY: '1', VITE_SUPABASE_URL: appUrl, VITE_SUPABASE_ANON_KEY: token(keys.jwt), VITE_DEVICE_PUSH_KEY: pushPublicKey,
+    HOUSEMANAGER_LOCAL_PROXY: '1', VITE_SUPABASE_URL: appUrl, VITE_SUPABASE_ANON_KEY: token(keys.jwt), VITE_DEVICE_PUSH_KEY: pushPublicKey, VITE_LOCAL_BACKUP_ENABLED: '1',
     HOUSEMANAGER_VITE_CACHE: join(tmpdir(), `housemanager-vite-${createHash('sha256').update(root).digest('hex').slice(0, 12)}`),
   });
 }

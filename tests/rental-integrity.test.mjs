@@ -9,13 +9,14 @@ const vite = await createServer({
 });
 after(() => vite.close());
 
-const { monthlyDueInfo, missingPaymentContracts, paymentAmount } = await vite.ssrLoadModule('/src/lib/billing.ts');
-const { contractPhase, hasOverlappingContract } = await vite.ssrLoadModule('/src/lib/contracts.ts');
+const { expectedMonthly, monthlyDueInfo, missingPaymentContracts, paymentAmount } = await vite.ssrLoadModule('/src/lib/billing.ts');
+const { contractPhase, contractTermsAt, hasOverlappingContract } = await vite.ssrLoadModule('/src/lib/contracts.ts');
 const { todayISO, nextYM } = await vite.ssrLoadModule('/src/lib/format.ts');
-const { monthlySettlement } = await vite.ssrLoadModule('/src/lib/settlement.ts');
+const { cumulativeArrears, monthlyArrears, monthlySettlement } = await vite.ssrLoadModule('/src/lib/settlement.ts');
 const { expenseSummary, parseExpenseAmount } = await vite.ssrLoadModule('/src/lib/expenses.ts');
 const { isDueSoon, summarizePortfolio } = await vite.ssrLoadModule('/src/lib/dashboard.ts');
-const { operatingReport, taxLedgerCsv } = await vite.ssrLoadModule('/src/lib/reporting.ts');
+const { currentJeonseLeases, currentMonthlyLeases, groupTenants } = await vite.ssrLoadModule('/src/lib/tenants.ts');
+const { dailyCashReport, operatingReport, taxLedgerCsv } = await vite.ssrLoadModule('/src/lib/reporting.ts');
 const { defaultPortal } = await vite.ssrLoadModule('/src/lib/portalEntry.ts');
 
 const month = '2026-12';
@@ -120,6 +121,36 @@ test('dashboard counts occupied rooms once and gives each matched tenant their c
   });
 });
 
+test('monthly tenants include current monthly rent contracts and keep shared tenant counts consistent', () => {
+  const tenant = { ...contract, tenant_name: 'Tenant A', tenant_phone: '010-0000-0001' };
+  const contracts = [
+    tenant,
+    { ...tenant, id: 'second-room', unit_id: '102', tenant_phone: '+82 10 0000 0001' },
+    { ...tenant, id: 'maintenance-only', monthly_rent: 0 },
+    { ...tenant, id: 'future', start_date: '2026-12-20' },
+    { ...tenant, id: 'past', end_date: '2026-12-10' },
+    { ...tenant, id: 'terminated', status: 'terminated' },
+  ];
+  const leases = currentMonthlyLeases(contracts, '2026-12-11');
+  assert.deepEqual(leases.map((lease) => lease.id), ['active', 'second-room']);
+  const groups = groupTenants(leases, '2026-12-11');
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].contracts.length, 2);
+});
+
+test('jeonse tenants include only current contracts with a deposit and zero rent', () => {
+  const jeonse = { ...contract, id: 'jeonse', deposit: 260_000_000, monthly_rent: 0 };
+  const contracts = [
+    jeonse,
+    { ...jeonse, id: 'owner', deposit: 0 },
+    { ...jeonse, id: 'monthly', monthly_rent: 500_000 },
+    { ...jeonse, id: 'future', start_date: '2026-12-20' },
+    { ...jeonse, id: 'past', end_date: '2026-12-10' },
+    { ...jeonse, id: 'terminated', status: 'terminated' },
+  ];
+  assert.deepEqual(currentJeonseLeases(contracts, '2026-12-11'), [jeonse]);
+});
+
 const nextTenant = { ...contract, id: 'next', unit_id: '102', tenant_name: 'Current tenant' };
 const endedTenant = { ...contract, id: 'ended', tenant_name: 'Previous tenant', status: 'terminated', monthly_rent: 800_000 };
 const units = [
@@ -165,6 +196,52 @@ test('current settlement includes scheduled charges without records and ignores 
   assert.deepEqual(monthlySettlement({ ...input, today: '2027-01-01', buildingId: 'a' }).rows, []);
 });
 
+test('monthly arrears include overdue balances and apply the same building and historical record scope as settlement', () => {
+  const dueToday = { ...contract, id: 'due-today', payment_day: 11 };
+  const noCharge = { ...contract, id: 'no-charge', monthly_rent: 0, maintenance_fee: 0 };
+  const input = {
+    units, contracts: [contract, { ...nextTenant, payment_day: 25 }, dueToday, endedTenant, noCharge],
+    payments: [
+      paidRecord,
+      { ...partialRecord, invoice_due_date: '2026-12-09', invoice_rent: 450_000, invoice_fee: 50_000 },
+      { ...partialRecord, contract_id: dueToday.id },
+    ],
+    month, today: '2026-12-11', buildingId: '',
+  };
+  const arrears = monthlyArrears(input);
+  assert.deepEqual(arrears.rows.map((row) => [row.contract.id, row.dueDate, row.paid, row.remaining]), [
+    ['active', '2026-12-10', 0, 550_000],
+    ['next', '2026-12-09', 300_000, 200_000],
+  ]);
+  assert.equal(arrears.total, 750_000);
+  assert.deepEqual(monthlyArrears({ ...input, buildingId: 'b' }).rows.map((row) => row.unit.room_number), ['102']);
+  assert.deepEqual(monthlyArrears({ ...input, today: '2027-01-01' }).rows.map((row) => row.contract.id), ['due-today', 'next']);
+});
+
+test('cumulative arrears group recorded past balances and current overdue amounts by tenant and room', () => {
+  const renter = { ...contract, start_date: '2026-10-01', tenant_name: 'Tenant A', tenant_phone: '010-0000-0001' };
+  const earlierLease = { ...renter, id: 'earlier', start_date: '2026-08-01', end_date: '2026-09-30', tenant_phone: '+82 10 0000 0001' };
+  const differentRenter = { ...earlierLease, id: 'different', status: 'terminated', tenant_name: 'Other tenant' };
+  const notDue = { ...nextTenant, payment_day: 20, tenant_phone: '' };
+  const previousPayments = [
+    { contract_id: renter.id, period_ym: '2026-11', status: 'partial', amount_paid: 350_000 },
+    { contract_id: earlierLease.id, period_ym: '2026-09', status: 'partial', amount_paid: 450_000 },
+    { contract_id: differentRenter.id, period_ym: '2026-08', status: 'unpaid', amount_paid: 0,
+      invoice_rent: 50_000, invoice_fee: 0, invoice_due_date: '2026-08-10', invoice_issued_at: '2026-08-01' },
+    { contract_id: renter.id, period_ym: '2026-10', status: 'paid', amount_paid: 550_000 },
+    { contract_id: renter.id, period_ym: '2027-01', status: 'unpaid', amount_paid: 0 },
+  ];
+  const input = { units, contracts: [renter, earlierLease, differentRenter, notDue], currentPayments: [], previousPayments,
+    today: '2026-12-11', buildingId: '' };
+  const report = cumulativeArrears(input);
+  assert.equal(report.total, 900_000);
+  assert.deepEqual(report.groups.map((group) => [group.monthCount, group.total, group.rows.map((row) => row.month)]), [
+    [3, 850_000, ['2026-09', '2026-11', '2026-12']],
+    [1, 50_000, ['2026-08']],
+  ]);
+  assert.deepEqual(cumulativeArrears({ ...input, buildingId: 'b' }), { groups: [], rows: [], total: 0 });
+});
+
 test('expense amounts accept positive whole won and reject invalid or out-of-range entries', () => {
   assert.equal(parseExpenseAmount('120,000'), 120_000);
   assert.equal(parseExpenseAmount(' 3000 '), 3_000);
@@ -193,6 +270,19 @@ test('issued invoice keeps its rate and due date after the contract changes', ()
   assert.equal(due.overdue, true);
 });
 
+test('renewal conditions change on the effective date and monthly bills use the terms at the start of the month', () => {
+  const previous = { start_date: '2026-01-01', end_date: '2026-12-15', deposit: 10_000_000, monthly_rent: 500_000, maintenance_fee: 50_000 };
+  const next = { ...previous, start_date: '2026-12-16', end_date: '2027-12-15', deposit: 12_000_000, monthly_rent: 550_000 };
+  const later = { ...next, start_date: '2027-12-16', end_date: '2028-12-15', monthly_rent: 600_000 };
+  const renewed = { ...contract, ...later, start_date: previous.start_date, renewal_history: [{ previous, next }, { previous: next, next: later }] };
+  assert.equal(contractTermsAt(renewed, '2026-12-15').deposit, 10_000_000);
+  assert.equal(contractTermsAt(renewed, '2026-12-16').deposit, 12_000_000);
+  assert.equal(expectedMonthly(renewed, null, '2026-12'), 550_000);
+  assert.equal(expectedMonthly(renewed, null, '2027-01'), 600_000);
+  assert.equal(expectedMonthly(renewed, null, '2028-01'), 650_000);
+  assert.equal(expectedMonthly(renewed, { period_ym: '2027-01', invoice_rent: 510_000, invoice_fee: 40_000 }), 550_000);
+});
+
 test('yearly cash reports count dated receipts, flag missing dates and escape formula-like CSV text', () => {
   const properties = [{ id: 'a', name: '=1+1' }, buildings[1]];
   const report = operatingReport(properties, units, [nextTenant, endedTenant], [paidRecord, { ...partialRecord, paid_at: null }], [
@@ -209,6 +299,39 @@ test('yearly cash reports count dated receipts, flag missing dates and escape fo
   assert.equal(missing.undated, 1);
   assert.equal(missing.income, 0);
   assert.match(taxLedgerCsv(missing.rows), /납부일 미입력/);
+});
+
+test('split receipts for one billing month are assigned to their actual days and years', () => {
+  const first = { ...paidRecord, amount_paid: 200_000, paid_at: '2026-12-29' };
+  const second = { ...paidRecord, amount_paid: 300_000, paid_at: '2027-01-02' };
+  const receipts = [first, second];
+  const previousReport = operatingReport(buildings, units, [endedTenant], receipts, [], 2026, 'a');
+  const followingReport = operatingReport(buildings, units, [endedTenant], receipts, [], 2027, 'a');
+  assert.equal(previousReport.income, 200_000);
+  assert.equal(followingReport.income, 300_000);
+  assert.equal(followingReport.rows[0].period, month);
+  assert.equal(dailyCashReport(buildings, units, [endedTenant], receipts, [], '2027-01-02', 'a').income, 300_000);
+});
+
+test('daily cash reports use only exact payment and expense dates for the selected building', () => {
+  const day = '2027-01-02';
+  const report = dailyCashReport(buildings, units, [endedTenant, nextTenant], [
+    paidRecord,
+    { ...paidRecord, paid_at: null },
+    { ...paidRecord, paid_at: '2027-01-01' },
+    { ...paidRecord, status: 'unpaid' },
+    { ...partialRecord, paid_at: day },
+  ], [
+    { building_id: 'a', expense_date: day, amount: 80_000, category: 'repair', memo: '수전 교체' },
+    { building_id: 'a', expense_date: '2027-01-03', amount: 50_000, category: 'other' },
+    { building_id: 'b', expense_date: day, amount: 20_000, category: 'other' },
+  ], day, 'a');
+  assert.equal(report.income, 500_000);
+  assert.equal(report.expense, 80_000);
+  assert.equal(report.net, 420_000);
+  assert.deepEqual(report.rows.map((row) => [row.kind, row.period, row.memo]), [
+    ['수납', '2026-12', ''], ['지출', '', '수전 교체'],
+  ]);
 });
 
 test('home sends ordinary accounts to the dashboard and routes linked accounts to their portals', () => {

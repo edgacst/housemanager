@@ -1,5 +1,9 @@
 import { todayISO } from '@/lib/format';
-import type { Contract } from '@/lib/types';
+import type { Contract, ContractRenewal } from '@/lib/types';
+
+export function contractTermsAt<T extends { renewal_history?: ContractRenewal[] }>(contract: T, day: string) {
+  return contract.renewal_history?.find((renewal) => renewal.next.start_date > day)?.previous ?? contract;
+}
 
 export function contractCoversMonth(contract: Pick<Contract, 'start_date' | 'end_date'>, ym: string): boolean {
   return contract.start_date.slice(0, 7) <= ym && contract.end_date.slice(0, 7) >= ym;

@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, CircleCheck, Receipt, Wallet } from 'lucide-react';
 import { Button, Field, Input, Select } from '@/components/forms';
+import { AnnualOperatingReport } from '@/components/AnnualOperatingReport';
+import { DailyCashReport } from '@/components/DailyCashReport';
 import { ExpensesSection } from '@/components/ExpensesSection';
-import { formatDate, formatKRW } from '@/lib/format';
-import { fetchMonthlyPayments } from '@/lib/renterQueries';
+import { PrintReportButton } from '@/components/PrintReport';
+import { expenseCategoryLabels, expenseSummary } from '@/lib/expenses';
+import { formatBuildingRoom, formatDate, formatKRW } from '@/lib/format';
+import { fetchBillingMonthReceipts, type CashReceipt } from '@/lib/renterQueries';
 import { monthlySettlement } from '@/lib/settlement';
+import { useMonthlyExpenses } from '@/lib/useMonthlyExpenses';
+import { usePaymentMonth } from '@/lib/usePaymentMonth';
 import type { RenterData } from '@/lib/useRenterData';
-import type { Payment } from '@/lib/types';
 
 interface SettlementsPageProps extends RenterData {
   today: string;
@@ -20,65 +25,129 @@ const paymentLabels = {
   'no-charge': ['납부액 없음', 'bg-gray-100 text-gray-600'],
 };
 
-export function SettlementsPage({ buildings, units, contracts, payments, today }: SettlementsPageProps) {
-  const currentMonth = today.slice(0, 7);
-  const [selectedMonth, setSelectedMonth] = useState('');
+const reportPeriods = { day: '일자별', month: '월별', year: '연도별' } as const;
+type ReportPeriod = keyof typeof reportPeriods;
+
+export function SettlementsPage(props: SettlementsPageProps) {
+  const [period, setPeriod] = useState<ReportPeriod>('month');
   const [buildingId, setBuildingId] = useState('');
-  const [history, setHistory] = useState<{ month: string; payments: Payment[] | null } | null>(null);
-  const [retry, setRetry] = useState(0);
-  const month = selectedMonth || currentMonth;
-  const isCurrentMonth = month === currentMonth;
 
+  return (
+    <div className="settlement-reports space-y-5">
+      <h1 className="text-2xl font-bold text-gray-900">정산·보고서</h1>
+      <div data-tone="teal" className="tinted-card flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl p-4 shadow-sm">
+        <div role="group" aria-label="보고서 기간" className="flex flex-wrap gap-1.5 rounded-lg bg-gray-100 p-1">
+          {(Object.keys(reportPeriods) as ReportPeriod[]).map((value) => (
+            <Button key={value} type="button" variant={period === value ? 'primary' : 'ghost'} aria-pressed={period === value}
+              className="border !px-3 !py-2 aria-pressed:border-transparent" onClick={() => setPeriod(value)}>{reportPeriods[value]}</Button>
+          ))}
+        </div>
+        <div className="w-full sm:w-72">
+          <Field label="건물">
+            <Select value={buildingId} onChange={(event) => setBuildingId(event.target.value)}>
+              <option value="">전체 건물</option>
+              {props.buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
+            </Select>
+          </Field>
+        </div>
+      </div>
+      {period === 'day' && <DailyCashReport {...props} buildingId={buildingId} />}
+      {period === 'month' && <MonthlySettlement {...props} buildingId={buildingId} />}
+      {period === 'year' && <AnnualOperatingReport {...props} buildingId={buildingId} />}
+    </div>
+  );
+}
+
+function MonthlySettlement({ buildings, units, contracts, payments, today, buildingId }: SettlementsPageProps & { buildingId: string }) {
+  const currentMonth = today.slice(0, 7);
+  const { month, isCurrentMonth, payments: selectedPayments, changeMonth, reloadHistory } = usePaymentMonth(currentMonth, payments);
+  const { expenses, reloadExpenses } = useMonthlyExpenses(month);
+  const [receiptResult, setReceiptResult] = useState<{ month: string; rows: CashReceipt[] | null }>();
+  const [receiptRetry, setReceiptRetry] = useState(0);
   useEffect(() => {
-    if (isCurrentMonth) return;
     const controller = new AbortController();
-    fetchMonthlyPayments(month, controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setHistory({ month, payments: rows });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setHistory({ month, payments: null });
-      });
+    fetchBillingMonthReceipts(month, controller.signal).then((rows) => {
+      if (!controller.signal.aborted) setReceiptResult({ month, rows });
+    }).catch(() => {
+      if (!controller.signal.aborted) setReceiptResult({ month, rows: null });
+    });
     return () => controller.abort();
-  }, [isCurrentMonth, month, retry]);
+  }, [month, receiptRetry]);
 
-  const historyForMonth = history?.month === month ? history : null;
-  const selectedPayments = isCurrentMonth ? payments : historyForMonth?.payments;
   const report = selectedPayments
     ? monthlySettlement({ buildings, units, contracts, payments: selectedPayments, month, today, buildingId })
     : null;
-
-  function changeMonth(value: string) {
-    if (value && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value) || value > currentMonth)) return;
-    setHistory(null);
-    setSelectedMonth(value === currentMonth ? '' : value);
-  }
+  const expenseReport = expenses ? expenseSummary(expenses, buildingId) : null;
+  const buildingNames = new Map(buildings.map((building) => [building.id, building.name]));
+  const roomNumbers = new Map(units.map((unit) => [unit.id, unit.room_number]));
+  const selectedBuilding = buildingId ? buildingNames.get(buildingId) ?? '선택한 건물' : '전체 건물';
+  const receipts = receiptResult?.month === month ? receiptResult.rows : undefined;
+  const settlementRows = new Map(report?.rows.map((row) => [row.id, row]));
+  const receiptRows = receipts?.flatMap((receipt) => {
+    const row = settlementRows.get(receipt.contract_id);
+    return row ? [[receipt.paid_at ? formatDate(receipt.paid_at) : '미입력', formatBuildingRoom(row.buildingName, row.roomNumber),
+      row.tenantName, formatKRW(receipt.amount_paid)]] : [];
+  });
+  const printable = report && expenseReport && receiptRows ? {
+    title: '월별 임대 정산 보고서', period: `${month.replace('-', '년 ')}월`, building: selectedBuilding,
+    date: formatDate(today),
+    summary: [
+      { label: '예상 수납액', amount: formatKRW(report.totals.expected) },
+      { label: '실제 수납액', amount: formatKRW(report.totals.received) },
+      { label: '미수금', amount: formatKRW(report.totals.balance) },
+      { label: '지출 합계', amount: formatKRW(expenseReport.total) },
+      { label: '순수익', amount: formatKRW(report.totals.received - expenseReport.total) },
+    ],
+    note: `수납은 납부 대상 월, 지출은 실제 지출일을 기준으로 집계합니다. ${isCurrentMonth ? '이번 달 미수금에는 납부 예정액도 포함됩니다.' : '이전 달 수납은 저장된 납부 기록을 집계합니다.'}`,
+    tables: [
+      {
+        title: '호실별 수납 내역', columns: ['건물·호실', '임차인', '상태', '예상액', '수납액', '미수금', '최근 입금일'], amounts: [3, 4, 5],
+        rows: report.rows.map((row) => [
+          formatBuildingRoom(row.buildingName, row.roomNumber), row.tenantName, paymentLabels[row.status][0],
+          formatKRW(row.expected), formatKRW(row.received), formatKRW(row.balance), row.paidAt ? formatDate(row.paidAt) : '—',
+        ]),
+      },
+      ...(receiptRows.length ? [{ title: '입금별 내역', columns: ['입금일', '건물·호실', '임차인', '입금액'], amounts: [3], rows: receiptRows }] : []),
+      {
+        title: '월별 지출 내역', columns: ['지출일', '건물·호실', '분류', '내역', '금액'], amounts: [4],
+        rows: expenseReport.rows.map((expense) => [
+          formatDate(expense.expense_date), formatBuildingRoom(buildingNames.get(expense.building_id), roomNumbers.get(expense.unit_id ?? '')),
+          expenseCategoryLabels[expense.category],
+          expense.memo || '—', formatKRW(expense.amount),
+        ]),
+      },
+    ],
+  } : null;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">월별 정산</h1>
-        <p className="mt-1 text-sm text-gray-500">납부 대상 월 기준으로 월세와 관리비를 조회합니다.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">월별 정산</h2>
+          <p className="mt-1 text-sm text-gray-500">납부 대상 월 기준으로 월세와 관리비를 조회합니다.</p>
+        </div>
+        <PrintReportButton report={printable} />
       </div>
 
-      <div className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm sm:grid-cols-2">
-        <Field label="조회 월">
-          <Input type="month" value={month} max={currentMonth} onChange={(event) => changeMonth(event.target.value)} />
-        </Field>
-        <Field label="건물">
-          <Select value={buildingId} onChange={(event) => setBuildingId(event.target.value)}>
-            <option value="">전체 건물</option>
-            {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
-          </Select>
-        </Field>
+      <div className="rounded-2xl bg-white p-4 shadow-sm">
+        <div className="max-w-xs">
+          <Field label="조회 월">
+            <Input type="month" value={month} max={currentMonth} onChange={(event) => changeMonth(event.target.value)} />
+          </Field>
+        </div>
       </div>
+
+      {receipts === null && <div className="rounded-2xl bg-white p-4 text-sm shadow-sm">
+        <p role="alert" className="text-red-700">보고서용 입금 내역을 불러오지 못했습니다.</p>
+        <Button className="mt-2" variant="secondary" onClick={() => { setReceiptResult(undefined); setReceiptRetry((value) => value + 1); }}>다시 시도</Button>
+      </div>}
 
       {!report ? (
         <div className="rounded-2xl bg-white p-8 text-center text-sm text-gray-500 shadow-sm">
-          {historyForMonth?.payments === null ? (
+          {selectedPayments === null ? (
             <>
               <p role="alert" className="font-medium text-red-600">수납 기록을 불러오지 못했습니다.</p>
-              <Button className="mt-3" variant="secondary" onClick={() => { setHistory(null); setRetry((value) => value + 1); }}>
+              <Button className="mt-3" variant="secondary" onClick={reloadHistory}>
                 다시 시도
               </Button>
             </>
@@ -87,15 +156,15 @@ export function SettlementsPage({ buildings, units, contracts, payments, today }
       ) : (
         <>
           <dl className="grid gap-3 sm:grid-cols-3" aria-label="월별 수납 합계">
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
+            <div data-tone="blue" className="tinted-card rounded-2xl p-4 shadow-sm">
               <dt className="flex items-center gap-2 text-sm text-gray-600"><Wallet className="h-4 w-4 text-blue-600" />예상 수납액</dt>
               <dd className="mt-2 text-xl font-bold text-gray-900">{formatKRW(report.totals.expected)}</dd>
             </div>
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
+            <div data-tone="mint" className="tinted-card rounded-2xl p-4 shadow-sm">
               <dt className="flex items-center gap-2 text-sm text-gray-600"><CircleCheck className="h-4 w-4 text-green-600" />실제 수납액</dt>
               <dd className="mt-2 text-xl font-bold text-green-700">{formatKRW(report.totals.received)}</dd>
             </div>
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
+            <div data-tone="gold" className="tinted-card rounded-2xl p-4 shadow-sm">
               <dt className="flex items-center gap-2 text-sm text-gray-600"><Receipt className="h-4 w-4 text-amber-600" />미수금</dt>
               <dd className="mt-2 text-xl font-bold text-amber-700">{formatKRW(report.totals.balance)}</dd>
             </div>
@@ -105,8 +174,8 @@ export function SettlementsPage({ buildings, units, contracts, payments, today }
             완납의 예상액은 저장된 금액을, 그 외 예상액은 현재 계약 금액을 기준으로 표시합니다.
           </p>
 
-          <section className="overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="settlement-list-title">
-            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+          <section data-tone="sky" className="tinted-card overflow-hidden rounded-2xl shadow-sm" aria-labelledby="settlement-list-title">
+            <div className="tint-divider flex items-center justify-between border-b px-4 py-3">
               <h2 id="settlement-list-title" className="text-sm font-bold text-gray-900">호실별 수납 내역</h2>
               <span className="text-xs text-gray-500">{report.rows.length}건</span>
             </div>
@@ -134,7 +203,7 @@ export function SettlementsPage({ buildings, units, contracts, payments, today }
                         <div><dt className="text-xs text-gray-500">예상액</dt><dd>{formatKRW(row.expected)}</dd></div>
                         <div><dt className="text-xs text-gray-500">수납액</dt><dd>{formatKRW(row.received)}</dd></div>
                         <div><dt className="text-xs text-gray-500">미수금</dt><dd>{formatKRW(row.balance)}</dd></div>
-                        <div><dt className="text-xs text-gray-500">납부일</dt><dd>{row.paidAt ? formatDate(row.paidAt) : '—'}</dd></div>
+                        <div><dt className="text-xs text-gray-500">최근 입금일</dt><dd>{row.paidAt ? formatDate(row.paidAt) : '—'}</dd></div>
                       </dl>
                     </li>
                   );
@@ -144,7 +213,8 @@ export function SettlementsPage({ buildings, units, contracts, payments, today }
           </section>
         </>
       )}
-      <ExpensesSection key={month} month={month} today={today} buildingId={buildingId} buildings={buildings} receivedTotal={report?.totals.received ?? null} />
+      <ExpensesSection key={month} month={month} today={today} buildingId={buildingId} buildings={buildings} units={units}
+        receivedTotal={report?.totals.received ?? null} expenses={expenses} reloadExpenses={reloadExpenses} />
     </div>
   );
 }

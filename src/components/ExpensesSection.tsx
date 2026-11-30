@@ -3,27 +3,31 @@ import { Pencil, Plus } from 'lucide-react';
 import { Modal } from '@/components/Modal';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { expenseCategoryLabels, expenseSummary, parseExpenseAmount } from '@/lib/expenses';
-import { formatDate, formatKRW } from '@/lib/format';
+import { formatBuildingRoom, formatDate, formatKRW } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { useMonthlyExpenses } from '@/lib/useMonthlyExpenses';
-import type { Building, Expense, ExpenseCategory } from '@/lib/types';
+import type { Building, Expense, ExpenseCategory, Unit } from '@/lib/types';
 
 interface ExpensesSectionProps {
   month: string;
   today: string;
   buildingId: string;
   buildings: Building[];
-  receivedTotal: number | null;
+  units: Unit[];
+  receivedTotal?: number | null;
+  category?: ExpenseCategory;
+  expenses: Expense[] | null | undefined;
+  reloadExpenses: () => void;
 }
 
-export function ExpensesSection({ month, today, buildingId, buildings, receivedTotal }: ExpensesSectionProps) {
-  const { expenses, reloadExpenses } = useMonthlyExpenses(month);
+export function ExpensesSection({ month, today, buildingId, buildings, units, receivedTotal = null, category, expenses, reloadExpenses }: ExpensesSectionProps) {
   const [target, setTarget] = useState<Expense | 'new' | null>(null);
   const [message, setMessage] = useState('');
 
-  const { rows, total } = expenseSummary(expenses ?? [], buildingId);
+  const visibleExpenses = category ? expenses?.filter((expense) => expense.category === category) : expenses;
+  const { rows, total } = expenseSummary(visibleExpenses ?? [], buildingId);
   const net = receivedTotal === null ? null : receivedTotal - total;
   const buildingNames = new Map(buildings.map((building) => [building.id, building.name]));
+  const roomNumbers = new Map(units.map((unit) => [unit.id, unit.room_number]));
 
   function onChanged(text: string) {
     setTarget(null);
@@ -32,10 +36,10 @@ export function ExpensesSection({ month, today, buildingId, buildings, receivedT
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="expenses-title">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-4">
+    <section data-tone={category === 'repair' ? 'orange' : 'pink'} className="tinted-card overflow-hidden rounded-2xl shadow-sm" aria-labelledby="expenses-title">
+      <div className="tint-divider flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4">
         <div>
-          <h2 id="expenses-title" className="font-bold text-gray-900">월별 지출</h2>
+          <h2 id="expenses-title" className="font-bold text-gray-900">{category ? `월별 ${expenseCategoryLabels[category]}` : '월별 지출'}</h2>
           <p className="mt-1 text-xs text-gray-500">실제 지출일 기준</p>
         </div>
         <Button
@@ -59,7 +63,7 @@ export function ExpensesSection({ month, today, buildingId, buildings, receivedT
         </div>
       ) : (
         <>
-          <dl className="grid gap-3 bg-gray-50 px-4 py-3 sm:grid-cols-2">
+          <dl className="grid gap-3 bg-white/55 px-4 py-3 sm:grid-cols-2">
             <div>
               <dt className="text-sm font-medium text-gray-700">지출 합계 <span className="text-xs text-gray-500">· {rows.length}건</span></dt>
               <dd className="mt-0.5 text-lg font-bold text-gray-900">{formatKRW(total)}</dd>
@@ -76,13 +80,13 @@ export function ExpensesSection({ month, today, buildingId, buildings, receivedT
               {buildings.length === 0 ? '건물을 먼저 등록한 뒤 지출을 추가할 수 있습니다.' : '선택한 월과 건물의 지출 기록이 없습니다.'}
             </p>
           ) : (
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-slate-200/70">
               {rows.map((expense) => (
                 <li key={expense.id} className="flex items-start justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-gray-900">{expenseCategoryLabels[expense.category]}</p>
                     <p className="mt-0.5 break-words text-xs text-gray-600">
-                      {formatDate(expense.expense_date)} · {buildingNames.get(expense.building_id) ?? '건물 정보 없음'}
+                      {formatDate(expense.expense_date)} · {formatBuildingRoom(buildingNames.get(expense.building_id), roomNumbers.get(expense.unit_id ?? ''))}
                     </p>
                     {expense.memo && <p className="mt-1 break-words text-sm text-gray-700">{expense.memo}</p>}
                   </div>
@@ -111,6 +115,7 @@ export function ExpensesSection({ month, today, buildingId, buildings, receivedT
           initialDate={month === today.slice(0, 7) ? today : ''}
           today={today}
           buildings={buildings}
+          units={units}
           onClose={() => setTarget(null)}
           onChanged={onChanged}
         />
@@ -125,18 +130,21 @@ interface ExpenseFormProps {
   initialDate: string;
   today: string;
   buildings: Building[];
+  units: Unit[];
   onClose: () => void;
   onChanged: (message: string) => void;
 }
 
-function ExpenseForm({ existing, initialBuildingId, initialDate, today, buildings, onClose, onChanged }: ExpenseFormProps) {
+function ExpenseForm({ existing, initialBuildingId, initialDate, today, buildings, units, onClose, onChanged }: ExpenseFormProps) {
   const [date, setDate] = useState(existing?.expense_date ?? initialDate);
   const [buildingId, setBuildingId] = useState(existing?.building_id ?? initialBuildingId);
+  const [unitId, setUnitId] = useState(existing?.unit_id ?? '');
   const [category, setCategory] = useState<ExpenseCategory>(existing?.category ?? 'repair');
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
   const [memo, setMemo] = useState(existing?.memo ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const buildingUnits = units.filter((unit) => unit.building_id === buildingId);
 
   async function saveExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,9 +158,13 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
       setError('건물과 오늘 또는 이전의 지출일을 선택해 주세요.');
       return;
     }
+    if (unitId && !buildingUnits.some((unit) => unit.id === unitId)) {
+      setError('선택한 건물의 호실을 다시 선택해 주세요.');
+      return;
+    }
     setBusy(true);
     setError('');
-    const values = { building_id: buildingId, expense_date: date, category, amount: value, memo: memo.trim() };
+    const values = { building_id: buildingId, unit_id: unitId || null, expense_date: date, category, amount: value, memo: memo.trim() };
     const query = existing ? supabase.from('expenses').update(values).eq('id', existing.id) : supabase.from('expenses').insert(values);
     const { data } = await query.select('id').maybeSingle();
     setBusy(false);
@@ -179,11 +191,22 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
   return (
     <Modal open title={existing ? '지출 수정' : '지출 등록'} onClose={() => { if (!busy) onClose(); }}>
       <form className="space-y-4" onSubmit={saveExpense}>
-        <Field label="건물" required>
-          <Select required value={buildingId} onChange={(event) => setBuildingId(event.target.value)}>
-            {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
-          </Select>
-        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="건물" required>
+            <Select name="building_id" required value={buildingId} onChange={(event) => {
+              setBuildingId(event.target.value);
+              setUnitId('');
+            }}>
+              {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="호실">
+            <Select name="unit_id" value={unitId} onChange={(event) => setUnitId(event.target.value)}>
+              <option value="">건물 공용 / 호실 미지정</option>
+              {buildingUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.room_number}</option>)}
+            </Select>
+          </Field>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="지출일" required>
             <Input type="date" required max={today} value={date} onChange={(event) => setDate(event.target.value)} />
