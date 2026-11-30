@@ -32,6 +32,7 @@ import { contractTermsAt } from '@/lib/contracts';
 import { expenseSummary } from '@/lib/expenses';
 import { generateMonthlyPayments } from '@/lib/payments';
 import { fetchOwnerReminderSettings } from '@/lib/arrearsReminders';
+import { PlanUsageCard } from '@/components/PlanUsageCard';
 import { currentJeonseLeases, currentMonthlyLeases, groupTenants } from '@/lib/tenants';
 import { useMonthlyExpenses } from '@/lib/useMonthlyExpenses';
 import { useMonthlyReceipts } from '@/lib/useMonthlyReceipts';
@@ -117,6 +118,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
       </div>
 
       <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />
+      <PlanUsageCard today={today} />
 
       <section aria-label="임대 운영 현황" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
         <SummaryCard

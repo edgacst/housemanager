@@ -3,7 +3,8 @@ import { legalDocuments, type LegalDocumentKind } from '@/lib/legalDocuments';
 import { siteOperator } from '@/lib/siteOperator';
 
 export function LegalPage({ kind }: { kind: LegalDocumentKind }) {
-  const { title, description, sections } = legalDocuments[kind];
+  const { title, description, sections, effectiveDate } = legalDocuments[kind];
+  const [year, month, day] = effectiveDate.split('-').map(Number);
   const contactTitle = kind === 'privacy' ? '개인정보 문의 및 권리행사' : '운영 문의';
 
   useEffect(() => {
@@ -18,7 +19,7 @@ export function LegalPage({ kind }: { kind: LegalDocumentKind }) {
         <div className="mx-auto max-w-5xl px-5 py-9 sm:px-8 sm:py-12">
           <h1 className="break-keep text-3xl font-extrabold tracking-tight sm:text-5xl">하우스매니저 {title}</h1>
           <p className="mt-3 break-keep leading-relaxed text-slate-100">{description}</p>
-          <p className="mt-4 text-sm text-[#a0f3e9]">작성 기준일 <time dateTime="2026-11-27">2026년 11월 27일</time></p>
+          <p className="mt-4 text-sm text-[#a0f3e9]">시행일 <time dateTime={effectiveDate}>{year}년 {month}월 {day}일</time></p>
         </div>
       </div>
 

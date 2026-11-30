@@ -193,7 +193,7 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
       <form className="space-y-4" onSubmit={saveExpense}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="건물" required>
-            <Select name="building_id" required value={buildingId} onChange={(event) => {
+            <Select name="building_id" required value={buildingId} hint="지출이 생긴 건물을 고르세요" onChange={(event) => {
               setBuildingId(event.target.value);
               setUnitId('');
             }}>
@@ -201,7 +201,7 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
             </Select>
           </Field>
           <Field label="호실">
-            <Select name="unit_id" value={unitId} onChange={(event) => setUnitId(event.target.value)}>
+            <Select name="unit_id" value={unitId} onChange={(event) => setUnitId(event.target.value)} hint="특정 호실의 수리비면 호실을 고르세요. 건물 공용 지출이면 비워 둡니다">
               <option value="">건물 공용 / 호실 미지정</option>
               {buildingUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.room_number}</option>)}
             </Select>
@@ -209,20 +209,20 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="지출일" required>
-            <Input type="date" required max={today} value={date} onChange={(event) => setDate(event.target.value)} />
+            <Input type="date" required max={today} value={date} onChange={(event) => setDate(event.target.value)} hint="실제로 돈을 낸 날을 고르세요. 정산 보고서에 이 날짜로 집계됩니다" />
           </Field>
           <Field label="분류" required>
-            <Select required value={category} onChange={(event) => setCategory(event.target.value as ExpenseCategory)}>
+            <Select required value={category} onChange={(event) => setCategory(event.target.value as ExpenseCategory)} hint="수리비, 관리비용, 세금 등 지출 종류를 고르세요. 연간 보고서에서 분류별로 합산됩니다">
               {Object.entries(expenseCategoryLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
           </Field>
         </div>
         <Field label="지출 금액" required>
-          <Input required suffix="원" inputMode="numeric" maxLength={15} value={amount}
+          <Input required suffix="원" inputMode="numeric" maxLength={15} value={amount} hint="실제로 지출한 금액을 원 단위로 입력하세요"
             onChange={(event) => setAmount(event.target.value)} placeholder="예: 120,000" />
         </Field>
         <Field label="메모">
-          <Textarea rows={2} maxLength={500} value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="예: 201호 보일러 수리" />
+          <Textarea rows={2} maxLength={500} value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="예: 201호 보일러 수리" hint="지출 내용이나 거래처를 적으세요. 증빙을 찾을 때 도움이 됩니다" />
         </Field>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2 pt-2">

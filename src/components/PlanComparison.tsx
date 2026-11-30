@@ -20,6 +20,8 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
     rows: [
       { label: '월세 입금 기록과 미납 확인', availability: 'all' },
       { label: '월세·관리비 자동 청구', availability: 'paid' },
+      { label: '관리비 고지서 (항목표, 면적·사용량 배분)', availability: 'paid' },
+      { label: '미납 자동 안내 (회사 명의 이메일·알림)', availability: 'paid' },
       { label: '지출 기록과 보증금 정산', availability: 'paid' },
       { label: '일·월·연 보고서와 엑셀 내보내기', availability: 'paid' },
       { label: '건물별 공실·수납·지출 통계', availability: 'paid' },
@@ -28,7 +30,7 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
   {
     title: '직원 협업과 자료 관리',
     rows: [
-      { label: '건물별 직원 초대와 권한 관리', availability: 'paid' },
+      { label: '팀원(부계정) 초대와 권한 관리', availability: 'paid' },
       { label: 'PC 알림', availability: 'paid' },
       { label: '임대 자료 ZIP 백업·복원', availability: 'paid' },
     ],
@@ -44,6 +46,7 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
 const capacityRows = [
   { key: 'buildings', label: '관리 건물', unit: '동' },
   { key: 'units', label: '관리 호실', unit: '개' },
+  { key: 'members', label: '팀원(부계정)', unit: '명' },
 ] as const;
 
 const cell = 'border-b border-[#263b4e] px-3 py-3 text-center text-sm';
@@ -66,7 +69,7 @@ function FeatureValue({ availability, planId }: {
   if (availability === 'custom' && planId === 'enterprise') {
     return <span className="rounded-md bg-[#30465c] px-2 py-1 text-xs font-bold text-[#e2eaf4]">별도 협의</span>;
   }
-  if (availability === 'all' || (availability === 'paid' && planId !== 'free')) {
+  if (availability === 'all' || availability === 'paid') {
     return (
       <>
         <span className="sr-only">제공</span>

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, Check } from 'lucide-react';
 import { PlanComparison } from '@/components/PlanComparison';
 import { PlanInquiryDialog } from '@/components/PlanInquiryDialog';
+import { SubscribeDialog } from '@/components/SubscribeDialog';
 import { formatPlanCapacity, subscriptionPlans, type PaidSubscriptionPlan } from '@/lib/subscriptionPlans';
 
 const container = 'mx-auto w-full max-w-[78rem] px-5 sm:px-8';
@@ -9,10 +10,16 @@ const planAction = 'inline-flex min-h-11 items-center justify-center gap-2 round
 
 export function PricingPage({ signedIn }: { signedIn: boolean }) {
   const [inquiryPlan, setInquiryPlan] = useState<PaidSubscriptionPlan | null>(null);
+  const [subscribePlan, setSubscribePlan] = useState<PaidSubscriptionPlan | null>(null);
   const inquiryButton = useRef<HTMLButtonElement | null>(null);
 
   function closeInquiry() {
     setInquiryPlan(null);
+    inquiryButton.current?.focus();
+  }
+
+  function closeSubscribe() {
+    setSubscribePlan(null);
     inquiryButton.current?.focus();
   }
 
@@ -22,7 +29,7 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
         <div className={`${container} py-11 sm:py-14`}>
           <h1 className="break-keep text-4xl font-extrabold tracking-tight sm:text-5xl">하우스매니저 요금제</h1>
           <p className="mt-4 max-w-xl break-keep text-base leading-relaxed text-slate-100 sm:text-lg">
-            관리할 건물과 호실 수, 필요한 업무 기능에 맞춰 네 가지 플랜을 비교하세요.
+            관리할 건물과 호실 수, 필요한 업무 기능에 맞춰 세 가지 플랜을 비교하세요.
           </p>
           <a href="#plan-comparison" className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/30 bg-white/5 px-3.5 text-sm font-bold text-white hover:bg-white/15">
             기능 비교 보기 <ArrowDown size={16} aria-hidden="true" />
@@ -31,7 +38,7 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
       </div>
 
       <section aria-label="구독 요금제 비교" className={`${container} py-10 sm:py-12 lg:py-14`}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {subscriptionPlans.map((plan) => {
             const { id, name, tone, icon: Icon, audience, capacity, price, benefits } = plan;
             return (
@@ -46,7 +53,10 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
                   <span className="text-xl font-extrabold tracking-tight">{price}</span>
                   {'priceDetail' in plan && <span className="text-xs font-medium text-slate-600">{plan.priceDetail}</span>}
                 </p>
-                <p className="tint-accent mt-1 text-sm font-bold">{formatPlanCapacity(capacity)}</p>
+                <p className="tint-accent mt-1 text-sm font-bold">
+                  {formatPlanCapacity(capacity)}
+                  {'trial' in plan && <span className="text-blue-600"> · {plan.trial}</span>}
+                </p>
                 <ul className="tint-divider mb-6 mt-5 flex-1 space-y-3 border-t pt-5 text-sm leading-5 text-slate-700">
                   {'includes' in plan && <li className="tint-accent font-bold">{plan.includes}</li>}
                   {benefits.map((benefit) => (
@@ -56,6 +66,11 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
                     </li>
                   ))}
                 </ul>
+                {'trial' in plan && !signedIn && (
+                  <a href="/signup" className={`${planAction} mb-2 bg-[#10344a] text-white hover:bg-[#18536b]`}>
+                    1개월 무료로 시작하기 <ArrowRight size={16} aria-hidden="true" />
+                  </a>
+                )}
                 {'contactLabel' in plan ? (
                   <button type="button" className={`${planAction} border border-[#b8d6d4] bg-white text-[#10344a] hover:bg-[#e8f5f3]`}
                     onClick={(event) => { inquiryButton.current = event.currentTarget; setInquiryPlan(plan); }}>
@@ -66,6 +81,17 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
                     무료로 시작하기 <ArrowRight size={16} aria-hidden="true" />
                   </a>
                 )}
+                {(id === 'starter' || id === 'pro') && 'contactLabel' in plan && (signedIn ? (
+                  <button type="button" className={`${planAction} mt-2 bg-[#188577] text-white hover:bg-[#126b60]`}
+                    onClick={(event) => { inquiryButton.current = event.currentTarget; setSubscribePlan(plan); }}>
+                    이 플랜 구독하기 <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <a href="/signup" className={`${planAction} mt-2 bg-[#188577] text-white hover:bg-[#126b60]`}
+                    title="회원가입 후 무료 체험 중에 구독을 신청할 수 있습니다">
+                    이 플랜 구독하기 <ArrowRight size={16} aria-hidden="true" />
+                  </a>
+                ))}
               </article>
             );
           })}
@@ -73,6 +99,7 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
       </section>
       <PlanComparison />
       {inquiryPlan && <PlanInquiryDialog plan={inquiryPlan} onClose={closeInquiry} />}
+      {subscribePlan && <SubscribeDialog plan={subscribePlan} onClose={closeSubscribe} />}
     </main>
   );
 }

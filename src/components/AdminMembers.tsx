@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
-import { Button, Input } from '@/components/forms';
+import { Button, Field, Input, Select } from '@/components/forms';
+import { PLAN_LABELS, saveAccountPlan, usageText, type AccountPlan, type PlanId } from '@/lib/accountPlan';
+import { formatDate } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
 const pageSize = 20;
@@ -14,6 +16,9 @@ interface Member {
   member_type: keyof typeof memberTypes;
   is_site_admin: boolean;
   created_at: string | null;
+  plan: AccountPlan;
+  subscription: { max_buildings: number | null; max_units: number | null; max_members: number | null; note: string } | null;
+  usage: { buildings: number; units: number };
 }
 
 interface MemberList {
@@ -25,6 +30,7 @@ export function AdminMembers() {
   const [term, setTerm] = useState('');
   const [query, setQuery] = useState({ keyword: '', page: 0 });
   const [list, setList] = useState<MemberList | 'forbidden' | 'error' | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const { keyword, page } = query;
 
   useEffect(() => {
@@ -84,15 +90,16 @@ export function AdminMembers() {
           <table aria-label="등록 회원" className="mt-4 w-full table-fixed text-left text-sm">
             <thead className="bg-slate-50 text-slate-700">
               <tr>
-                <th scope="col" className="w-7/12 rounded-tl-lg px-3 py-3">회원 정보</th>
-                <th scope="col" className="rounded-tr-lg px-3 py-3 sm:rounded-none">회원 유형</th>
+                <th scope="col" className="w-5/12 rounded-tl-lg px-3 py-3">회원 정보</th>
+                <th scope="col" className="px-3 py-3">회원 유형</th>
+                <th scope="col" className="w-1/4 px-3 py-3">요금제·사용량</th>
                 <th scope="col" className="hidden w-1/5 rounded-tr-lg px-3 py-3 sm:table-cell">가입일</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 border-b border-slate-100">
               {list.rows.map((member) => {
                 const joined = member.created_at ? joinDateFormat.format(new Date(member.created_at)) : '—';
-                return (
+                return [
                   <tr key={member.id}>
                     <td className="px-3 py-3 [overflow-wrap:anywhere]">
                       <p className="font-semibold">{member.display_name ?? member.login ?? '미등록'}</p>
@@ -103,9 +110,30 @@ export function AdminMembers() {
                       {member.is_site_admin && <p className="mt-0.5 text-xs font-semibold text-[#14655f]">운영 관리자</p>}
                       <time dateTime={member.created_at ?? undefined} className="mt-1 block text-xs text-slate-600 sm:hidden"><span className="sr-only">가입일 </span>{joined}</time>
                     </td>
+                    <td className="px-3 py-3 align-top">
+                      {member.member_type === 'tenant' ? <span className="text-xs text-slate-500">해당 없음</span> : <>
+                        <p className="font-semibold">{PLAN_LABELS[member.plan.plan]}{member.plan.trial && <span className="ml-1 text-xs text-blue-700">(무료 체험)</span>}{member.plan.expired && <span className="ml-1 text-xs text-red-700">(기간 종료)</span>}</p>
+                        <p className="text-xs text-slate-600">건물 {usageText(member.usage.buildings, member.plan.limits.buildings, '동')}</p>
+                        <p className="text-xs text-slate-600">호실 {usageText(member.usage.units, member.plan.limits.units, '개')}</p>
+                        {member.plan.ends_at && <p className="text-xs text-slate-600">{formatDate(member.plan.ends_at)}까지</p>}
+                        <button type="button" className="mt-1 text-xs font-semibold text-blue-700 underline" onClick={() => setEditing(editing === member.id ? null : member.id)}>
+                          요금제 변경
+                        </button>
+                      </>}
+                    </td>
                     <td className="hidden px-3 py-3 text-slate-600 sm:table-cell"><time dateTime={member.created_at ?? undefined}>{joined}</time></td>
-                  </tr>
-                );
+                  </tr>,
+                  editing === member.id && (
+                    <tr key={`${member.id}-plan`}>
+                      <td colSpan={4} className="bg-slate-50 px-3 py-3">
+                        <PlanEditor member={member} onCancel={() => setEditing(null)} onSaved={() => {
+                          setEditing(null);
+                          load(keyword, page);
+                        }} />
+                      </td>
+                    </tr>
+                  ),
+                ];
               })}
             </tbody>
           </table>
@@ -119,5 +147,74 @@ export function AdminMembers() {
         )}
       </>}
     </section>
+  );
+}
+
+function PlanEditor({ member, onCancel, onSaved }: { member: Member; onCancel: () => void; onSaved: (plan: AccountPlan) => void }) {
+  const [plan, setPlan] = useState<PlanId>(member.plan.saved_plan);
+  const [endsAt, setEndsAt] = useState(member.plan.ends_at ?? '');
+  const [maxBuildings, setMaxBuildings] = useState(member.subscription?.max_buildings?.toString() ?? '');
+  const [maxUnits, setMaxUnits] = useState(member.subscription?.max_units?.toString() ?? '');
+  const [maxMembers, setMaxMembers] = useState(member.subscription?.max_members?.toString() ?? '');
+  const [note, setNote] = useState(member.subscription?.note ?? '');
+  const [trial, setTrial] = useState(member.plan.trial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      onSaved(await saveAccountPlan({ ownerId: member.id, plan, endsAt, maxBuildings, maxUnits, maxMembers, note, trial }));
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : '저장하지 못했습니다.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="grid gap-3 sm:grid-cols-3" aria-label={`${member.display_name ?? member.login ?? '회원'} 요금제 변경`}>
+      <Field label="요금제">
+        <Select value={plan} disabled={busy} onChange={(event) => setPlan(event.target.value as PlanId)}
+          hint="스타터 10동·100실·팀원 5명 / 프로 20동·400실·팀원 10명 / 엔터프라이즈는 아래에서 한도를 정합니다">
+          {Object.entries(PLAN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select>
+      </Field>
+      <Field label="이용 종료일 (선택)">
+        <Input type="date" value={endsAt} disabled={busy} onChange={(event) => setEndsAt(event.target.value)}
+          hint="이 날까지 이용할 수 있습니다. 지나면 새 건물·호실·팀원 추가가 막힙니다. 비우면 기간 제한이 없습니다" />
+      </Field>
+      <Field label="메모">
+        <Input value={note} maxLength={200} disabled={busy} onChange={(event) => setNote(event.target.value)} placeholder="예: 연간 계약, 12월 입금 확인"
+          hint="운영자만 보는 메모입니다 (계약 조건, 입금 확인 등)" />
+      </Field>
+      {plan === 'enterprise' && <>
+        <Field label="건물 한도">
+          <Input inputMode="numeric" suffix="동" value={maxBuildings} disabled={busy} onChange={(event) => setMaxBuildings(event.target.value)} placeholder="제한 없음"
+            hint="협의한 건물 수를 입력하세요. 비우면 제한이 없습니다" />
+        </Field>
+        <Field label="호실 한도">
+          <Input inputMode="numeric" suffix="개" value={maxUnits} disabled={busy} onChange={(event) => setMaxUnits(event.target.value)} placeholder="제한 없음"
+            hint="협의한 호실 수를 입력하세요. 비우면 제한이 없습니다" />
+        </Field>
+        <Field label="팀원 한도">
+          <Input inputMode="numeric" suffix="명" value={maxMembers} disabled={busy} onChange={(event) => setMaxMembers(event.target.value)} placeholder="제한 없음"
+            hint="협의한 팀원(부계정) 수를 입력하세요. 비우면 제한이 없습니다" />
+        </Field>
+      </>}
+      {plan === 'starter' && (
+        <label className="flex items-center gap-2 text-sm font-medium sm:col-span-3">
+          <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={trial} disabled={busy} onChange={(event) => setTrial(event.target.checked)} />
+          무료 체험으로 표시 (체험 연장 시 종료일과 함께 체크, 결제 확인 후에는 해제)
+        </label>
+      )}
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+        <Button type="submit" disabled={busy}>{busy ? '저장 중…' : '요금제 저장'}</Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>취소</Button>
+        <span className="text-xs text-slate-600">이미 등록된 건물·호실은 한도를 넘어도 그대로 유지되고, 새로 등록할 때만 한도가 적용됩니다.</span>
+        {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
+      </div>
+    </form>
   );
 }

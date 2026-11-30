@@ -223,7 +223,7 @@ export function DepositSettlementForm({ contract, location, initial }: {
         <div className="grid gap-3 sm:grid-cols-3">
           {deductions.map((key) => (
             <Field key={key} label={deductionFields[key]}>
-              <Input aria-label={deductionFields[key]} inputMode="numeric" maxLength={13} value={amounts[key]}
+              <Input aria-label={deductionFields[key]} inputMode="numeric" maxLength={13} value={amounts[key]} hint={`보증금에서 뺄 ${deductionFields[key]} 금액을 원 단위로 입력하세요. 공제할 금액이 없으면 0`}
                 onChange={(event) => editAmount(key, event.target.value)} suffix="원" />
             </Field>
           ))}

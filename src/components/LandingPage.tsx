@@ -11,9 +11,10 @@ const container = 'mx-auto w-full max-w-[78rem] px-5 sm:px-8';
 const featuredTools = publicFeatures.slice(0, 6);
 
 const steps = [
-  { title: '계정 만들기', description: '개인회원 또는 사업자 회원으로 가입합니다.' },
+  { title: '계정 만들기', description: '개인회원 또는 사업자 회원으로 가입하면 스타터 요금제를 1개월 무료로 체험합니다.' },
   { title: '건물과 호실 등록', description: '주소와 호실 정보를 입력하고 건물별로 정리합니다.' },
   { title: '계약 등록', description: '임차인과 계약을 연결하고 월세와 관리비 납부 현황을 확인합니다.' },
+  { title: '고지·안내 자동화', description: '관리비 고지서를 발행하고 미납 자동 안내를 켜면 세입자 안내가 자동으로 나갑니다.' },
 ];
 
 const previewMetrics = [
@@ -136,7 +137,10 @@ const audiences = [
 
 const frequentlyAsked = [
   { question: '세입자도 회원가입을 해야 하나요?', answer: '임대인이 계약 상세에서 세입자 계정을 발급하고 직접 전달할 수 있습니다. 세입자는 그 계정으로 납부 내역을 보고 수리를 요청합니다.' },
-  { question: '스타터와 프로는 무엇이 다른가요?', answer: '두 요금제는 같은 기능을 제공합니다. 관리할 건물과 호실 수에 맞춰 요금제를 선택하세요.' },
+  { question: '스타터와 프로는 무엇이 다른가요?', answer: '두 요금제는 같은 기능을 제공합니다. 관리할 건물·호실 수와 팀원(부계정) 수가 다르니(스타터 10동·100호실·팀원 5명, 프로 20동·400호실·팀원 10명) 규모에 맞춰 선택하세요.' },
+  { question: '무료 체험이 끝나면 어떻게 되나요?', answer: '가입하면 스타터 요금제를 1개월 무료로 쓰며, 결제 정보가 필요 없고 자동으로 결제되지 않습니다. 체험이 끝나면 등록한 자료 조회와 수납 기록은 계속할 수 있지만 건물·호실·팀원을 새로 추가할 수 없습니다. 계속 쓰려면 구독을 신청해 주세요.' },
+  { question: '구독과 결제는 어떻게 하나요?', answer: '요금 안내에서 이 플랜 구독하기를 누르고 연락처를 남기면 담당자가 결제 방법(계좌이체, 세금계산서)을 안내드립니다. 결제가 확인되면 바로 요금제가 적용됩니다. 결제 후 10일 이내에는 전액 환불됩니다.' },
+  { question: '세입자에게 가는 안내는 누구 이름으로 나가나요?', answer: '관리비 고지서와 미납 안내는 가입할 때 입력한 회사 이름으로 발송되고, 세입자가 답장하면 회사 이메일로 받습니다. 하우스매니저 이름은 표시되지 않습니다.' },
   { question: '계약서와 수납 자료를 내 PC에 보관할 수 있나요?', answer: '운영 도구에서 내 임대 자료와 계약서 원본을 ZIP으로 저장하고, 필요할 때 백업에서 누락된 기록을 복원할 수 있습니다.' },
 ];
 
@@ -189,7 +193,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             </p>
             <div data-intro className="mt-8 flex flex-wrap gap-3 [--intro-delay:210ms]">
               {!signedIn && <a href="/signup" className="landing-action inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#a5ecd7] px-5 text-sm font-extrabold text-[#09242b] transition-colors hover:bg-[#c9f7e9] sm:text-base">
-                무료로 시작하기 <ArrowRight size={17} aria-hidden="true" />
+                1개월 무료로 시작하기 <ArrowRight size={17} aria-hidden="true" />
               </a>}
               <a href="#workflow" className="landing-action inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/40 bg-[#071921]/35 px-5 text-sm font-bold text-white transition-colors hover:bg-white/15 sm:text-base">
                 업무 화면 살펴보기 <ArrowRight size={17} aria-hidden="true" />
@@ -266,7 +270,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               요금제 기능 비교 <ArrowRight size={17} aria-hidden="true" />
             </a>
           </div>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {subscriptionPlans.map((plan, index) => (
               <li key={plan.id} data-reveal style={{ '--reveal-delay': `${index * 55}ms` } as CSSProperties}>
                 <a href={`/pricing#plan-${plan.id}`} data-tone={plan.tone} className="landing-plan-card tinted-card group block h-full rounded-2xl p-5 sm:p-6">
@@ -281,7 +285,10 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
                     <span className="text-2xl font-extrabold tracking-tight">{plan.price}</span>
                     {'priceDetail' in plan && <span className="text-xs font-medium text-slate-600">{plan.priceDetail}</span>}
                   </p>
-                  <p className="tint-accent mt-2 break-keep text-sm font-semibold">{formatPlanCapacity(plan.capacity)}</p>
+                  <p className="tint-accent mt-2 break-keep text-sm font-semibold">
+                    {formatPlanCapacity(plan.capacity)}
+                    {'trial' in plan && <span className="text-blue-600"> · {plan.trial}</span>}
+                  </p>
                   <p className="tint-divider mt-4 break-keep border-t pt-3 text-sm leading-5 text-slate-700">
                     {'priceDetail' in plan ? plan.includes : plan.benefits[0]}
                   </p>

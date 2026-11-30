@@ -3,6 +3,7 @@ import { Building2, FileText, Megaphone, Plus, ShieldCheck, UsersRound } from 'l
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { Modal } from '@/components/Modal';
 import { AdminInquiries } from '@/components/AdminInquiries';
+import { AdminSubscriptionRequests } from '@/components/AdminSubscriptionRequests';
 import { AdminMembers } from '@/components/AdminMembers';
 import { LocalBackupPanel } from '@/components/LocalBackupPanel';
 import { signOutWithDevicePush } from '@/lib/devicePush';
@@ -70,6 +71,7 @@ export function SiteAdminDashboard() {
         </div>}
         {overview && typeof overview !== 'string' && <>
           <OverviewCards overview={overview} />
+          <AdminSubscriptionRequests />
           <AdminInquiries />
           <AdminMembers />
           {import.meta.env.VITE_LOCAL_BACKUP_ENABLED === '1' && <LocalBackupPanel />}

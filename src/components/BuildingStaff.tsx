@@ -54,7 +54,7 @@ export function BuildingStaff({ buildingId }: { buildingId: string }) {
           <>
             <p className="text-gray-600">초대받은 직원은 이 건물의 이번 달 수납 현황을 볼 수 있습니다. 수납 담당은 납부 기록도 저장할 수 있습니다.</p>
             <Field label="초대 권한">
-              <Select value={role} onChange={(event) => setRole(event.target.value as StaffRole)}>
+              <Select value={role} onChange={(event) => setRole(event.target.value as StaffRole)} hint="조회 전용은 수납 현황만 보고, 수납 담당은 납부 처리도 할 수 있습니다">
                 {Object.entries(staffRoles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </Field>

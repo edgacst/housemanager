@@ -144,6 +144,11 @@ export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, 
         ))}
       </div> : <p className="mb-4 text-sm text-gray-700">임대인에게 받은 아이디와 비밀번호로 로그인하세요. 기존 이메일 계정도 사용할 수 있습니다.</p>)}
 
+      {chooseMembership && (
+        <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
+          가입하면 <strong>스타터 요금제를 1개월 무료</strong>로 체험할 수 있습니다. 결제 정보는 필요 없고, 체험이 끝나도 자동으로 결제되지 않습니다.
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="space-y-4">
         {chooseMembership && (
           <fieldset disabled={busy} className="grid grid-cols-2 gap-1 border-b border-gray-200">

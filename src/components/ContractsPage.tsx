@@ -445,7 +445,7 @@ function ContractForm({
     <Modal open title={existing ? '계약 수정' : '새 계약 등록'} onClose={onClose}>
       <div className="space-y-4">
         <Field label="호실 선택" required>
-          <Select value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+          <Select value={unitId} onChange={(e) => setUnitId(e.target.value)} hint="계약할 호실을 고르세요. 목록에 없으면 건물 화면에서 호실을 먼저 추가하세요">
             <option value="" disabled>
               호실을 선택하세요
             </option>
@@ -462,7 +462,7 @@ function ContractForm({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="세입자 이름" required>
-            <Input value={tenantName} onChange={(e) => setTenantName(e.target.value)} placeholder="홍길동" />
+            <Input value={tenantName} onChange={(e) => setTenantName(e.target.value)} placeholder="홍길동" hint="임차인 이름을 입력하세요. 법인이면 회사명을 입력합니다. 고지서와 안내에 이 이름이 표시됩니다" />
           </Field>
           <Field label="연락처">
             <Input
@@ -496,6 +496,7 @@ function ContractForm({
               onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))}
               placeholder="0"
               suffix="원"
+              hint="계약서의 보증금을 원 단위로 입력하세요. 전세는 전세금을 입력하고 월세를 0원으로 둡니다"
             />
           </Field>
           <Field label="월세">
@@ -505,6 +506,7 @@ function ContractForm({
               onChange={(e) => setMonthlyRent(e.target.value.replace(/\D/g, ''))}
               placeholder="0"
               suffix="원"
+              hint="매월 받을 월세를 원 단위로 입력하세요. 고지서의 월세 줄과 미납 계산에 쓰입니다"
             />
           </Field>
           <Field label="관리비">
@@ -514,15 +516,16 @@ function ContractForm({
               onChange={(e) => setMaintenanceFee(e.target.value.replace(/\D/g, ''))}
               placeholder="0"
               suffix="원"
+              hint="매월 같은 금액의 관리비를 입력하세요. 매달 금액이 다르면 0원으로 두고 관리비 고지서에서 항목별로 고지하세요"
             />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="계약 시작일" required>
-            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} hint="계약서의 임대차 시작일(입주일)을 고르세요" />
           </Field>
           <Field label="계약 종료일" required>
-            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} hint="계약서의 만료일을 고르세요. 만료 전에 만료예정 메뉴에서 갱신 여부를 확인할 수 있습니다" />
           </Field>
         </div>
         {isTerminated && (
@@ -536,7 +539,7 @@ function ContractForm({
           </div>
         )}
         <Field label="매월 납부일">
-          <Select value={paymentDay} onChange={(e) => setPaymentDay(e.target.value)}>
+          <Select value={paymentDay} onChange={(e) => setPaymentDay(e.target.value)} hint="매달 월세·관리비를 내는 날을 고르세요. 이날이 지나도 입금이 없으면 미납으로 표시됩니다">
             {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
               <option key={d} value={d}>
                 매월 {d}일
@@ -545,7 +548,7 @@ function ContractForm({
           </Select>
         </Field>
         <Field label="메모">
-          <Textarea rows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="계약 특이사항" />
+          <Textarea rows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="계약 특이사항" hint="특약사항, 반려동물·주차 조건 등 계약 메모를 자유롭게 적으세요" />
         </Field>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
         <div className="flex gap-2 pt-2">

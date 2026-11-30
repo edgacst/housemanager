@@ -137,16 +137,19 @@ export function PaymentModal({ open, onClose, contractId, tenantName, ym, onSave
             <div className="grid grid-cols-2 gap-3">
               <Field label="입금 금액" required>
                 <Input required inputMode="numeric" value={entry.amount} suffix="원" placeholder="실제 입금액" disabled={busy}
+                  hint="통장에 실제로 들어온 금액을 입력하세요. 나눠서 들어왔으면 입금 건마다 따로 기록합니다"
                   onChange={(event) => setDraft({ ...entry, amount: event.target.value })} />
               </Field>
               <Field label="입금일" required>
                 <Input type="date" required max={today} className="min-w-0" value={entry.date} disabled={busy}
+                  hint="실제로 입금된 날을 고르세요. 일자별 정산에 이 날짜로 집계됩니다"
                   onChange={(event) => setDraft({ ...entry, date: event.target.value })} />
               </Field>
             </div>
             {data.can_manage_notes && <details open={editing?.memo ? true : undefined}>
               <summary className="cursor-pointer text-sm font-medium text-gray-600">비고 (선택)</summary>
               <Input className="mt-2" aria-label="비고" value={entry.memo} placeholder="예: 계좌이체" disabled={busy}
+                hint="입금 방법이나 입금자명 등 참고할 내용을 적으세요 (선택)"
                 onChange={(event) => setDraft({ ...entry, memo: event.target.value })} />
             </details>}
             <div className="flex gap-2">

@@ -13,6 +13,8 @@ const { expectedMonthly, monthlyDueInfo, missingPaymentContracts, paymentAmount 
 const { contractPhase, contractTermsAt, hasOverlappingContract } = await vite.ssrLoadModule('/src/lib/contracts.ts');
 const { todayISO, nextYM, previousYM } = await vite.ssrLoadModule('/src/lib/format.ts');
 const { parseReminderSteps, reminderStepLabel } = await vite.ssrLoadModule('/src/lib/arrearsReminders.ts');
+const { daysLeft, defaultPaidEndDate, usageRatio, usageText } = await vite.ssrLoadModule('/src/lib/accountPlan.ts');
+const { formatPlanCapacity, subscriptionPlans } = await vite.ssrLoadModule('/src/lib/subscriptionPlans.ts');
 const { formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, toPyeong, unitSummary } = await vite.ssrLoadModule('/src/lib/buildings.ts');
 const { allocateByUsage, computeFeeBatch, defaultFeeDrafts, feeNoticeTitle, feeNoticeTotals, parseFeeAmount, parseReading, templateFeeDrafts, validateFeeItems, validateFeeTemplate } = await vite.ssrLoadModule('/src/lib/feeNotices.ts');
 const { cumulativeArrears, monthlyArrears, monthlySettlement } = await vite.ssrLoadModule('/src/lib/settlement.ts');
@@ -528,4 +530,48 @@ test('reminder schedules take one to three increasing day counts and name the la
   assert.equal(reminderStepLabel(2, 3), '2차 안내');
   assert.equal(reminderStepLabel(3, 3), '최종 안내');
   assert.equal(reminderStepLabel(1, 1), '1차 안내');
+});
+
+test('plan limits shown on the pricing pages match the limits the database enforces', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  // The limits in force are the ones in the last migration that (re)defines account_plan().
+  const folder = new URL('../supabase/migrations/', import.meta.url);
+  let sql = '';
+  for (const name of (await readdir(folder)).filter((file) => file.endsWith('.sql')).sort()) {
+    const text = await readFile(new URL(name, folder), 'utf8');
+    if (/FUNCTION public\.account_plan\(/.test(text)) sql = text;
+  }
+  for (const plan of subscriptionPlans.filter((item) => item.capacity)) {
+    const match = sql.match(new RegExp(String.raw`WHEN '${plan.id}' THEN jsonb_build_object\('buildings', (\d+), 'units', (\d+), 'members', (\d+)\)`));
+    assert.ok(match, `${plan.id} limits are defined in the database`);
+    assert.deepEqual(plan.capacity, { buildings: Number(match[1]), units: Number(match[2]), members: Number(match[3]) });
+  }
+  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'starter').capacity, { buildings: 10, units: 100, members: 5 });
+  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'pro').capacity, { buildings: 20, units: 400, members: 10 });
+  assert.equal(formatPlanCapacity({ buildings: 20, units: 400, members: 10 }), '건물 20동 · 호실 400개 · 팀원 10명');
+  assert.equal(formatPlanCapacity({ buildings: 1, units: 3, members: 0 }), '건물 1동 · 호실 3개');
+  assert.equal(formatPlanCapacity(null), '건물·호실·팀원 규모 협의');
+});
+
+test('plan usage reads as used over limit, and unlimited plans show no ratio', () => {
+  assert.equal(usageText(4, 10, '동'), '4 / 10동');
+  assert.equal(usageText(1234, null, '개'), '1,234개 / 제한 없음');
+  assert.equal(usageRatio(45, 50), 0.9);
+  assert.equal(usageRatio(60, 50), 1);
+  assert.equal(usageRatio(3, null), null);
+  assert.equal(usageRatio(0, 0), null);
+  assert.equal(daysLeft('2026-12-10', '2026-11-30'), 10);
+  assert.equal(daysLeft(null, '2026-11-30'), null);
+});
+
+test('there is no free plan: sign-up starts with a one-month starter trial', () => {
+  assert.deepEqual(subscriptionPlans.map((plan) => plan.id), ['starter', 'pro', 'enterprise']);
+  assert.equal(subscriptionPlans[0].trial, '가입 후 1개월 체험 무료');
+});
+
+test('a paid month ends the day before the same date next month, like the trial', () => {
+  assert.equal(defaultPaidEndDate('2026-11-30'), '2026-12-29');
+  assert.equal(defaultPaidEndDate('2026-12-15'), '2027-01-14');
+  assert.equal(defaultPaidEndDate('2027-01-31'), '2027-02-27');
+  assert.equal(defaultPaidEndDate('2028-01-31'), '2028-02-28');
 });
