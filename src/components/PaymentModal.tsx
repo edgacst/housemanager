@@ -31,7 +31,7 @@ interface ReceiptLedger {
 }
 
 export function PaymentModal({ open, onClose, contractId, tenantName, ym, onSaved }: PaymentModalProps) {
-  // 팀원 중 수납 권한이 없는 역할은 입금 기록을 보기만 한다. (직원 포털은 팀 정보가 없어 기본값으로 입력할 수 있다)
+  // 팀원 중 수납 권한이 없는 역할은 입금 기록을 보기만 한다.
   const canRecord = useTeamAccess().can('payments');
   const [ledger, setLedger] = useState<ReceiptLedger | 'error' | null>(null);
   const [version, setVersion] = useState(0);

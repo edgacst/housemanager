@@ -6,7 +6,7 @@ import { formatDate } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
 const pageSize = 20;
-const memberTypes = { personal: '개인회원', business: '사업자 회원', tenant: '세입자', staff: '직원' } as const;
+const memberTypes = { personal: '개인회원', business: '사업자 회원', tenant: '세입자', staff: '팀원' } as const;
 const joinDateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' });
 
 interface Member {
@@ -111,7 +111,7 @@ export function AdminMembers() {
                       <time dateTime={member.created_at ?? undefined} className="mt-1 block text-xs text-slate-600 sm:hidden"><span className="sr-only">가입일 </span>{joined}</time>
                     </td>
                     <td className="px-3 py-3 align-top">
-                      {member.member_type === 'tenant' ? <span className="text-xs text-slate-500">해당 없음</span> : <>
+                      {member.member_type === 'tenant' || member.member_type === 'staff' ? <span className="text-xs text-slate-500">{member.member_type === 'staff' ? '소속 회사 요금제' : '해당 없음'}</span> : <>
                         <p className="font-semibold">{PLAN_LABELS[member.plan.plan]}{member.plan.trial && <span className="ml-1 text-xs text-blue-700">(무료 체험)</span>}{member.plan.expired && <span className="ml-1 text-xs text-red-700">(기간 종료)</span>}</p>
                         <p className="text-xs text-slate-600">건물 {usageText(member.usage.buildings, member.plan.limits.buildings, '동')}</p>
                         <p className="text-xs text-slate-600">호실 {usageText(member.usage.units, member.plan.limits.units, '개')}</p>

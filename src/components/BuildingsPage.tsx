@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Building2, ChevronRight, DoorOpen, Plus, Trash2 } from 'lucide-react';
 import { Modal } from '@/components/Modal';
-import { BuildingStaff } from '@/components/BuildingStaff';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { buildingTypeLabel, BUILDING_TYPES, type Building, type BuildingType, type Unit } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -251,7 +250,6 @@ function BuildingDetail({
       )}
 
       {deleteError && <p role="alert" className="text-sm text-red-600">{deleteError}</p>}
-      {isOwner && <BuildingStaff key={building.id} buildingId={building.id} />}
       {canManage && <div className="flex gap-2 border-t border-gray-100 pt-4">
         <Button variant="ghost" onClick={onEdit} className="flex-1">
           건물 정보 수정

@@ -5,12 +5,12 @@ import { formatDate, todayISO } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { repairStatuses, updateOwnerRepairStatus, type OwnerPortalOverview, type RepairRequest } from '@/lib/tenantPortal';
 
-type ContractPortalSectionProps = { contractId: string } & (
+type ContractPortalSectionProps = { contractId: string; readOnly?: boolean } & (
   { section: 'account'; tenantName: string } | { section: 'repairs' }
 );
 
 export function ContractPortalSection(props: ContractPortalSectionProps) {
-  const { contractId, section } = props;
+  const { contractId, section, readOnly = false } = props;
   const [overview, setOverview] = useState<OwnerPortalOverview | null>(null);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,7 +79,13 @@ export function ContractPortalSection(props: ContractPortalSectionProps) {
     <section className="space-y-3 rounded-xl border border-gray-200 p-4">
       {error && <p role="alert" className="text-sm text-red-700">{error} <button type="button" onClick={load} className="underline">새로고침</button></p>}
       {!error && !overview && <p role="status" className="text-sm text-gray-600">불러오는 중입니다.</p>}
-      {overview && section === 'account' && (
+      {overview && section === 'account' && readOnly && (
+        <p className="text-sm text-gray-700">
+          {overview.managed_username ? `세입자 아이디 ${overview.managed_username}` : overview.linked ? '세입자 이메일 계정 연결됨' : overview.invite_expires_at ? '초대 대기 중' : '연결된 계정 없음'}
+          <span className="mt-1 block text-xs text-gray-500">세입자 계정 발급·초대·해제는 관리 권한이 있는 계정에서 할 수 있습니다.</span>
+        </p>
+      )}
+      {overview && section === 'account' && !readOnly && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-gray-700">{overview.managed_username ? `세입자 아이디 ${overview.managed_username}` : overview.linked ? '세입자 이메일 계정 연결됨' : overview.invite_expires_at ? '초대 대기 중' : '연결된 계정 없음'}</p>
@@ -118,7 +124,7 @@ export function ContractPortalSection(props: ContractPortalSectionProps) {
                 <p className="break-words font-semibold">{repair.title}</p>
                 <p className="whitespace-pre-wrap break-words text-gray-700">{repair.description}</p>
                 <p className="text-xs text-gray-500">{formatDate(todayISO(new Date(repair.created_at)))}</p>
-                <Select aria-label={`${repair.title} 처리 상태`} disabled={busy} value={repair.status} onChange={(event) => updateRepair(repair.id, event.target.value as RepairRequest['status'])}>
+                <Select aria-label={`${repair.title} 처리 상태`} disabled={busy || readOnly} value={repair.status} onChange={(event) => updateRepair(repair.id, event.target.value as RepairRequest['status'])}>
                   {Object.entries(repairStatuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
                 </Select>
               </li>

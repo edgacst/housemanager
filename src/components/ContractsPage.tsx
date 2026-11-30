@@ -185,7 +185,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
       {/* 계약 상세 */}
       <Modal open={!!view} title="계약 상세" onClose={() => { if (!savingAttachment) showDetail(null); }}>
         {view && terms && (
-          <ContractDetailTabs key={view.id} account={<ContractPortalSection contractId={view.id} section="account" tenantName={view.tenant_name} />} summary={(
+          <ContractDetailTabs key={view.id} account={<ContractPortalSection contractId={view.id} section="account" tenantName={view.tenant_name} readOnly={!canManage} />} summary={(
             <div data-tone="indigo" className="tinted-card rounded-xl p-4">
               <p className="text-base font-bold text-blue-900">{view.tenant_name}</p>
               <p className="mt-0.5 text-xs text-blue-700">
@@ -215,19 +215,23 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
             <div key={view.id} className="space-y-2">
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-gray-900">세입자 수리 요청</summary>
-                <div className="mt-3"><ContractPortalSection contractId={view.id} section="repairs" /></div>
+                <div className="mt-3"><ContractPortalSection contractId={view.id} section="repairs" readOnly={!canManage} /></div>
               </details>
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-gray-900">입주·퇴거 및 보증금 정산</summary>
                 <div className="mt-3">
-                  <ContractHandover key={view.id} contract={{ ...view, deposit: terms.deposit }}
-                    location={formatBuildingRoom(buildingByUnit.get(view.unit_id)?.name, unitById.get(view.unit_id)?.room_number)} />
+                  {/* 관리 권한이 없으면 입주·퇴거 기록과 보증금 정산은 보기만 한다. */}
+                  <fieldset disabled={!canManage} className="min-w-0">
+                    <ContractHandover key={view.id} contract={{ ...view, deposit: terms.deposit }}
+                      location={formatBuildingRoom(buildingByUnit.get(view.unit_id)?.name, unitById.get(view.unit_id)?.room_number)} />
+                  </fieldset>
                 </div>
               </details>
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-gray-900">계약서 파일</summary>
                 <div className="mt-3">
                   <ContractFiles
+                    readOnly={!canManage}
                     contractId={view.id} attachmentRevision={attachmentRevision} hasAttachment={attachment !== null} disabled={detailBusy}
                     onFileChange={(file) => {
                       setAttachment(file);

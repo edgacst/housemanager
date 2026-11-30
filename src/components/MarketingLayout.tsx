@@ -69,7 +69,6 @@ export function MarketingLayout({ page, children, onLinkClick }: {
               <p className="mt-2 max-w-sm break-keep leading-relaxed">건물, 호실, 계약, 수납, 지출을 한 곳에서 관리하는 임대관리 웹앱입니다.</p>
               <nav aria-label="포털" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 font-medium">
                 <a href={portalPaths.tenant} className="hover:underline">세입자 포털</a>
-                <a href={portalPaths.staff} className="hover:underline">직원 포털</a>
               </nav>
             </div>
             <dl className="grid content-start gap-x-6 gap-y-2.5 sm:grid-cols-2" aria-label="사업자 정보">

@@ -361,16 +361,12 @@ test('daily cash reports use only exact payment and expense dates for the select
   ]);
 });
 
-test('home sends ordinary accounts to the dashboard and routes linked accounts to their portals', () => {
-  const empty = { owns_buildings: false, has_tenant_contract: false, has_staff_assignment: false };
-  assert.equal(defaultPortal(empty, undefined), 'landlord');
-  assert.equal(defaultPortal(empty, 'tenant'), 'landlord');
-  assert.equal(defaultPortal(empty, 'landlord'), 'landlord');
-  assert.equal(defaultPortal(empty, 'staff'), 'landlord');
-  assert.equal(defaultPortal({ ...empty, has_tenant_contract: true }, 'landlord'), 'tenant');
-  assert.equal(defaultPortal({ ...empty, has_staff_assignment: true }, undefined), 'staff');
-  assert.equal(defaultPortal({ ...empty, has_tenant_contract: true, has_staff_assignment: true }, 'staff'), 'staff');
-  assert.equal(defaultPortal({ ...empty, owns_buildings: true, has_tenant_contract: true }, 'tenant'), 'landlord');
+test('home sends owners and team members to the dashboard and tenants to their portal', () => {
+  const empty = { owns_buildings: false, has_tenant_contract: false, is_site_admin: false };
+  assert.equal(defaultPortal(empty), 'landlord');
+  assert.equal(defaultPortal({ ...empty, has_tenant_contract: true }), 'tenant');
+  // 팀원은 account_portal_context에서 owns_buildings가 true로 온다.
+  assert.equal(defaultPortal({ ...empty, owns_buildings: true, is_team_member: true, has_tenant_contract: true }), 'landlord');
 });
 
 

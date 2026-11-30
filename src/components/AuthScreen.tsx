@@ -10,9 +10,8 @@ const membershipTypes = { personal: '개인회원', business: '사업자 회원'
 type MembershipType = keyof typeof membershipTypes;
 
 const roles = {
-  landlord: { title: '하우스매니저', description: '임대인·세입자·직원을 위한 임대관리' },
+  landlord: { title: '하우스매니저', description: '임대 사업자와 팀원을 위한 임대관리' },
   tenant: { title: '하우스매니저 세입자 포털', description: '월세 납부 내역을 확인하고 수리를 요청하세요' },
-  staff: { title: '하우스매니저 직원 포털', description: '담당 건물의 이번 달 수납 현황을 확인하세요' },
 };
 
 export function AuthScreen({ role, initialMode = 'signin', admin = false, teamInvite = false }: { role: PortalRole; initialMode?: Mode; admin?: boolean; teamInvite?: boolean }) {
@@ -41,7 +40,7 @@ export function AuthScreen({ role, initialMode = 'signin', admin = false, teamIn
 
         <div className="mt-6 flex justify-center gap-4 text-sm text-blue-100 [&_a]:underline [&_a]:underline-offset-4">
           <a href="/">서비스 소개</a>
-          {!admin && (role === 'landlord' ? <><a href={portalPaths.tenant}>세입자 포털</a><a href={portalPaths.staff}>직원 포털</a></> : <a href={portalPaths.landlord}>임대인 관리 화면</a>)}
+          {!admin && (role === 'landlord' ? <a href={portalPaths.tenant}>세입자 포털</a> : <a href={portalPaths.landlord}>임대인 관리 화면</a>)}
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { defaultPortal, portalPaths, type PortalContext, type PortalRole } from '@/lib/portalEntry';
+import { LEGACY_STAFF_PATH, defaultPortal, portalPaths, type PortalContext, type PortalRole } from '@/lib/portalEntry';
 import { supabase } from '@/lib/supabase';
 import { AuthScreen } from '@/components/AuthScreen';
 import { LandingPage } from '@/components/LandingPage';
@@ -14,7 +14,6 @@ import { SiteAdminDashboard } from '@/components/SiteAdminDashboard';
 import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/forms';
 import { TenantPortal } from '@/components/TenantPortal';
-import { StaffPortal } from '@/components/StaffPortal';
 import { TeamInviteAccept } from '@/components/TeamInviteAccept';
 import { pendingInvite, rememberPendingInvite } from '@/lib/team';
 
@@ -50,9 +49,11 @@ function Gate() {
   const path = pathFor(window.location.pathname);
   if (marketingPages[path]) return <MarketingSite signedIn={Boolean(session)} />;
   if (path === '/admin') return session ? <SiteAdminDashboard key={session.user.id} /> : <AuthScreen role="landlord" admin />;
-  const tenant = path === portalPaths.tenant;
-  const staff = path === portalPaths.staff;
-  const entry = staff ? 'staff' : tenant ? 'tenant' : 'landlord';
+  if (path === LEGACY_STAFF_PATH) {
+    window.location.replace(portalPaths.landlord);
+    return <PortalLoading />;
+  }
+  const entry: PortalRole = path === portalPaths.tenant ? 'tenant' : 'landlord';
   const inviteCode = pendingInvite();
   if (!session) {
     if (path === TEAM_INVITE_PATH || (inviteCode && entry === 'landlord')) return <AuthScreen role="landlord" initialMode="signup" teamInvite />;
@@ -65,7 +66,7 @@ function Gate() {
     window.location.replace(portalPaths.landlord);
     return <PortalLoading />;
   }
-  return <SignedInPortal key={session.user.id} entry={entry} preference={session.user.user_metadata.portal_role}
+  return <SignedInPortal key={session.user.id} entry={entry}
     managed={session.user.app_metadata.managed_tenant === true} path={path} />;
 }
 
@@ -129,7 +130,7 @@ function MarketingSite({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-function SignedInPortal({ entry, preference, managed, path }: { entry: PortalRole; preference: unknown; managed: boolean; path: string }) {
+function SignedInPortal({ entry, managed, path }: { entry: PortalRole; managed: boolean; path: string }) {
   const [context, setContext] = useState<PortalContext | null>();
   const [attempt, setAttempt] = useState(0);
 
@@ -146,7 +147,7 @@ function SignedInPortal({ entry, preference, managed, path }: { entry: PortalRol
     return () => controller.abort();
   }, [attempt]);
 
-  const destination = context ? defaultPortal(context, preference) : null;
+  const destination = context ? defaultPortal(context) : null;
   const tenantInvite = Boolean(new URLSearchParams(window.location.hash.slice(1)).get('invite')?.trim());
   const checkContext = entry === 'landlord' || (entry === 'tenant' && !managed && !tenantInvite);
   let redirect = null;
@@ -166,7 +167,6 @@ function SignedInPortal({ entry, preference, managed, path }: { entry: PortalRol
     </div>
   );
   if (entry === 'tenant') return <TenantPortal showLandlordLink={showLandlordLink} managed={managed} onContractLinked={reloadContext} />;
-  if (entry === 'staff') return <StaffPortal showLandlordLink={showLandlordLink} />;
   return <AppShell siteAdmin={context?.is_site_admin === true} />;
 }
 
