@@ -1,11 +1,15 @@
 import { createServer } from 'node:http';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { LocalRestoreError } from './local-backup.mjs';
+import { ReminderError } from './arrears-reminders.mjs';
 
 const pathPrefix = '/local/v1/tenant-accounts/';
 const backupPath = '/local/v1/site-backup';
 const restorePath = `${backupPath}/restore`;
 const restoreStatusPath = `${restorePath}/status`;
+const reminderStatusPath = '/local/v1/reminders/status';
+const reminderPreviewPath = '/local/v1/reminders/preview';
+const reminderRunPath = '/local/v1/reminders/run';
 const usernamePattern = /^[a-z0-9][a-z0-9._-]{3,31}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,7 +49,7 @@ function send(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, serviceToken, backup, listBackups, restore, maintenance = () => false }) {
+export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, serviceToken, backup, listBackups, restore, reminders, maintenance = () => false }) {
   const browserOrigins = new Set([appOrigin, appOrigin.replace('127.0.0.1', 'localhost')]);
   const loginAttempts = new Map();
   let windowStart = 0;
@@ -197,6 +201,26 @@ export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, 
         } finally {
           backingUp = false;
         }
+      }
+      if (reminders && [reminderStatusPath, reminderPreviewPath, reminderRunPath].includes(request.url ?? '')) {
+        requireOrigin(request);
+        if (maintenance()) throw new RequestError(503, '데이터 복원 중입니다. 완료 후 다시 시도해 주세요.');
+        const owner = await getLandlord(request.headers.authorization);
+        try {
+          if (request.url === reminderStatusPath && request.method === 'GET') return send(response, 200, reminders.status());
+          if (request.url === reminderPreviewPath && request.method === 'POST') {
+            // 받는 주소는 로그인한 임대인 자신의 답장 주소(기본: 로그인 이메일)로만 보낸다.
+            const identity = await call(`${restOrigin}/rpc/owner_reminder_identity`, 'POST', {}, request.headers.authorization);
+            if (!identity.ok) throw new RequestError(503, '계정 정보를 확인하지 못했습니다. 다시 시도해 주세요.');
+            return send(response, 200, await reminders.sendPreview(owner, identity.data));
+          }
+          if (request.url === reminderRunPath && request.method === 'POST') return send(response, 200, await reminders.run({ owner, respectStartHour: false }));
+        } catch (error) {
+          if (error instanceof ReminderError) throw new RequestError(error.status, error.message);
+          if (error instanceof RequestError) throw error;
+          throw new RequestError(503, '미납 안내를 처리하지 못했습니다. 로컬 서버 상태를 확인해 주세요.');
+        }
+        throw new RequestError(405, '지원하지 않는 요청입니다.');
       }
       const operation = request.url?.startsWith(pathPrefix) ? request.url.slice(pathPrefix.length) : '';
       if (request.method !== 'POST' || !['login', 'issue', 'reset'].includes(operation)) throw new RequestError(404, '요청 경로를 찾을 수 없습니다.');

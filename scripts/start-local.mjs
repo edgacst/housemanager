@@ -7,6 +7,7 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createTenantAccountService } from './tenant-account-service.mjs';
+import { createArrearsReminders, loadMailServerConfig } from './arrears-reminders.mjs';
 import { loadPushKeys, startDevicePush } from './device-push.mjs';
 import {
   createLocalBackup, discardRestoreDatabase, listLocalBackups, LocalRestoreError, replaceLocalDatabase, restoreSavedLocalBackup,
@@ -291,8 +292,12 @@ async function main() {
 
   await startDatabaseServices(applyMigrations);
 
+  // 서비스 발송 메일 서버: 운영은 환경 변수, 개발은 .housemanager-local/mail-server.json
+  const mailConfig = loadMailServerConfig(process.env, join(local, 'mail-server.json'));
+  if (!mailConfig) console.log('Service e-mail is not configured. Arrears notices go out by web push only.');
+  const reminders = createArrearsReminders({ restOrigin, serviceToken, mailConfig });
   tenantAccounts = createTenantAccountService({
-    authOrigin, restOrigin, appOrigin: appUrl, serviceToken,
+    authOrigin, restOrigin, appOrigin: appUrl, serviceToken, reminders,
     backup: () => createLocalBackup(backupOptions), listBackups: listLocalBackups,
     restore: restoreDatabase, maintenance: () => databaseMaintenance,
   });
@@ -315,6 +320,22 @@ async function main() {
 
   issueInvoices();
   invoiceTimer = setInterval(issueInvoices, 60_000);
+
+  // 미납 자동 안내: 5분마다 확인한다. 건물별 발송 시각 이후, 밤 9시 전에만 보낸다.
+  async function sendArrearsReminders() {
+    if (databaseMaintenance) return;
+    try {
+      const result = await reminders.run({ respectStartHour: true });
+      if (result.notices > 0) {
+        console.log(`Arrears notices: ${result.notices} (e-mailed ${result.emailed}, failed ${result.failed}, web push ${result.pushed})`);
+      }
+    } catch {
+      console.error('Automatic arrears notices did not complete. They will retry on the next scheduled run.');
+    }
+  }
+  void sendArrearsReminders();
+  const reminderTimer = setInterval(() => void sendArrearsReminders(), 5 * 60_000);
+  reminderTimer.unref();
   invoiceTimer.unref();
 
   let pushPublicKey = '';
@@ -327,7 +348,7 @@ async function main() {
   }
 
   start(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', host, '--port', String(webPort), '--strictPort'], {
-    HOUSEMANAGER_LOCAL_PROXY: '1', VITE_SUPABASE_URL: appUrl, VITE_SUPABASE_ANON_KEY: token(keys.jwt), VITE_DEVICE_PUSH_KEY: pushPublicKey, VITE_LOCAL_BACKUP_ENABLED: '1',
+    HOUSEMANAGER_LOCAL_PROXY: '1', VITE_SUPABASE_URL: appUrl, VITE_SUPABASE_ANON_KEY: token(keys.jwt), VITE_DEVICE_PUSH_KEY: pushPublicKey, VITE_LOCAL_BACKUP_ENABLED: '1', VITE_REMINDER_SERVICE: '1',
     HOUSEMANAGER_VITE_CACHE: join(tmpdir(), `housemanager-vite-${createHash('sha256').update(root).digest('hex').slice(0, 12)}`),
   });
 }

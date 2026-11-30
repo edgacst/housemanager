@@ -6,6 +6,7 @@ export type DevicePushStatus = 'on' | 'off' | 'blocked' | 'unsupported' | 'uncon
 
 export const deviceNoticeLabels = {
   invoice: '새 월별 청구서 발행',
+  arrears: '월세·관리비 미납 안내',
   payment: '납부 내역 변경',
   repair_submitted: '새 수리 요청 접수',
   repair_updated: '수리 요청 처리 상태 변경',

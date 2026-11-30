@@ -12,12 +12,13 @@ after(() => vite.close());
 const { expectedMonthly, monthlyDueInfo, missingPaymentContracts, paymentAmount } = await vite.ssrLoadModule('/src/lib/billing.ts');
 const { contractPhase, contractTermsAt, hasOverlappingContract } = await vite.ssrLoadModule('/src/lib/contracts.ts');
 const { todayISO, nextYM, previousYM } = await vite.ssrLoadModule('/src/lib/format.ts');
+const { parseReminderSteps, reminderStepLabel } = await vite.ssrLoadModule('/src/lib/arrearsReminders.ts');
 const { formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, toPyeong, unitSummary } = await vite.ssrLoadModule('/src/lib/buildings.ts');
 const { allocateByUsage, computeFeeBatch, defaultFeeDrafts, feeNoticeTitle, feeNoticeTotals, parseFeeAmount, parseReading, templateFeeDrafts, validateFeeItems, validateFeeTemplate } = await vite.ssrLoadModule('/src/lib/feeNotices.ts');
 const { cumulativeArrears, monthlyArrears, monthlySettlement } = await vite.ssrLoadModule('/src/lib/settlement.ts');
 const { expenseSummary, parseExpenseAmount } = await vite.ssrLoadModule('/src/lib/expenses.ts');
 const { isDueSoon, summarizePortfolio } = await vite.ssrLoadModule('/src/lib/dashboard.ts');
-const { currentJeonseLeases, currentMonthlyLeases, groupTenants } = await vite.ssrLoadModule('/src/lib/tenants.ts');
+const { currentJeonseLeases, currentMonthlyLeases, groupTenants, normalizeEmail } = await vite.ssrLoadModule('/src/lib/tenants.ts');
 const { dailyCashReport, operatingReport, taxLedgerCsv } = await vite.ssrLoadModule('/src/lib/reporting.ts');
 const { defaultPortal } = await vite.ssrLoadModule('/src/lib/portalEntry.ts');
 
@@ -502,4 +503,29 @@ test('equal and area fees are split over every unit and vacant shares are not bi
 test('unit summaries show floor, area in pyeong, rooms and use', () => {
   assert.equal(unitSummary({ floor: 3, exclusive_area: 33.06, rooms: 1, bathrooms: 1, usage: 'residential' }), '3층 · 전용 33.06㎡(10평) · 방 1 · 화장실 1 · 주거');
   assert.equal(unitSummary({ floor: null }), '');
+});
+
+test('tenant e-mail is optional, trimmed and lower-cased, and shared across a tenant\'s leases', () => {
+  assert.equal(normalizeEmail(''), '');
+  assert.equal(normalizeEmail('  Hong.GilDong@Example.COM '), 'hong.gildong@example.com');
+  for (const bad of ['hong', 'hong@', 'hong@example', 'a b@example.com', '@example.com']) assert.equal(normalizeEmail(bad), null);
+  const lease = { ...contract, tenant_name: '홍길동', tenant_phone: '010-1111-2222' };
+  const [tenant] = groupTenants([
+    { ...lease, id: 'old', tenant_email: '' },
+    { ...lease, id: 'new', tenant_email: 'hong@example.com' },
+  ], '2026-12-11');
+  assert.equal(tenant.email, 'hong@example.com');
+});
+
+test('reminder schedules take one to three increasing day counts and name the last step as the final notice', () => {
+  assert.deepEqual(parseReminderSteps(['1', '7', '30']), [1, 7, 30]);
+  assert.deepEqual(parseReminderSteps(['3', '', '']), [3]);
+  assert.match(parseReminderSteps(['', '', '']), /하나 이상/);
+  assert.match(parseReminderSteps(['7', '7', '']), /늦은 날/);
+  assert.match(parseReminderSteps(['0']), /1~365/);
+  assert.match(parseReminderSteps(['a']), /숫자/);
+  assert.equal(reminderStepLabel(1, 3), '1차 안내');
+  assert.equal(reminderStepLabel(2, 3), '2차 안내');
+  assert.equal(reminderStepLabel(3, 3), '최종 안내');
+  assert.equal(reminderStepLabel(1, 1), '1차 안내');
 });

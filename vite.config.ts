@@ -23,6 +23,10 @@ export default defineConfig({
         target: 'http://127.0.0.1:45435',
         changeOrigin: true,
       },
+      '/local/v1/reminders': {
+        target: 'http://127.0.0.1:45435',
+        changeOrigin: true,
+      },
       '/local/v1/tenant-accounts': {
         target: 'http://127.0.0.1:45435',
         changeOrigin: true,

@@ -20,6 +20,7 @@
     "@zip.js/zip.js": "^2.25.1",
     "fflate": "^0.8.3",
     "lucide-react": "^0.446.0",
+    "nodemailer": "^10.6.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "web-push": "3.6.7",

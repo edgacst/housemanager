@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -15,6 +15,7 @@ import {
   Plus,
   Receipt,
   ReceiptText,
+  Send,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -30,6 +31,7 @@ import { missingPaymentContracts } from '@/lib/billing';
 import { contractTermsAt } from '@/lib/contracts';
 import { expenseSummary } from '@/lib/expenses';
 import { generateMonthlyPayments } from '@/lib/payments';
+import { fetchOwnerReminderSettings } from '@/lib/arrearsReminders';
 import { currentJeonseLeases, currentMonthlyLeases, groupTenants } from '@/lib/tenants';
 import { useMonthlyExpenses } from '@/lib/useMonthlyExpenses';
 import { useMonthlyReceipts } from '@/lib/useMonthlyReceipts';
@@ -41,7 +43,7 @@ import type { TenantView } from '@/components/TenantsPage';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
-  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices';
+  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders';
 
 interface DashboardProps {
   buildings: Building[];
@@ -108,10 +110,13 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           {siteAdmin && <a href="/admin" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700"><ShieldCheck size={16} aria-hidden="true" /> 사이트 운영 관리자</a>}
           <a href="/notices" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Megaphone size={16} aria-hidden="true" /> 공지사항</a>
           <DeviceNotifications />
+          <Button type="button" variant="secondary" onClick={() => onNavigate('reminders')}><Send aria-hidden="true" className="h-4 w-4" /> 미납 자동 안내</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
         </div>
       </div>
+
+      <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />
 
       <section aria-label="임대 운영 현황" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
         <SummaryCard
@@ -479,5 +484,24 @@ function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', ic
         ))}
       </span>
     </button>
+  );
+}
+
+/** 미납이 있는데 자동 안내가 꺼져 있으면 설정 안내를 보여 준다. */
+function ReminderOffNotice({ unpaidCount, onSetup }: { unpaidCount: number; onSetup: () => void }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetchOwnerReminderSettings().then((settings) => { if (active) setEnabled(settings.enabled); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  if (enabled !== false || unpaidCount === 0) return null;
+  return (
+    <div data-tone="indigo" className="tinted-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 shadow-sm">
+      <p className="text-sm text-gray-800">
+        <strong>미납 {unpaidCount.toLocaleString('ko-KR')}건</strong>이 있습니다. 미납 자동 안내를 켜면 납부기한이 지난 세입자에게 이메일과 알림으로 자동 안내합니다.
+      </p>
+      <Button type="button" onClick={onSetup}><Send aria-hidden="true" className="h-4 w-4" /> 자동 안내 설정하기</Button>
+    </div>
   );
 }

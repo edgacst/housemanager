@@ -48,6 +48,13 @@ export interface Building {
   has_elevator?: boolean;
   /** 사업자등록번호 000-00-00000 */
   business_number?: string;
+  /** 미납 자동 안내: 공통 규칙 적용 / 이 건물만 따로 설정 / 보내지 않음 */
+  reminder_mode?: 'default' | 'custom' | 'off';
+  /** (따로 설정할 때) 1·2·3차 안내: 가장 오래된 미납의 납부기한 후 일수 */
+  reminder_steps?: number[];
+  reminder_min_amount?: number;
+  /** 발송 시작 시각 (8~20시) */
+  reminder_hour?: number;
 }
 
 export interface Unit {
@@ -84,6 +91,8 @@ export interface Contract extends ContractTerms {
   unit_id: string;
   tenant_name: string;
   tenant_phone: string;
+  /** 세입자 이메일 (선택) */
+  tenant_email?: string;
   payment_day: number;
   status: ContractStatus;
   terminated_on?: string | null;

@@ -79,6 +79,7 @@ export function TenantsPage({ buildings, units, contracts, today, view, backActi
                 <div className="min-w-0 break-words">
                   <h2 className="font-bold text-gray-900">{tenant.name || '이름 미등록'}</h2>
                   <p className="mt-0.5 text-sm text-gray-600">{tenant.phone ? formatPhone(tenant.phone) : '연락처 미등록'}</p>
+                  {tenant.email && <p className="text-sm text-gray-600 [overflow-wrap:anywhere]">{tenant.email}</p>}
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${phaseColors[tenant.phase]}`}>{phaseLabels[tenant.phase]}</span>
               </div>

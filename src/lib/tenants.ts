@@ -2,12 +2,20 @@ import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import type { Contract } from '@/lib/types';
 
 const phasePriority = { previous: 0, scheduled: 1, current: 2 };
+
+/** 이메일 앞뒤 공백을 지우고 소문자로 맞춘다. 비어 있으면 ''를, 형식이 틀리면 null을 돌려준다. */
+export function normalizeEmail(value: string): string | null {
+  const email = value.trim().toLowerCase();
+  if (!email) return '';
+  return email.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null;
+}
 export type TenantPhase = keyof typeof phasePriority;
 
 interface Tenant {
   id: string;
   name: string;
   phone: string;
+  email: string;
   phase: TenantPhase;
   contracts: Contract[];
 }
@@ -24,9 +32,10 @@ export function groupTenants(contracts: Contract[], today: string): Tenant[] {
     const existing = tenants.get(id);
     if (existing) {
       existing.contracts.push(contract);
+      if (!existing.email && contract.tenant_email) existing.email = contract.tenant_email;
       if (phasePriority[tenantPhase] > phasePriority[existing.phase]) existing.phase = tenantPhase;
     } else {
-      tenants.set(id, { id, name, phone: contract.tenant_phone, phase: tenantPhase, contracts: [contract] });
+      tenants.set(id, { id, name, phone: contract.tenant_phone, email: contract.tenant_email ?? '', phase: tenantPhase, contracts: [contract] });
     }
   }
   return [...tenants.values()];

@@ -8,6 +8,7 @@ import { RenewalForm, RenewalHistory } from '@/components/ContractRenewals';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { formatKRW, formatDate, daysUntil, formatBuildingRoom } from '@/lib/format';
 import { contractPhase, contractTermsAt, hasOverlappingContract } from '@/lib/contracts';
+import { normalizeEmail } from '@/lib/tenants';
 import { uploadContractFile } from '@/lib/contractFiles';
 import { supabase } from '@/lib/supabase';
 import type { Building, Contract, Unit } from '@/lib/types';
@@ -193,6 +194,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
                 })()}
               </p>
               <p className="mt-1 text-sm text-blue-800">{view.tenant_phone || '연락처 미등록'}</p>
+              {view.tenant_email && <p className="text-sm text-blue-800 [overflow-wrap:anywhere]">{view.tenant_email}</p>}
             </div>
           )}>
             <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -368,6 +370,7 @@ function ContractForm({
   const [unitId, setUnitId] = useState(existing?.unit_id ?? units[0]?.id ?? '');
   const [tenantName, setTenantName] = useState(existing?.tenant_name ?? '');
   const [tenantPhone, setTenantPhone] = useState(existing?.tenant_phone ?? '');
+  const [tenantEmail, setTenantEmail] = useState(existing?.tenant_email ?? '');
   const [deposit, setDeposit] = useState(String(existing?.deposit ?? ''));
   const [monthlyRent, setMonthlyRent] = useState(String(existing?.monthly_rent ?? ''));
   const [maintenanceFee, setMaintenanceFee] = useState(String(existing?.maintenance_fee ?? '0'));
@@ -394,6 +397,11 @@ function ContractForm({
       setError('계약 종료일은 시작일 이후여야 합니다.');
       return;
     }
+    const email = normalizeEmail(tenantEmail);
+    if (email === null) {
+      setError('세입자 이메일 형식을 확인해 주세요. (예: tenant@example.com)');
+      return;
+    }
     if (resumeContract && endDate < today) {
       setError('계약을 다시 진행하려면 종료일을 오늘 또는 이후 날짜로 선택해 주세요.');
       return;
@@ -410,6 +418,7 @@ function ContractForm({
       unit_id: unitId,
       tenant_name: tenantName.trim(),
       tenant_phone: tenantPhone.trim(),
+      tenant_email: email,
       deposit: parseInt(deposit.replace(/\D/g, ''), 10) || 0,
       monthly_rent: parseInt(monthlyRent.replace(/\D/g, ''), 10) || 0,
       maintenance_fee: parseInt(maintenanceFee.replace(/\D/g, ''), 10) || 0,
@@ -461,9 +470,23 @@ function ContractForm({
               value={tenantPhone}
               onChange={(e) => setTenantPhone(e.target.value)}
               placeholder="010-1234-5678"
+              hint="세입자 휴대전화 번호를 입력하세요. 미납 안내 문자 발송에 씁니다"
             />
           </Field>
         </div>
+        <Field label="이메일">
+          <Input
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            value={tenantEmail}
+            onChange={(e) => setTenantEmail(e.target.value)}
+            onBlur={() => { const email = normalizeEmail(tenantEmail); if (email) setTenantEmail(email); }}
+            placeholder="tenant@example.com"
+            maxLength={254}
+            hint="세입자 이메일을 입력하세요 (선택). 고지서와 미납 안내를 이메일로 보낼 때 씁니다"
+          />
+        </Field>
         {Boolean(existing?.renewal_history?.length) && <p className="text-sm text-gray-600">금액 수정은 마지막 계약 기간의 조건에 적용됩니다.</p>}
         <div className="grid grid-cols-3 gap-3">
           <Field label="보증금">

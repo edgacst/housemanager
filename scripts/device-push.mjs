@@ -4,6 +4,7 @@ import webPush from 'web-push';
 
 const notices = {
   invoice: { body: '새 월별 청구서가 발행됐습니다.', path: '/tenant' },
+  arrears: { body: '월세·관리비 미납 안내가 도착했습니다. 납부 내역을 확인해 주세요.', path: '/tenant' },
   payment: { body: '납부 내역이 업데이트됐습니다.', path: '/tenant' },
   repair_submitted: { body: '새 수리 요청이 접수됐습니다.', path: '/' },
   repair_updated: { body: '수리 요청의 처리 상태가 변경됐습니다.', path: '/tenant' },
