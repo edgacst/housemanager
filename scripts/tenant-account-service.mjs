@@ -208,13 +208,24 @@ export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, 
         const owner = await getLandlord(request.headers.authorization);
         try {
           if (request.url === reminderStatusPath && request.method === 'GET') return send(response, 200, reminders.status());
+          // 팀원은 회사(대표) 자료로 동작한다. 회사 전체에 보내는 일은 대표 또는 모든 건물의 수납 권한이 있는 팀원만 한다.
+          const team = await call(`${restOrigin}/rpc/my_team_context`, 'POST', {}, request.headers.authorization);
+          if (!team.ok || !team.data?.owner_id) throw new RequestError(503, '계정 정보를 확인하지 못했습니다. 다시 시도해 주세요.');
+          const member = team.data.is_member === true;
+          if (request.url === reminderPreviewPath && request.method === 'POST' && member) {
+            throw new RequestError(403, '미리보기 메일은 대표 계정에서 받을 수 있습니다.');
+          }
+          if (request.url === reminderRunPath && request.method === 'POST' && member
+            && !(team.data.all_buildings === true && Array.isArray(team.data.permissions) && team.data.permissions.includes('payments'))) {
+            throw new RequestError(403, '모든 건물의 수납 권한이 있는 계정만 지금 보내기를 할 수 있습니다.');
+          }
           if (request.url === reminderPreviewPath && request.method === 'POST') {
             // 받는 주소는 로그인한 임대인 자신의 답장 주소(기본: 로그인 이메일)로만 보낸다.
             const identity = await call(`${restOrigin}/rpc/owner_reminder_identity`, 'POST', {}, request.headers.authorization);
             if (!identity.ok) throw new RequestError(503, '계정 정보를 확인하지 못했습니다. 다시 시도해 주세요.');
             return send(response, 200, await reminders.sendPreview(owner, identity.data));
           }
-          if (request.url === reminderRunPath && request.method === 'POST') return send(response, 200, await reminders.run({ owner, respectStartHour: false }));
+          if (request.url === reminderRunPath && request.method === 'POST') return send(response, 200, await reminders.run({ owner: team.data.owner_id, respectStartHour: false }));
         } catch (error) {
           if (error instanceof ReminderError) throw new RequestError(error.status, error.message);
           if (error instanceof RequestError) throw error;
