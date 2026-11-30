@@ -15,6 +15,19 @@ import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/forms';
 import { TenantPortal } from '@/components/TenantPortal';
 import { StaffPortal } from '@/components/StaffPortal';
+import { TeamInviteAccept } from '@/components/TeamInviteAccept';
+import { pendingInvite, rememberPendingInvite } from '@/lib/team';
+
+const TEAM_INVITE_PATH = '/team-invite';
+
+/** 초대 링크(/team-invite#code=…)의 코드를 보관하고 주소창에서는 지운다. 가입·이메일 인증 뒤에도 이어서 수락한다. */
+function captureTeamInvite() {
+  if (pathFor(window.location.pathname) !== TEAM_INVITE_PATH) return;
+  const code = new URLSearchParams(window.location.hash.slice(1)).get('code')?.trim().toLowerCase();
+  if (code && /^[0-9a-f]{64}$/.test(code)) rememberPendingInvite(code);
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+}
+captureTeamInvite();
 
 const marketingPages: Partial<Record<string, MarketingPage>> = {
   '/': 'home',
@@ -40,7 +53,18 @@ function Gate() {
   const tenant = path === portalPaths.tenant;
   const staff = path === portalPaths.staff;
   const entry = staff ? 'staff' : tenant ? 'tenant' : 'landlord';
-  if (!session) return <AuthScreen role={entry} initialMode={path === '/signup' ? 'signup' : 'signin'} />;
+  const inviteCode = pendingInvite();
+  if (!session) {
+    if (path === TEAM_INVITE_PATH || (inviteCode && entry === 'landlord')) return <AuthScreen role="landlord" initialMode="signup" teamInvite />;
+    return <AuthScreen role={entry} initialMode={path === '/signup' ? 'signup' : 'signin'} />;
+  }
+  if (inviteCode && session.user.app_metadata.managed_tenant !== true) {
+    return <TeamInviteAccept key={session.user.id} code={inviteCode} email={session.user.email ?? ''} />;
+  }
+  if (path === TEAM_INVITE_PATH) {
+    window.location.replace(portalPaths.landlord);
+    return <PortalLoading />;
+  }
   return <SignedInPortal key={session.user.id} entry={entry} preference={session.user.user_metadata.portal_role}
     managed={session.user.app_metadata.managed_tenant === true} path={path} />;
 }

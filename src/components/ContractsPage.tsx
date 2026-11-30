@@ -12,6 +12,7 @@ import { normalizeEmail } from '@/lib/tenants';
 import { uploadContractFile } from '@/lib/contractFiles';
 import { supabase } from '@/lib/supabase';
 import type { Building, Contract, Unit } from '@/lib/types';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 interface ContractsPageProps {
   contracts: Contract[];
@@ -29,6 +30,7 @@ const phaseLabels = {
 };
 
 export function ContractsPage({ contracts, units, buildings, today, reload }: ContractsPageProps) {
+  const canManage = useTeamAccess().can('manage');
   const [modal, setModal] = useState<Contract | 'new' | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
   const [renewing, setRenewing] = useState<Contract | null>(null);
@@ -110,10 +112,10 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
     <div className="space-y-5">
       <div className="flex items-start justify-between">
         <h1 className="text-2xl font-bold text-gray-900">계약 관리</h1>
-        <Button onClick={() => setModal('new')} className="!px-3 !py-2">
+        {canManage && <Button onClick={() => setModal('new')} className="!px-3 !py-2">
           <Plus className="h-4 w-4" />
           새 계약
-        </Button>
+        </Button>}
       </div>
 
       {sorted.length === 0 ? (
@@ -208,7 +210,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
                 value={phaseLabels[contractPhase(view, today)]}
               />
             </dl>
-            <RenewalHistory contract={view} today={today} disabled={detailBusy} onRenew={() => { setRenewing(view); showDetail(null); }} />
+            <RenewalHistory contract={view} today={today} disabled={detailBusy || !canManage} onRenew={() => { setRenewing(view); showDetail(null); }} />
             {view.memo && <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">{view.memo}</p>}
             <div key={view.id} className="space-y-2">
               <details className="rounded-xl border border-gray-200 p-3">
@@ -238,7 +240,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
             </div>
             {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
             {notice && <p role="status" className="text-sm font-medium text-emerald-700">{notice}</p>}
-            <div className="flex gap-2 border-t border-gray-100 pt-4">
+            {canManage && <div className="flex gap-2 border-t border-gray-100 pt-4">
               <Button type="button" variant={attachment ? 'primary' : 'ghost'} disabled={detailBusy}
                 onClick={() => void editOrSaveAttachment(view)} className="flex-1">
                 {savingAttachment ? '저장 중…' : attachment ? '첨부 저장' : '수정'}
@@ -251,7 +253,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
               <Button variant="danger" disabled={detailBusy} aria-label="계약 삭제" onClick={() => deleteContract(view.id)}>
                 <Trash2 className="h-4 w-4" />
               </Button>
-            </div>
+            </div>}
           </ContractDetailTabs>
         )}
       </Modal>

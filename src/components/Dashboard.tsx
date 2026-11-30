@@ -25,6 +25,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import { useTeamAccess } from '@/lib/teamAccess';
 import { formatKRW, formatDate, daysUntil, formatKRWShort } from '@/lib/format';
 import { EXPIRY_REMINDER_DAYS, summarizePortfolio, useDashboardData } from '@/lib/dashboard';
 import { missingPaymentContracts } from '@/lib/billing';
@@ -44,7 +45,7 @@ import type { TenantView } from '@/components/TenantsPage';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
-  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders';
+  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team';
 
 interface DashboardProps {
   buildings: Building[];
@@ -59,6 +60,7 @@ interface DashboardProps {
 
 export function Dashboard({ buildings, contracts, payments, units, today, siteAdmin, reload, onNavigate }: DashboardProps) {
   const stats = useDashboardData(contracts, payments, today);
+  const { isOwner, can } = useTeamAccess();
   const portfolio = useMemo(() => summarizePortfolio(units, contracts, today), [units, contracts, today]);
   const monthlyLeases = useMemo(() => currentMonthlyLeases(contracts, today), [contracts, today]);
   const monthlyTenantCount = useMemo(() => groupTenants(monthlyLeases, today).length, [monthlyLeases, today]);
@@ -114,11 +116,12 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           <Button type="button" variant="secondary" onClick={() => onNavigate('reminders')}><Send aria-hidden="true" className="h-4 w-4" /> 미납 자동 안내</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
+          {isOwner && <Button type="button" variant="secondary" onClick={() => onNavigate('team')}><UsersRound aria-hidden="true" className="h-4 w-4" /> 팀원 관리</Button>}
         </div>
       </div>
 
       <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />
-      <PlanUsageCard today={today} />
+      {isOwner && <PlanUsageCard today={today} />}
 
       <section aria-label="임대 운영 현황" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
         <SummaryCard
@@ -377,7 +380,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
                       onClick={() => setPayTarget({ contract, ym: stats.ym })}
                       className="shrink-0 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
                     >
-                      {settled ? '입금 관리' : '납부 처리'}
+                      {settled || !can('payments') ? '입금 관리' : '납부 처리'}
                     </button>
                   )}
                 </li>

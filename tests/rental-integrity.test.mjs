@@ -575,3 +575,25 @@ test('a paid month ends the day before the same date next month, like the trial'
   assert.equal(defaultPaidEndDate('2027-01-31'), '2027-02-27');
   assert.equal(defaultPaidEndDate('2028-01-31'), '2028-02-28');
 });
+
+test('building view policy checks the row itself so insert().select() returns new buildings', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const latest = readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()
+    .map((name) => readFileSync(new URL(name, dir), 'utf8'))
+    .filter((sql) => sql.includes('CREATE POLICY buildings_view')).at(-1);
+  const policy = latest.slice(latest.indexOf('CREATE POLICY buildings_view'), latest.indexOf(';', latest.indexOf('CREATE POLICY buildings_view')));
+  assert.match(policy, /building_row_access\(owner_id, id, 'view'\)/);
+  assert.doesNotMatch(policy, /building_access\(id/);
+});
+
+test('team role permissions match the database role table', async () => {
+  const { TEAM_ROLE_PERMISSIONS, teamCanCompanyWide, teamCanCreateBuildings, OWNER_CONTEXT } = await vite.ssrLoadModule('/src/lib/team.ts');
+  assert.deepEqual(TEAM_ROLE_PERMISSIONS, {
+    admin: ['view', 'payments', 'expenses', 'manage'], cashier: ['view', 'payments'], accountant: ['view', 'expenses'], viewer: ['view'],
+  });
+  assert.equal(teamCanCreateBuildings(OWNER_CONTEXT), true);
+  assert.equal(teamCanCreateBuildings({ is_member: true, owner_id: 'o', role: 'admin', all_buildings: false, permissions: TEAM_ROLE_PERMISSIONS.admin }), false);
+  assert.equal(teamCanCompanyWide({ is_member: true, owner_id: 'o', role: 'cashier', all_buildings: true, permissions: TEAM_ROLE_PERMISSIONS.cashier }, 'payments'), true);
+  assert.equal(teamCanCompanyWide({ is_member: true, owner_id: 'o', role: 'cashier', all_buildings: false, permissions: TEAM_ROLE_PERMISSIONS.cashier }, 'payments'), false);
+});

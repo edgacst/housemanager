@@ -6,6 +6,7 @@ import { expenseCategoryLabels, expenseSummary, parseExpenseAmount } from '@/lib
 import { formatBuildingRoom, formatDate, formatKRW } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import type { Building, Expense, ExpenseCategory, Unit } from '@/lib/types';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 interface ExpensesSectionProps {
   month: string;
@@ -22,6 +23,7 @@ interface ExpensesSectionProps {
 export function ExpensesSection({ month, today, buildingId, buildings, units, receivedTotal = null, category, expenses, reloadExpenses }: ExpensesSectionProps) {
   const [target, setTarget] = useState<Expense | 'new' | null>(null);
   const [message, setMessage] = useState('');
+  const canWrite = useTeamAccess().can('expenses');
 
   const visibleExpenses = category ? expenses?.filter((expense) => expense.category === category) : expenses;
   const { rows, total } = expenseSummary(visibleExpenses ?? [], buildingId);
@@ -42,14 +44,14 @@ export function ExpensesSection({ month, today, buildingId, buildings, units, re
           <h2 id="expenses-title" className="font-bold text-gray-900">{category ? `월별 ${expenseCategoryLabels[category]}` : '월별 지출'}</h2>
           <p className="mt-1 text-xs text-gray-500">실제 지출일 기준</p>
         </div>
-        <Button
+        {canWrite && <Button
           variant="secondary"
           className="!px-3 !py-2 text-sm"
           onClick={() => { setMessage(''); setTarget('new'); }}
           disabled={!expenses || buildings.length === 0}
         >
           <Plus className="h-4 w-4" />지출 등록
-        </Button>
+        </Button>}
       </div>
 
       {message && <p role="status" className="px-4 pt-3 text-sm text-green-700">{message}</p>}
@@ -92,14 +94,14 @@ export function ExpensesSection({ month, today, buildingId, buildings, units, re
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className="text-sm font-semibold tabular-nums">{formatKRW(expense.amount)}</span>
-                    <Button
+                    {canWrite && <Button
                       variant="ghost"
                       className="!p-2"
                       aria-label={`${expenseCategoryLabels[expense.category]} ${formatDate(expense.expense_date)} 수정`}
                       onClick={() => { setMessage(''); setTarget(expense); }}
                     >
                       <Pencil className="h-4 w-4" />
-                    </Button>
+                    </Button>}
                   </div>
                 </li>
               ))}

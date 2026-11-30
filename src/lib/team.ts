@@ -1,0 +1,147 @@
+import { supabase } from '@/lib/supabase';
+
+export type TeamRole = 'admin' | 'cashier' | 'accountant' | 'viewer';
+/** view 조회 / payments 수납·고지서 / expenses 지출·정산 / manage 건물·호실·계약 관리 / owner 대표 전용 */
+export type TeamPermission = 'view' | 'payments' | 'expenses' | 'manage' | 'owner';
+
+export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
+  admin: '관리자', cashier: '수납 담당', accountant: '경리', viewer: '조회 전용',
+};
+
+export const TEAM_ROLE_DESCRIPTIONS: Record<TeamRole, string> = {
+  admin: '건물·호실·계약 등록과 수정, 수납, 고지서, 지출까지 대표와 같은 업무를 합니다 (요금제·팀원·백업·건물 삭제 제외)',
+  cashier: '납부 처리, 입금 관리, 관리비 고지서 발행을 합니다',
+  accountant: '지출 등록과 정산·보고서를 다룹니다',
+  viewer: '건물·계약·수납·정산을 보기만 합니다',
+};
+
+/** DB의 team_role_allows()와 같은 권한표 */
+export const TEAM_ROLE_PERMISSIONS: Record<TeamRole, TeamPermission[]> = {
+  admin: ['view', 'payments', 'expenses', 'manage'],
+  cashier: ['view', 'payments'],
+  accountant: ['view', 'expenses'],
+  viewer: ['view'],
+};
+
+export interface TeamContext {
+  is_member: boolean;
+  owner_id: string;
+  company_name?: string;
+  role?: TeamRole;
+  all_buildings?: boolean;
+  building_ids?: string[];
+  permissions: TeamPermission[];
+}
+
+export interface TeamMember {
+  member_id: string;
+  email: string;
+  name: string | null;
+  role: TeamRole;
+  all_buildings: boolean;
+  building_ids: string[];
+  created_at: string;
+}
+
+export interface TeamInvite {
+  id: string;
+  email: string;
+  role: TeamRole;
+  all_buildings: boolean;
+  building_ids: string[];
+  expires_at: string;
+  expired: boolean;
+}
+
+export interface TeamOverview {
+  members: TeamMember[];
+  invites: TeamInvite[];
+  /** null = 제한 없음 */
+  limit: number | null;
+  used: number;
+}
+
+/** 대표(팀원이 아닌 계정)는 모든 권한을 가진다. */
+export const OWNER_CONTEXT: TeamContext = { is_member: false, owner_id: '', permissions: ['view', 'payments', 'expenses', 'manage', 'owner'] };
+
+export function teamCan(context: TeamContext, permission: TeamPermission) {
+  return context.permissions.includes(permission);
+}
+
+/** 새 건물 등록: 대표 또는 모든 건물을 맡은 관리자 */
+export function teamCanCreateBuildings(context: TeamContext) {
+  return !context.is_member || (context.role === 'admin' && context.all_buildings === true);
+}
+
+/** 회사 전체 작업(일괄 청구서, 미납 안내 지금 보내기 등): 대표 또는 모든 건물에 그 권한이 있는 팀원 */
+export function teamCanCompanyWide(context: TeamContext, permission: TeamPermission) {
+  return !context.is_member || (context.all_buildings === true && teamCan(context, permission));
+}
+
+export function inviteLink(code: string) {
+  return `${window.location.origin}/team-invite#code=${code}`;
+}
+
+function message(error: { code?: string; message: string } | null, fallback: string) {
+  return error?.code === 'P0001' || error?.code === '42501' ? error.message : fallback;
+}
+
+export async function fetchTeamContext(): Promise<TeamContext> {
+  const { data, error } = await supabase.rpc('my_team_context');
+  if (error || !data) throw new Error('계정 권한을 불러오지 못했습니다.');
+  return data as TeamContext;
+}
+
+export async function fetchTeam(): Promise<TeamOverview> {
+  const { data, error } = await supabase.rpc('owner_team');
+  if (error || !data) throw new Error(message(error, '팀원 목록을 불러오지 못했습니다.'));
+  return data as TeamOverview;
+}
+
+export async function inviteTeamMember(input: { email: string; role: TeamRole; allBuildings: boolean; buildingIds: string[] }) {
+  const { data, error } = await supabase.rpc('owner_invite_team_member', {
+    p_email: input.email.trim(), p_role: input.role, p_all_buildings: input.allBuildings, p_building_ids: input.allBuildings ? null : input.buildingIds,
+  });
+  if (error || !data) throw new Error(message(error, '초대를 만들지 못했습니다.'));
+  return inviteLink(data as string);
+}
+
+export async function cancelTeamInvite(id: string) {
+  const { error } = await supabase.rpc('owner_cancel_team_invite', { p_invite: id });
+  if (error) throw new Error(message(error, '초대를 취소하지 못했습니다.'));
+}
+
+export async function updateTeamMember(input: { memberId: string; role: TeamRole; allBuildings: boolean; buildingIds: string[] }) {
+  const { error } = await supabase.rpc('owner_update_team_member', {
+    p_member: input.memberId, p_role: input.role, p_all_buildings: input.allBuildings, p_building_ids: input.allBuildings ? null : input.buildingIds,
+  });
+  if (error) throw new Error(message(error, '팀원 정보를 바꾸지 못했습니다.'));
+}
+
+export async function removeTeamMember(memberId: string) {
+  const { error } = await supabase.rpc('owner_remove_team_member', { p_member: memberId });
+  if (error) throw new Error(message(error, '팀원을 내보내지 못했습니다.'));
+}
+
+export async function acceptTeamInvite(code: string): Promise<TeamContext> {
+  const { data, error } = await supabase.rpc('accept_team_invite', { p_code: code });
+  if (error || !data) throw new Error(message(error, '초대를 수락하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+  return data as TeamContext;
+}
+
+export async function leaveTeam() {
+  const { error } = await supabase.rpc('leave_team');
+  if (error) throw new Error('회사에서 나가지 못했습니다.');
+}
+
+/** 초대 링크로 들어온 뒤 가입·이메일 인증을 거쳐도 이어서 수락할 수 있게 코드를 잠시 보관한다. */
+const PENDING_KEY = 'housemanager.pendingTeamInvite';
+export function rememberPendingInvite(code: string) {
+  try { localStorage.setItem(PENDING_KEY, code); } catch { /* 저장소를 못 쓰면 링크로 다시 들어오면 된다 */ }
+}
+export function pendingInvite(): string | null {
+  try { return localStorage.getItem(PENDING_KEY); } catch { return null; }
+}
+export function clearPendingInvite() {
+  try { localStorage.removeItem(PENDING_KEY); } catch { /* 무시 */ }
+}

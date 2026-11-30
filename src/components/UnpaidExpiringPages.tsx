@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { usePaymentMonth } from '@/lib/usePaymentMonth';
 import { Button, Field, Input, Select } from '@/components/forms';
 import type { Building, Contract, Payment, RenewalStatus, Unit } from '@/lib/types';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 interface UnpaidPageProps {
   buildings: Building[];
@@ -269,6 +270,7 @@ function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder 
   onPayment: () => void;
   onReminder: () => void;
 }) {
+  const canRecord = useTeamAccess().can('payments');
   return (
     <li data-tone={inGroup ? undefined : row.paid > 0 ? 'gold' : 'red'} className={inGroup ? 'p-4' : 'tinted-card rounded-2xl p-4 shadow-sm'}>
       <div className="flex items-start justify-between gap-2">
@@ -289,7 +291,7 @@ function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder 
           <Button type="button" variant="secondary" className="!px-3 !py-2 text-xs" disabled={disabled} onClick={onReminder}>
             <Bell aria-hidden="true" className="h-3.5 w-3.5" /> 납부 안내
           </Button>
-          <Button type="button" className="!px-4 !py-2 text-xs" disabled={disabled} onClick={onPayment}>납부 처리</Button>
+          <Button type="button" className="!px-4 !py-2 text-xs" disabled={disabled} onClick={onPayment}>{canRecord ? '납부 처리' : '입금 내역'}</Button>
         </div>
       </div>
     </li>
@@ -310,6 +312,7 @@ const renewalLabels: Record<RenewalStatus, string> = {
 };
 
 export function ExpiringPage({ contracts, units, today, reload }: ExpiringPageProps) {
+  const canManage = useTeamAccess().can('manage');
   const [windowDays, setWindowDays] = useState<number>(EXPIRY_REMINDER_DAYS);
   const [reminder, setReminder] = useState<Contract | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
@@ -375,7 +378,7 @@ export function ExpiringPage({ contracts, units, today, reload }: ExpiringPagePr
                 </div>
                 <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
                   <Field label="갱신 의향">
-                    <Select value={c.renewal_status ?? 'pending'} disabled={saving !== null} onChange={(event) => updateRenewal(c, event.target.value as RenewalStatus)}>
+                    <Select value={c.renewal_status ?? 'pending'} disabled={saving !== null || !canManage} onChange={(event) => updateRenewal(c, event.target.value as RenewalStatus)}>
                       {Object.entries(renewalLabels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
                     </Select>
                   </Field>

@@ -6,6 +6,7 @@ import { Button } from '@/components/forms';
 import { supabase } from '@/lib/supabase';
 import type { Building } from '@/lib/types';
 import type { RenterData } from '@/lib/useRenterData';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 interface OperationsProps extends RenterData {
   today: string;
@@ -14,18 +15,22 @@ interface OperationsProps extends RenterData {
 
 export function OperationsPage({ buildings, units, contracts, payments, today, reload }: OperationsProps) {
   const [buildingId, setBuildingId] = useState('');
+  const { isOwner, can, canCompanyWide } = useTeamAccess();
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold text-gray-900">운영 도구</h1>
-      <InvoiceControls buildings={buildings} count={payments.filter((item) => item.invoice_issued_at).length} reload={reload} />
-      <OwnerBackupPanel today={today} onRestore={reload} />
+      {can('payments') && <InvoiceControls buildings={buildings} count={payments.filter((item) => item.invoice_issued_at).length} reload={reload}
+        canToggle={can('manage')} canIssueAll={canCompanyWide('payments')} />}
+      {isOwner && <OwnerBackupPanel today={today} onRestore={reload} />}
       <AnnualOperatingReport buildings={buildings} units={units} contracts={contracts} payments={payments} today={today}
         buildingId={buildingId} onBuildingChange={setBuildingId} showCurrentStats />
     </div>
   );
 }
 
-function InvoiceControls({ buildings, count, reload }: { buildings: Building[]; count: number; reload: () => Promise<void> }) {
+function InvoiceControls({ buildings, count, reload, canToggle, canIssueAll }: {
+  buildings: Building[]; count: number; reload: () => Promise<void>; canToggle: boolean; canIssueAll: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -68,13 +73,13 @@ function InvoiceControls({ buildings, count, reload }: { buildings: Building[]; 
           {buildings.map((building) => (
             <li key={building.id} className="py-2">
               <label className="flex items-center justify-between gap-2 text-sm font-medium">
-                {building.name}<span className="flex shrink-0 items-center gap-2 text-gray-600"><input type="checkbox" className="h-4 w-4 accent-blue-600" checked={Boolean(building.auto_invoice_enabled)} disabled={busy} onChange={(event) => update(building, event.target.checked)} /> 자동 청구</span>
+                {building.name}<span className="flex shrink-0 items-center gap-2 text-gray-600"><input type="checkbox" className="h-4 w-4 accent-blue-600" checked={Boolean(building.auto_invoice_enabled)} disabled={busy || !canToggle} onChange={(event) => update(building, event.target.checked)} /> 자동 청구</span>
               </label>
             </li>
           ))}
         </ul>
       ) : <p className="text-sm text-gray-600">건물을 등록하면 자동 청구를 설정할 수 있습니다.</p>}
-      <Button type="button" variant="secondary" disabled={busy || !buildings.some((building) => building.auto_invoice_enabled)} onClick={issue}>이번 달 지금 발행</Button>
+      {canIssueAll && <Button type="button" variant="secondary" disabled={busy || !buildings.some((building) => building.auto_invoice_enabled)} onClick={issue}>이번 달 지금 발행</Button>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
     </section>

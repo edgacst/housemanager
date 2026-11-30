@@ -3,6 +3,7 @@ import { Modal } from '@/components/Modal';
 import { Button, Field, Input } from '@/components/forms';
 import { formatDate, formatKRW, todayISO } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 interface PaymentModalProps {
   open: boolean;
@@ -30,6 +31,8 @@ interface ReceiptLedger {
 }
 
 export function PaymentModal({ open, onClose, contractId, tenantName, ym, onSaved }: PaymentModalProps) {
+  // 팀원 중 수납 권한이 없는 역할은 입금 기록을 보기만 한다. (직원 포털은 팀 정보가 없어 기본값으로 입력할 수 있다)
+  const canRecord = useTeamAccess().can('payments');
   const [ledger, setLedger] = useState<ReceiptLedger | 'error' | null>(null);
   const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState<ReceiptEntry | null>(null);
@@ -132,7 +135,8 @@ export function PaymentModal({ open, onClose, contractId, tenantName, ym, onSave
           <Button variant="secondary" onClick={reload}>다시 시도</Button>
         </div>}
 
-        {data && (editing || data.remaining > 0 ? (
+        {data && !canRecord && <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">입금 기록을 볼 수 있습니다. 입금 추가·수정은 수납 권한이 있는 계정에서 할 수 있습니다.</p>}
+        {data && canRecord && (editing || data.remaining > 0 ? (
           <form className="space-y-3" onSubmit={submit}>
             <div className="grid grid-cols-2 gap-3">
               <Field label="입금 금액" required>
@@ -174,11 +178,11 @@ export function PaymentModal({ open, onClose, contractId, tenantName, ym, onSave
                     <p className="font-semibold">{formatKRW(receipt.amount_paid)}</p>
                     <p className="text-xs text-gray-600">{receipt.paid_at ? formatDate(receipt.paid_at) : '입금일 미입력'}{receipt.memo && ` · ${receipt.memo}`}</p>
                   </div>
-                  <div className="flex gap-1.5">
+                  {canRecord && <div className="flex gap-1.5">
                     <Button type="button" variant="ghost" className="!px-2 !py-1 text-xs" disabled={busy} onClick={() => startEditing(receipt)}>수정</Button>
                     <Button type="button" variant="danger" className="!px-2 !py-1 text-xs" disabled={busy}
                       onClick={() => { if (window.confirm('이 입금 기록을 삭제할까요?')) void save('remove', receipt); }}>삭제</Button>
-                  </div>
+                  </div>}
                 </li>
               ))}
             </ul>

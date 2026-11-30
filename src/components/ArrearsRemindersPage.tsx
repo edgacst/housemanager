@@ -11,6 +11,7 @@ import {
 import { formatBuildingRoom, formatDate, formatKRW, todayISO } from '@/lib/format';
 import { parseFeeAmount } from '@/lib/feeNotices';
 import type { Building, Contract, Unit } from '@/lib/types';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 interface Props {
   buildings: Building[];
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function ArrearsRemindersPage({ buildings, units, contracts, backAction, reload }: Props) {
+  const { isOwner, canCompanyWide } = useTeamAccess();
   const [due, setDue] = useState<DueReminder[] | null>(null);
   const [logs, setLogs] = useState<ReminderLog[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -69,11 +71,16 @@ export function ArrearsRemindersPage({ buildings, units, contracts, backAction, 
         senderName: identity?.effective_sender_name ?? '', replyTo: identity?.effective_reply_to ?? '',
       }} />
 
-      <SenderPanel identity={identity} service={service} onSaved={refresh} />
+      {isOwner ? <>
+        <SenderPanel identity={identity} service={service} onSaved={refresh} />
+        <RuleSettings buildings={buildings} onSaved={async () => { await reload(); await refresh(); }} />
+      </> : (
+        <p className="rounded-2xl bg-white p-4 text-sm text-gray-600 shadow-sm">
+          발신 정보와 안내 규칙은 대표 계정에서 설정합니다. 이 화면에서는 보낼 안내와 보낸 기록을 확인할 수 있습니다.
+        </p>
+      )}
 
-      <RuleSettings buildings={buildings} onSaved={async () => { await reload(); await refresh(); }} />
-
-      <DuePanel due={due} mailReady={Boolean(service?.mailReady)} onSent={refresh} />
+      <DuePanel due={due} mailReady={Boolean(service?.mailReady)} onSent={refresh} canSend={canCompanyWide('payments')} />
 
       {loadError && <p role="alert" className="text-sm text-red-600">{loadError} <button type="button" className="font-semibold underline" onClick={() => void refresh()}>다시 시도</button></p>}
       <HistoryPanel logs={logs} buildings={buildings} units={units} contracts={contracts} />
@@ -348,7 +355,7 @@ function BuildingRuleRow({ building, fallback, onSaved }: { building: Building; 
 
 /* ───────────── 지금 보낼 안내 ───────────── */
 
-function DuePanel({ due, mailReady, onSent }: { due: DueReminder[] | null; mailReady: boolean; onSent: () => Promise<void> }) {
+function DuePanel({ due, mailReady, onSent, canSend }: { due: DueReminder[] | null; mailReady: boolean; onSent: () => Promise<void>; canSend: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -377,7 +384,7 @@ function DuePanel({ due, mailReady, onSent }: { due: DueReminder[] | null; mailR
     <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm" aria-labelledby="due-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="due-title" className="font-bold text-gray-900">지금 보낼 안내 {due ? `${due.length}건` : ''}</h2>
-        {reminderServiceEnabled && (
+        {reminderServiceEnabled && canSend && (
           <Button type="button" disabled={busy || !due?.length || quiet} onClick={() => void send()}>
             <Send size={16} aria-hidden="true" /> {busy ? '보내는 중…' : '지금 보내기'}
           </Button>

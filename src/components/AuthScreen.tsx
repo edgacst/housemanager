@@ -15,7 +15,7 @@ const roles = {
   staff: { title: '하우스매니저 직원 포털', description: '담당 건물의 이번 달 수납 현황을 확인하세요' },
 };
 
-export function AuthScreen({ role, initialMode = 'signin', admin = false }: { role: PortalRole; initialMode?: Mode; admin?: boolean }) {
+export function AuthScreen({ role, initialMode = 'signin', admin = false, teamInvite = false }: { role: PortalRole; initialMode?: Mode; admin?: boolean; teamInvite?: boolean }) {
   return (
     <div className="min-h-screen bg-gradient-to-b from-blue-600 to-blue-800 flex flex-col justify-center px-4 py-12">
       <div className="mx-auto w-full max-w-sm">
@@ -29,8 +29,14 @@ export function AuthScreen({ role, initialMode = 'signin', admin = false }: { ro
           </p>
         </div>
 
+        {teamInvite && (
+          <p role="note" className="mb-4 rounded-xl bg-white/95 p-3 text-sm text-gray-800">
+            <strong>팀원 초대를 받으셨습니다.</strong> 초대받은 이메일로 회원가입하거나 로그인하면 초대 수락 화면으로 이어집니다.
+            이메일 인증이 필요하면 인증 메일의 링크를 이 기기에서 열어 주세요.
+          </p>
+        )}
         <div data-tone="blue" className="tinted-card rounded-2xl p-6 shadow-xl">
-          <AuthForm role={role} initialMode={initialMode} showModeSwitch={!admin} />
+          <AuthForm role={role} initialMode={initialMode} showModeSwitch={!admin} teamInvite={teamInvite} />
         </div>
 
         <div className="mt-6 flex justify-center gap-4 text-sm text-blue-100 [&_a]:underline [&_a]:underline-offset-4">
@@ -47,9 +53,10 @@ interface AuthFormProps {
   initialMode?: Mode;
   showModeSwitch?: boolean;
   onAuthenticated?: () => void;
+  teamInvite?: boolean;
 }
 
-export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, onAuthenticated }: AuthFormProps) {
+export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, onAuthenticated, teamInvite = false }: AuthFormProps) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [membershipType, setMembershipType] = useState<MembershipType>('personal');
   const [companyName, setCompanyName] = useState('');
@@ -61,7 +68,8 @@ export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, 
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const canSignUp = role !== 'tenant' || Boolean(new URLSearchParams(window.location.hash.slice(1)).get('invite')?.trim());
-  const chooseMembership = role === 'landlord' && mode === 'signup';
+  // 팀원은 초대한 회사의 요금제로 일하므로 회원 유형·체험 안내 없이 이메일과 비밀번호만 받는다.
+  const chooseMembership = role === 'landlord' && mode === 'signup' && !teamInvite;
   const businessSignup = chooseMembership && membershipType === 'business';
   const acceptsId = role === 'tenant' && mode === 'signin';
   const UsernameIcon = acceptsId ? UserRound : Mail;

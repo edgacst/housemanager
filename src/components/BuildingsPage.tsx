@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { formatDate, formatKRW, todayISO } from '@/lib/format';
 import { BUILDING_STRUCTURES, UNIT_USAGES, formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, structureLabel, toPyeong, unitSummary } from '@/lib/buildings';
 import { contractPhase, contractTermsAt } from '@/lib/contracts';
+import { useTeamAccess } from '@/lib/teamAccess';
 import type { Contract } from '@/lib/types';
 
 interface BuildingsPageProps {
@@ -19,6 +20,7 @@ interface BuildingsPageProps {
 }
 
 export function BuildingsPage({ buildings, units, contracts, today, reload }: BuildingsPageProps) {
+  const access = useTeamAccess();
   const [buildingModal, setBuildingModal] = useState<Building | 'new' | 'created' | null>(null);
   const [unitModal, setUnitModal] = useState<'new' | 'created' | Unit | null>(null);
   const [viewBuilding, setViewBuilding] = useState<Building | null>(null);
@@ -53,10 +55,10 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
     <div className="space-y-5">
       <div className="flex items-start justify-between">
         <h1 className="text-2xl font-bold text-gray-900">건물 관리</h1>
-        <Button onClick={() => setBuildingModal('new')} className="!px-3 !py-2">
+        {access.canCreateBuildings && <Button onClick={() => setBuildingModal('new')} className="!px-3 !py-2">
           <Plus className="h-4 w-4" />
           건물 등록
-        </Button>
+        </Button>}
       </div>
 
       {buildings.length === 0 ? (
@@ -199,6 +201,8 @@ function BuildingDetail({
   busy: boolean;
   deleteError: string | null;
 }) {
+  const { can, isOwner } = useTeamAccess();
+  const canManage = can('manage');
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-gray-50 p-4 text-sm">
@@ -210,10 +214,10 @@ function BuildingDetail({
 
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-gray-900">호실 목록 ({units.length})</h3>
-        <Button variant="secondary" onClick={onAddUnit} className="!px-3 !py-1.5 !text-xs">
+        {canManage && <Button variant="secondary" onClick={onAddUnit} className="!px-3 !py-1.5 !text-xs">
           <Plus className="h-3.5 w-3.5" />
           호실 추가
-        </Button>
+        </Button>}
       </div>
 
       {units.length === 0 ? (
@@ -237,9 +241,9 @@ function BuildingDetail({
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${contract ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-500'}`}>
                   {contract ? '임대중' : '공실'}
                 </span>
-                <Button variant="ghost" className="!px-2.5 !py-1 !text-xs" aria-label={`${u.room_number}호 정보 수정`} onClick={() => onEditUnit(u)}>
+                {canManage && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs" aria-label={`${u.room_number}호 정보 수정`} onClick={() => onEditUnit(u)}>
                   수정
-                </Button>
+                </Button>}
               </li>
             );
           })}
@@ -247,16 +251,16 @@ function BuildingDetail({
       )}
 
       {deleteError && <p role="alert" className="text-sm text-red-600">{deleteError}</p>}
-      <BuildingStaff key={building.id} buildingId={building.id} />
-      <div className="flex gap-2 border-t border-gray-100 pt-4">
+      {isOwner && <BuildingStaff key={building.id} buildingId={building.id} />}
+      {canManage && <div className="flex gap-2 border-t border-gray-100 pt-4">
         <Button variant="ghost" onClick={onEdit} className="flex-1">
           건물 정보 수정
         </Button>
-        <Button variant="danger" onClick={onDelete} disabled={busy}>
+        {isOwner && <Button variant="danger" onClick={onDelete} disabled={busy}>
           <Trash2 className="h-4 w-4" />
           삭제
-        </Button>
-      </div>
+        </Button>}
+      </div>}
     </div>
   );
 }

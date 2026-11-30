@@ -11,6 +11,7 @@ import {
 } from '@/lib/feeNotices';
 import { fetchMonthlyPayments } from '@/lib/renterQueries';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 interface FeeNoticesPageProps {
   buildings: Building[];
@@ -34,6 +35,8 @@ export function FeeNoticesPage({ buildings, units, contracts, today, backAction,
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const { can } = useTeamAccess();
+  const canIssue = can('payments');
   const [version, setVersion] = useState(0);
 
   const load = useCallback(async (target: string) => {
@@ -117,8 +120,8 @@ export function FeeNoticesPage({ buildings, units, contracts, today, backAction,
       {loadError && <p role="alert" className="text-sm text-red-600">{loadError} <button type="button" className="font-semibold underline" onClick={() => void load(month)}>다시 시도</button></p>}
 
       {!selectedBuilding && <p className="text-sm text-gray-600">건물을 고르면 건물별 관리비 항목표를 등록하고, 여러 호실을 한 표에서 입력해 한 번에 발행할 수 있습니다.</p>}
-      {selectedBuilding && <FeeTemplateEditor key={selectedBuilding.id} building={selectedBuilding} onSaved={reloadPayments} />}
-      {selectedBuilding && useBatch && data && (
+      {selectedBuilding && can('manage') && <FeeTemplateEditor key={selectedBuilding.id} building={selectedBuilding} onSaved={reloadPayments} />}
+      {selectedBuilding && useBatch && data && canIssue && (
         <FeeNoticeBatch key={`${selectedBuilding.id}-${month}-${version}-${JSON.stringify(selectedBuilding.fee_items)}`}
           building={selectedBuilding} month={month} rows={rows.map(({ contract, unit }) => ({ contract, unit }))}
           otherUnits={units.filter((unit) => unit.building_id === selectedBuilding.id && !rows.some((row) => row.unit.id === unit.id))}
@@ -132,7 +135,7 @@ export function FeeNoticesPage({ buildings, units, contracts, today, backAction,
         {data && rows.map(({ contract, unit, building }) => {
           const notice = noticeByContract.get(contract.id);
           const payment = data.payments.get(contract.id);
-          const locked = Boolean(payment && payment.status !== 'unpaid');
+          const locked = !canIssue || Boolean(payment && payment.status !== 'unpaid');
           const isEditing = editing === contract.id;
           const batchOnly = Boolean(building.fee_items?.some((item) => SHARED_FEE_KINDS.includes(item.kind)));
           return (
