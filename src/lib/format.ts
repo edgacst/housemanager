@@ -43,6 +43,12 @@ export function nextYM(ym: string): string {
   return `${year}-${String(Number(month) + 1).padStart(2, '0')}`;
 }
 
+export function previousYM(ym: string): string {
+  const [year, month] = ym.split('-');
+  if (month === '01') return `${String(Number(year) - 1).padStart(4, '0')}-12`;
+  return `${year}-${String(Number(month) - 1).padStart(2, '0')}`;
+}
+
 export function daysUntil(dateStr: string, today = todayISO()): number {
   return (Date.parse(dateStr) - Date.parse(today)) / 86400000;
 }

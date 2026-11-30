@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Building2, Download, LogOut } from 'lucide-react';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { DeviceNotifications } from '@/components/DeviceNotifications';
+import { FeeNoticePrintButton } from '@/components/FeeNoticePrint';
+import { feeNoticeTitle, feeNoticeTotals, fetchTenantFeeNotices, type FeeNoticeDocument } from '@/lib/feeNotices';
 import { expectedMonthly, monthlyDueDate, receivedAmount } from '@/lib/billing';
 import { contractCoversMonth, contractTermsAt } from '@/lib/contracts';
 import { downloadContractFile, type ContractFileMetadata } from '@/lib/contractFiles';
@@ -113,6 +115,7 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
               </dl>
             </section>
             <TenantContractFiles key={contract.id} contractId={contract.id} />
+            <TenantFeeNotices key={`notices-${contract.id}`} contractId={contract.id} />
             <TenantPayments contract={contract} />
             <TenantRepairs key={contract.id} contract={contract} onSaved={load} />
           </>
@@ -187,6 +190,47 @@ function TenantContractFiles({ contractId }: { contractId: string }) {
             </Button>
           </li>)}
         </ul>
+      )}
+    </section>
+  );
+}
+
+function TenantFeeNotices({ contractId }: { contractId: string }) {
+  const [notices, setNotices] = useState<FeeNoticeDocument[] | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchTenantFeeNotices()
+      .then((rows) => { if (active) setNotices(rows.filter((notice) => notice.contract_id === contractId)); })
+      .catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [contractId]);
+
+  if (error) return <p role="alert" className="text-sm text-red-600">관리비 고지서를 불러오지 못했습니다.</p>;
+  if (!notices?.length) return null;
+  const [latest, ...older] = notices;
+  const { payable } = feeNoticeTotals(latest);
+
+  return (
+    <section data-tone="indigo" className="tinted-card rounded-2xl p-5 shadow-sm" aria-labelledby="tenant-fee-notices">
+      <h2 id="tenant-fee-notices" className="font-bold text-gray-900">관리비 고지서</h2>
+      <div className="my-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-950">
+        <span>{feeNoticeTitle(latest.period_ym)} · 납부기한 {formatDate(latest.due_date)} · 납부하실 금액 <strong>{formatKRW(payable)}</strong></span>
+        <FeeNoticePrintButton notices={[latest]} label="고지서 보기 / 인쇄" className="!px-3 !py-2 text-xs" />
+      </div>
+      {older.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-semibold text-indigo-900">지난 고지서 {older.length}건</summary>
+          <ul className="mt-2 divide-y divide-gray-100">
+            {older.map((notice) => (
+              <li key={notice.payment_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>{feeNoticeTitle(notice.period_ym)} · {formatKRW(notice.rent + notice.fee_total)}</span>
+                <FeeNoticePrintButton notices={[notice]} label="보기" variant="ghost" className="!px-3 !py-1.5 text-xs" />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );

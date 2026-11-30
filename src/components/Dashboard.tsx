@@ -41,7 +41,7 @@ import type { TenantView } from '@/components/TenantsPage';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
-  | 'expenses' | 'repairs' | 'repair-expenses';
+  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices';
 
 interface DashboardProps {
   buildings: Building[];
@@ -108,6 +108,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           {siteAdmin && <a href="/admin" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700"><ShieldCheck size={16} aria-hidden="true" /> 사이트 운영 관리자</a>}
           <a href="/notices" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Megaphone size={16} aria-hidden="true" /> 공지사항</a>
           <DeviceNotifications />
+          <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
         </div>
       </div>

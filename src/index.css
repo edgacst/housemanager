@@ -58,6 +58,26 @@ body.report-preview-open > #root { display: none; }
 
 @page housemanager-report { size: A4; margin: 14mm; }
 
+/* 입력 안내 말풍선: 커서를 두거나 마우스를 올린 입력 칸 위(공간이 없으면 아래)에 뜬다. */
+.input-hint {
+  position: fixed; z-index: 60; transform: translateY(-100%);
+  width: max-content; max-width: min(18rem, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px;
+  background: #1e293b; color: #fff; font-size: 12px; font-weight: 500; line-height: 1.45; white-space: normal;
+  box-shadow: 0 6px 16px #0f172a33; pointer-events: none; animation: input-hint-in .12s ease-out;
+}
+.input-hint::after {
+  content: ''; position: absolute; top: 100%; left: 14px;
+  border: 6px solid transparent; border-top-color: #1e293b;
+}
+.input-hint-below { transform: none; }
+.input-hint-below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #1e293b; }
+@keyframes input-hint-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .input-hint { animation: none; } }
+@media print { .input-hint { display: none; } }
+
+.fee-notice + .fee-notice { break-before: page; }
+.fee-notice-meter { display: block; margin-top: 2pt; color: #475569; font-size: 8pt; }
+
 @media screen {
   .report-preview { padding-bottom: 1.5rem; }
   .report-preview-toolbar { position: sticky; top: 0; z-index: 1; }

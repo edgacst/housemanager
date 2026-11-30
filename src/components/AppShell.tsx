@@ -10,6 +10,7 @@ import { SettlementsPage } from '@/components/SettlementsPage';
 import { OperationsPage } from '@/components/OperationsPage';
 import { ReceiptsPage } from '@/components/ReceiptsPage';
 import { ExpensesPage } from '@/components/ExpensesPage';
+import { FeeNoticesPage } from '@/components/FeeNoticesPage';
 import { RepairHistoryPage } from '@/components/RepairHistoryPage';
 import { TenantsPage } from '@/components/TenantsPage';
 import { useDashboardData } from '@/lib/dashboard';
@@ -193,7 +194,9 @@ export function AppShell({ siteAdmin }: { siteAdmin: boolean }) {
         )}
         {tab === 'receipts' && <ReceiptsPage buildings={buildings} units={units} contracts={contracts} today={today}
           backAction={dashboardBack} reloadPayments={() => reload(false)} />}
-        {tab === 'expenses' && <ExpensesPage buildings={buildings} units={units} today={today} backAction={dashboardBack} />}
+        {tab === 'fee-notices' && <FeeNoticesPage buildings={buildings} units={units} contracts={contracts} today={today}
+          backAction={dashboardBack} reloadPayments={() => reload(false)} />}
+        {tab === 'expenses' &&<ExpensesPage buildings={buildings} units={units} today={today} backAction={dashboardBack} />}
         {tab === 'repairs' && <RepairHistoryPage buildings={buildings} backAction={dashboardBack} onViewExpenses={() => navigate('repair-expenses')} />}
         {tab === 'repair-expenses' && <ExpensesPage buildings={buildings} units={units} today={today} repairOnly backAction={(
           <button type="button" className="inline-flex items-center gap-1.5 rounded-md py-1 text-sm font-semibold text-blue-700 hover:underline"

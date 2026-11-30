@@ -11,7 +11,9 @@ after(() => vite.close());
 
 const { expectedMonthly, monthlyDueInfo, missingPaymentContracts, paymentAmount } = await vite.ssrLoadModule('/src/lib/billing.ts');
 const { contractPhase, contractTermsAt, hasOverlappingContract } = await vite.ssrLoadModule('/src/lib/contracts.ts');
-const { todayISO, nextYM } = await vite.ssrLoadModule('/src/lib/format.ts');
+const { todayISO, nextYM, previousYM } = await vite.ssrLoadModule('/src/lib/format.ts');
+const { formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, toPyeong, unitSummary } = await vite.ssrLoadModule('/src/lib/buildings.ts');
+const { allocateByUsage, computeFeeBatch, defaultFeeDrafts, feeNoticeTitle, feeNoticeTotals, parseFeeAmount, parseReading, templateFeeDrafts, validateFeeItems, validateFeeTemplate } = await vite.ssrLoadModule('/src/lib/feeNotices.ts');
 const { cumulativeArrears, monthlyArrears, monthlySettlement } = await vite.ssrLoadModule('/src/lib/settlement.ts');
 const { expenseSummary, parseExpenseAmount } = await vite.ssrLoadModule('/src/lib/expenses.ts');
 const { isDueSoon, summarizePortfolio } = await vite.ssrLoadModule('/src/lib/dashboard.ts');
@@ -366,4 +368,138 @@ test('home sends ordinary accounts to the dashboard and routes linked accounts t
   assert.equal(defaultPortal({ ...empty, has_staff_assignment: true }, undefined), 'staff');
   assert.equal(defaultPortal({ ...empty, has_tenant_contract: true, has_staff_assignment: true }, 'staff'), 'staff');
   assert.equal(defaultPortal({ ...empty, owns_buildings: true, has_tenant_contract: true }, 'tenant'), 'landlord');
+});
+
+
+test('fee notice items accept whole won amounts and reject unnamed or invalid entries', () => {
+  assert.equal(parseFeeAmount('18,400원'), 18_400);
+  assert.equal(parseFeeAmount('0'), 0);
+  for (const value of ['', '-1', '1.5', '1e3', '100000001']) assert.equal(parseFeeAmount(value), null);
+
+  assert.deepEqual(validateFeeItems([
+    { label: ' 일반관리비 ', amount: '30,000' }, { label: '', amount: '' }, { label: '전기료', amount: '18400' },
+  ]), { items: [{ label: '일반관리비', amount: 30_000 }, { label: '전기료', amount: 18_400 }] });
+  assert.ok('error' in validateFeeItems([{ label: '', amount: '' }]));
+  assert.ok('error' in validateFeeItems([{ label: '', amount: '5000' }]));
+  assert.ok('error' in validateFeeItems([{ label: '수도료', amount: 'abc' }]));
+  assert.ok('error' in validateFeeItems([{ label: 'x'.repeat(31), amount: '1' }]));
+});
+
+test('new fee notices start from last month items, then the lease fee, then the standard labels', () => {
+  assert.deepEqual(defaultFeeDrafts([{ label: '전기료', amount: 12_000 }], 50_000), [{ label: '전기료', amount: '12000' }]);
+  assert.deepEqual(defaultFeeDrafts(undefined, 50_000), [{ label: '관리비', amount: '50000' }]);
+  assert.deepEqual(defaultFeeDrafts([], 0).map((draft) => draft.label), ['일반관리비', '전기료', '수도료', '가스료']);
+});
+
+test('fee notice totals add earlier arrears to what is still owed this month', () => {
+  const notice = { rent: 500_000, fee_total: 70_200, status: 'unpaid', amount_paid: 0, previous_arrears: 550_000 };
+  assert.deepEqual(feeNoticeTotals(notice), { charged: 570_200, outstanding: 570_200, payable: 1_120_200 });
+  assert.deepEqual(feeNoticeTotals({ ...notice, status: 'partial', amount_paid: 200_000 }), { charged: 570_200, outstanding: 370_200, payable: 920_200 });
+  assert.deepEqual(feeNoticeTotals({ ...notice, status: 'paid', amount_paid: 570_200, previous_arrears: 0 }), { charged: 570_200, outstanding: 0, payable: 0 });
+  assert.equal(feeNoticeTitle('2026-01'), '2026년 1월 관리비 고지서');
+  assert.equal(previousYM('2026-01'), '2025-12');
+  assert.equal(previousYM('2026-11'), '2026-10');
+});
+
+test('a building bill is split by usage to the won and the shares add up to the bill', () => {
+  assert.deepEqual(allocateByUsage(100_000, [120, 80]), [60_000, 40_000]);
+  // 100,000 / 3 rooms with equal use: the extra won goes to the first room
+  assert.deepEqual(allocateByUsage(100_000, [10, 10, 10]), [33_334, 33_333, 33_333]);
+  const shares = allocateByUsage(187_650, [123.4, 98.15, 0, 210.6]);
+  assert.equal(shares.reduce((sum, share) => sum + share, 0), 187_650);
+  assert.equal(shares[2], 0);
+  // With the building's own meter total, common and vacant use stays with the owner
+  assert.deepEqual(allocateByUsage(150_000, [100, 100], 300), [50_000, 50_000]);
+  assert.deepEqual(allocateByUsage(50_000, [0, 0]), [0, 0]);
+  assert.throws(() => allocateByUsage(10_000, [60, 60], 100), /호실 사용량 합계보다 작습니다/);
+  assert.equal(parseReading('1,234.5'), 1234.5);
+  assert.equal(parseReading('1.234'), null);
+  assert.equal(parseReading('-3'), null);
+});
+
+test('a batch fills fixed, metered and manual lines for each room and reports missing readings', () => {
+  const template = [
+    { id: 'gen', label: '일반관리비', kind: 'fixed', amount: 30_000 },
+    { id: 'elec', label: '전기료', kind: 'metered', unit: 'kWh' },
+    { id: 'net', label: '인터넷', kind: 'manual' },
+  ];
+  const row = (contractId, previous, current, net = '15000') => ({
+    contractId, include: true, locked: false, meters: { elec: { previous, current } }, manual: { net },
+  });
+  const totals = { elec: { amount: '180000', usage: '' } };
+  const { rows, errors } = computeFeeBatch(template, [row('a', '1230', '1350'), row('b', '500', '560')], totals);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rows[0].items.map((item) => [item.label, item.amount]), [['일반관리비', 30_000], ['전기료', 120_000], ['인터넷', 15_000]]);
+  assert.deepEqual(rows[1].items[1], {
+    label: '전기료', amount: 60_000, kind: 'metered', template_id: 'elec', unit: 'kWh',
+    previous_reading: 500, current_reading: 560, usage: 60, building_total_amount: 180_000,
+  });
+
+  const missing = computeFeeBatch(template, [row('a', '1230', ''), row('b', '500', '560')], totals);
+  assert.match(missing.rows[0].error, /검침값을 입력/);
+  assert.match(missing.rows[1].error, /배분할 수 없습니다/);
+  assert.match(computeFeeBatch(template, [row('a', '1350', '1230')], totals).rows[0].error, /전월보다 작습니다/);
+  assert.deepEqual(computeFeeBatch(template, [row('a', '1', '2')], { elec: { amount: '', usage: '' } }).errors, ['전기료: 건물 전체 고지 금액을 입력해 주세요.']);
+  // A room left out of this issue does not take a share
+  const skipped = computeFeeBatch(template, [row('a', '0', '10'), { ...row('b', '0', '30'), include: false }], totals);
+  assert.equal(skipped.rows[0].items[1].amount, 180_000);
+});
+
+test('building templates validate names and fixed amounts and seed the single-room editor', () => {
+  assert.equal(validateFeeTemplate([{ id: '1', label: '청소비', kind: 'fixed', amount: 10_000 }]), null);
+  assert.match(validateFeeTemplate([{ id: '1', label: '', kind: 'manual' }]), /항목명/);
+  assert.match(validateFeeTemplate([{ id: '1', label: '전기', kind: 'metered' }, { id: '2', label: '전기', kind: 'manual' }]), /중복/);
+  assert.deepEqual(templateFeeDrafts([{ id: '1', label: '청소비', kind: 'fixed', amount: 10_000 }, { id: '2', label: '전기료', kind: 'metered' }]),
+    [{ label: '청소비', amount: '10000' }, { label: '전기료', amount: '' }]);
+});
+
+test('building details convert areas to pyeong and check business registration numbers', () => {
+  assert.equal(toPyeong(330.5), 100);
+  assert.equal(toPyeong(84.97), 25.7);
+  assert.equal(formatArea(330.5), '330.5㎡ (약 100평)');
+  assert.equal(formatArea(null), '');
+  assert.equal(parseArea(''), null);
+  assert.equal(parseArea('1,234.56㎡'), 1234.56);
+  assert.equal(parseArea('12.345'), undefined);
+  assert.equal(parseCount('', 1, 200), null);
+  assert.equal(parseCount('0', 1, 200), undefined);
+  assert.equal(parseCount('5', 1, 200), 5);
+  assert.equal(normalizeBusinessNumber('2208162517'), '220-81-62517');
+  assert.equal(normalizeBusinessNumber(''), '');
+  assert.equal(normalizeBusinessNumber('12345'), null);
+  assert.equal(isValidBusinessNumber('220-81-62517'), true);
+  assert.equal(isValidBusinessNumber('123-45-67891'), true);
+  assert.equal(isValidBusinessNumber('123-45-67890'), false);
+});
+
+test('equal and area fees are split over every unit and vacant shares are not billed', () => {
+  const template = [
+    { id: 'gen', label: '일반관리비', kind: 'equal' },
+    { id: 'clean', label: '청소비', kind: 'area' },
+  ];
+  const row = (contractId, unitLabel, area) => ({ contractId, unitLabel, area, include: true, locked: false, meters: {}, manual: {} });
+  const totals = { gen: { amount: '360000', usage: '' }, clean: { amount: '60000', usage: '' } };
+  const rows = [row('a', '101호', 30), row('b', '102호', 60)];
+  const vacant = [{ label: '103호', area: 30 }];
+
+  const result = computeFeeBatch(template, rows, totals, vacant);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.rows.map((entry) => entry.items.map((item) => item.amount)), [[120_000, 15_000], [120_000, 30_000]]);
+  assert.deepEqual(result.rows[1].items[1], {
+    label: '청소비', amount: 30_000, kind: 'area', template_id: 'clean', building_total_amount: 60_000, area: 60, total_area: 120,
+  });
+  assert.equal(result.rows[0].items[0].share_count, 3);
+
+  // 100,000 over three units: the shares still add up to the bill
+  const uneven = computeFeeBatch([template[0]], [row('a', '101호', 1), row('b', '102호', 1), row('c', '103호', 1)], { gen: { amount: '100000', usage: '' } });
+  assert.deepEqual(uneven.rows.map((entry) => entry.items[0].amount), [33_334, 33_333, 33_333]);
+
+  const missingArea = computeFeeBatch(template, rows, totals, [{ label: '103호', area: null }]);
+  assert.match(missingArea.errors[0], /전용면적이 없는 호실.*103호/);
+  assert.match(computeFeeBatch(template, rows, { gen: { amount: '', usage: '' }, clean: totals.clean }).errors[0], /일반관리비: 건물 전체 금액/);
+});
+
+test('unit summaries show floor, area in pyeong, rooms and use', () => {
+  assert.equal(unitSummary({ floor: 3, exclusive_area: 33.06, rooms: 1, bathrooms: 1, usage: 'residential' }), '3층 · 전용 33.06㎡(10평) · 방 1 · 화장실 1 · 주거');
+  assert.equal(unitSummary({ floor: null }), '');
 });

@@ -11,6 +11,20 @@ export type ContractStatus = 'active' | 'terminated';
 export type RenewalStatus = 'pending' | 'renew' | 'leave';
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid';
 
+export type BuildingStructure = 'reinforced_concrete' | 'steel_reinforced_concrete' | 'steel' | 'light_steel' | 'masonry' | 'wood' | 'other';
+
+/** 관리비 항목 구분: 고정 금액 / 균등 배분 / 면적 배분 / 사용량 배분 / 매달 직접 입력 */
+export type FeeItemKind = 'fixed' | 'equal' | 'area' | 'metered' | 'manual';
+
+/** 건물별 관리비 항목표의 한 줄 */
+export interface FeeTemplateItem {
+  id: string;
+  label: string;
+  kind: FeeItemKind;
+  amount?: number;
+  unit?: string;
+}
+
 export interface Building {
   id: string;
   name: string;
@@ -19,6 +33,21 @@ export interface Building {
   memo: string;
   created_at: string;
   auto_invoice_enabled?: boolean;
+  fee_notice_account?: string;
+  fee_items?: FeeTemplateItem[];
+  /** 대지면적 ㎡ */
+  land_area?: number | null;
+  /** 연면적 ㎡ */
+  total_floor_area?: number | null;
+  structure?: BuildingStructure | '';
+  floors_above?: number | null;
+  floors_below?: number | null;
+  /** 사용승인일 (준공일) */
+  approved_on?: string | null;
+  parking_spaces?: number | null;
+  has_elevator?: boolean;
+  /** 사업자등록번호 000-00-00000 */
+  business_number?: string;
 }
 
 export interface Unit {
@@ -27,7 +56,14 @@ export interface Unit {
   room_number: string;
   floor: number | null;
   memo: string;
+  /** 전용면적 ㎡ */
+  exclusive_area?: number | null;
+  rooms?: number | null;
+  bathrooms?: number | null;
+  usage?: UnitUsage | '';
 }
+
+export type UnitUsage = 'residential' | 'commercial' | 'office' | 'other';
 
 export interface ContractTerms {
   deposit: number;
