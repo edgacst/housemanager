@@ -14,7 +14,7 @@ import { RepairHistoryPage } from '@/components/RepairHistoryPage';
 import { TenantsPage } from '@/components/TenantsPage';
 import { useDashboardData } from '@/lib/dashboard';
 import { missingPaymentContracts } from '@/lib/billing';
-import { generateMonthlyPayments } from '@/lib/payments';
+import { fillMissingPastMonths, generateMonthlyPayments } from '@/lib/payments';
 import { todayISO } from '@/lib/format';
 
 type Tab = 'dashboard' | DashboardDestination;
@@ -72,6 +72,16 @@ export function AppShell({ siteAdmin }: { siteAdmin: boolean }) {
       });
     return () => { cancelled = true; };
   }, [loading, error, contracts, payments, reload, ym]);
+
+  // 앱을 열지 않았던 지난달의 누락 기록은 로그인 후 한 번 서버에서 채운다.
+  const pastFillRef = useRef(false);
+  useEffect(() => {
+    if (loading || error || pastFillRef.current) return;
+    pastFillRef.current = true;
+    fillMissingPastMonths()
+      .then((filled) => { if (filled > 0) return reload(false); })
+      .catch(() => { pastFillRef.current = false; });
+  }, [loading, error, reload]);
 
   const badges: Partial<Record<Tab, number>> = {
     unpaid: stats.unpaidCount,

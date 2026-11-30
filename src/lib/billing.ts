@@ -27,13 +27,15 @@ export function monthlyDueInfo(contracts: Contract[], payments: Payment[], ym: s
   return contracts.flatMap((contract) => {
     const payment = paymentByContract.get(contract.id) ?? null;
     const paid = receivedAmount(payment);
-    const isBillable = contract.status === 'active' && contractCoversMonth(contract, ym);
+    const dueDate = monthlyDueDate(contract, ym, payment);
+    // 종료된 계약도 종료일까지 납부일이 지난 기록된 달은 계속 청구 대상이다.
+    const isBillable = contractCoversMonth(contract, ym) && (contract.status === 'active' ||
+      (payment !== null && (!contract.terminated_on || dueDate <= contract.terminated_on)));
     // 계약이 종료되거나 기간이 수정돼도 이미 기록된 해당 월의 수납액은 보존한다.
     if (!isBillable && paid === 0 && !payment?.invoice_issued_at) return [];
 
     const expected = isBillable || payment?.invoice_issued_at ? expectedMonthly(contract, payment, ym) : paid;
     const remaining = payment?.status === 'paid' ? 0 : Math.max(expected - paid, 0);
-    const dueDate = monthlyDueDate(contract, ym, payment);
     return [{ contract, payment, expected, paid, remaining, dueDate, overdue: remaining > 0 && dueDate < today }];
   });
 }

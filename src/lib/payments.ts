@@ -27,3 +27,13 @@ export async function generateMonthlyPayments(
   if (error) throw error;
   return data.length;
 }
+
+/**
+ * 앱을 열지 않아 기록이 빠진 지난달(계약 등록 이후)의 미납 기록을 서버에서 채운다.
+ * 채운 건수를 반환한다.
+ */
+export async function fillMissingPastMonths(): Promise<number> {
+  const { data, error } = await supabase.rpc('fill_my_missing_rent_months');
+  if (error) throw error;
+  return Number(data) || 0;
+}

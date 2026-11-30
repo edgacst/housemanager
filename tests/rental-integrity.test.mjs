@@ -57,8 +57,15 @@ test('an unpaid row cannot contribute cash, and terminating a contract preserves
   assert.equal(unpaid.remaining, 550_000);
   assert.equal(unpaid.overdue, true);
 
-  const ended = { ...contract, status: 'terminated' };
   const partial = { ...payment, status: 'partial', amount_paid: 100_000 };
+  // Terminated after the due day: the recorded balance is still owed.
+  const [owed] = monthlyDueInfo([{ ...contract, status: 'terminated', terminated_on: '2026-12-10' }], [partial], month, '2026-12-11');
+  assert.equal(owed.paid, 100_000);
+  assert.equal(owed.remaining, 450_000);
+  assert.equal(owed.overdue, true);
+
+  // Terminated before the due day: the receipt is kept and nothing more is charged.
+  const ended = { ...contract, status: 'terminated', terminated_on: '2026-12-09' };
   const [recorded] = monthlyDueInfo([ended], [partial], month, '2026-12-11');
   assert.equal(recorded.paid, 100_000);
   assert.equal(recorded.remaining, 0);
@@ -240,6 +247,21 @@ test('cumulative arrears group recorded past balances and current overdue amount
     [1, 50_000, ['2026-08']],
   ]);
   assert.deepEqual(cumulativeArrears({ ...input, buildingId: 'b' }), { groups: [], rows: [], total: 0 });
+});
+
+test('terminating a lease keeps recorded arrears that fell due before the termination day', () => {
+  const lease = { ...contract, id: 'moved-out', start_date: '2026-01-01', end_date: '2027-12-31', payment_day: 5,
+    tenant_name: 'Tenant B', tenant_phone: '010-0000-0002' };
+  const unpaid = (period_ym) => ({ contract_id: lease.id, period_ym, status: 'unpaid', amount_paid: 0 });
+  const previousPayments = [unpaid('2026-09'), unpaid('2026-10'), { ...unpaid('2026-08'), status: 'paid', amount_paid: 550_000 }];
+  const scope = { units, currentPayments: [unpaid('2026-11')], previousPayments, today: '2026-11-30', buildingId: '' };
+  const months = (lease) => cumulativeArrears({ ...scope, contracts: [lease] }).rows.map((row) => row.month);
+
+  assert.deepEqual(months(lease), ['2026-09', '2026-10', '2026-11']);
+  assert.deepEqual(months({ ...lease, status: 'terminated', terminated_on: '2026-11-05' }), ['2026-09', '2026-10', '2026-11']);
+  assert.deepEqual(months({ ...lease, status: 'terminated', terminated_on: '2026-11-04' }), ['2026-09', '2026-10']);
+  assert.deepEqual(months({ ...lease, status: 'terminated', terminated_on: null }), ['2026-09', '2026-10', '2026-11']);
+  assert.deepEqual(monthlyDueInfo([{ ...lease, status: 'terminated', terminated_on: '2026-11-04' }], [], '2026-11', '2026-11-30'), []);
 });
 
 test('expense amounts accept positive whole won and reject invalid or out-of-range entries', () => {

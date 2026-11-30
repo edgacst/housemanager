@@ -306,6 +306,8 @@ async function main() {
     try {
       const count = Number(psql("SET statement_timeout = '8s'; SELECT public.issue_current_rent_invoices(NULL);", 10000));
       if (count > 0) console.log(`Issued rent invoices: ${count}`);
+      const filled = Number(psql("SET statement_timeout = '8s'; SELECT public.fill_missing_rent_months(NULL);", 10000));
+      if (filled > 0) console.log(`Filled missed rent months: ${filled}`);
     } catch {
       console.error('Automatic rent billing did not complete. It will retry on the next scheduled run.');
     }

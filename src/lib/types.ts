@@ -50,6 +50,7 @@ export interface Contract extends ContractTerms {
   tenant_phone: string;
   payment_day: number;
   status: ContractStatus;
+  terminated_on?: string | null;
   renewal_status: RenewalStatus;
   memo: string;
   renewal_history?: ContractRenewal[];
