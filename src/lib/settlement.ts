@@ -1,5 +1,6 @@
-import { expectedMonthly, monthlyDueDate, receivedAmount } from '@/lib/billing';
+import { expectedMonthly, monthlyDueDate, monthlyDueInfo, receivedAmount } from '@/lib/billing';
 import { contractCoversMonth } from '@/lib/contracts';
+import { groupTenants } from '@/lib/tenants';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 type SettlementStatus = 'paid' | 'partial' | 'unpaid' | 'scheduled' | 'no-charge';
@@ -32,7 +33,7 @@ export function monthlySettlement({ buildings, units, contracts, payments, month
 
     const received = receivedAmount(payment);
     // A complete payment is the stored amount at settlement. Open records have no charge snapshot.
-    const expected = payment?.status === 'paid' ? received : Math.max(0, expectedMonthly(contract, payment));
+    const expected = payment?.status === 'paid' ? received : Math.max(0, expectedMonthly(contract, payment, month));
     const balance = Math.max(expected - received, 0);
     let status: SettlementStatus;
     if (payment?.status === 'paid') status = 'paid';
@@ -67,4 +68,74 @@ export function monthlySettlement({ buildings, units, contracts, payments, month
   }, { expected: 0, received: 0, balance: 0 });
 
   return { rows, totals };
+}
+
+type ArrearsInput = Omit<SettlementInput, 'buildings'>;
+
+export function monthlyArrears({ units, contracts, payments, month, today, buildingId }: ArrearsInput) {
+  const unitsById = new Map(units.map((unit) => [unit.id, unit]));
+  const recorded = new Set(payments.filter((payment) => payment.period_ym === month).map((payment) => payment.contract_id));
+  const isCurrentMonth = month === today.slice(0, 7);
+  const selectedContracts = contracts.filter((contract) =>
+    (!buildingId || unitsById.get(contract.unit_id)?.building_id === buildingId) && (isCurrentMonth || recorded.has(contract.id))
+  );
+  const rows = monthlyDueInfo(selectedContracts, payments, month, today)
+    .filter((row) => row.overdue)
+    .sort((a, b) => b.remaining - a.remaining)
+    .map((row) => ({ ...row, month, unit: unitsById.get(row.contract.unit_id) }));
+  return { rows, total: rows.reduce((sum, row) => sum + row.remaining, 0) };
+}
+
+export type ArrearsRow = ReturnType<typeof monthlyArrears>['rows'][number];
+
+interface CumulativeArrearsInput extends Omit<ArrearsInput, 'payments' | 'month'> {
+  currentPayments: Payment[];
+  previousPayments: Payment[];
+}
+
+interface ArrearsGroup {
+  id: string;
+  rows: ArrearsRow[];
+  total: number;
+  monthCount: number;
+}
+
+export function cumulativeArrears({ currentPayments, previousPayments, ...scope }: CumulativeArrearsInput) {
+  const currentMonth = scope.today.slice(0, 7);
+  const contractById = new Map(scope.contracts.map((contract) => [contract.id, contract]));
+  const previousByMonth = new Map<string, Payment[]>();
+  for (const payment of previousPayments) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(payment.period_ym) || payment.period_ym >= currentMonth || payment.status === 'paid') continue;
+    const period = previousByMonth.get(payment.period_ym);
+    if (period) period.push(payment);
+    else previousByMonth.set(payment.period_ym, [payment]);
+  }
+
+  const rows = monthlyArrears({ ...scope, payments: currentPayments, month: currentMonth }).rows;
+  for (const [month, payments] of previousByMonth) {
+    const contracts = payments.flatMap((payment) => {
+      const contract = contractById.get(payment.contract_id);
+      return contract ? [contract] : [];
+    });
+    for (const row of monthlyArrears({ ...scope, contracts, payments, month }).rows) rows.push(row);
+  }
+
+  const tenantIds = new Map<string, string>();
+  for (const tenant of groupTenants(scope.contracts, scope.today)) {
+    for (const contract of tenant.contracts) tenantIds.set(contract.id, tenant.id);
+  }
+  const groupedRows = new Map<string, ArrearsRow[]>();
+  for (const row of rows) {
+    const id = JSON.stringify([row.contract.unit_id, tenantIds.get(row.contract.id) ?? row.contract.id]);
+    const group = groupedRows.get(id);
+    if (group) group.push(row);
+    else groupedRows.set(id, [row]);
+  }
+  const groups: ArrearsGroup[] = Array.from(groupedRows, ([id, group]) => ({
+    id,
+    rows: group.sort((a, b) => a.month.localeCompare(b.month) || a.dueDate.localeCompare(b.dueDate)),
+    total: group.reduce((sum, row) => sum + row.remaining, 0),
+    monthCount: new Set(group.map((row) => row.month)).size,
+  })).sort((a, b) => b.total - a.total || a.rows[0].dueDate.localeCompare(b.rows[0].dueDate));
+  return { groups, rows: groups.flatMap((group) => group.rows), total: rows.reduce((sum, row) => sum + row.remaining, 0) };
 }

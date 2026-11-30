@@ -1,0 +1,154 @@
+import { Check } from 'lucide-react';
+import { subscriptionPlans } from '@/lib/subscriptionPlans';
+
+type Availability = 'all' | 'paid' | 'custom';
+
+const featureGroups: { title: string; rows: { label: string; availability: Availability }[] }[] = [
+  {
+    title: '건물·계약 운영',
+    rows: [
+      { label: '건물·호실 등록과 공실 확인', availability: 'all' },
+      { label: '임차인과 임대차계약 관리', availability: 'all' },
+      { label: '계약 만료·갱신 관리', availability: 'paid' },
+      { label: '계약서 첨부와 버전 관리', availability: 'paid' },
+      { label: '입주·퇴거 체크리스트', availability: 'paid' },
+      { label: '세입자 포털과 수리 요청', availability: 'paid' },
+    ],
+  },
+  {
+    title: '청구·수납·정산',
+    rows: [
+      { label: '월세 입금 기록과 미납 확인', availability: 'all' },
+      { label: '월세·관리비 자동 청구', availability: 'paid' },
+      { label: '지출 기록과 보증금 정산', availability: 'paid' },
+      { label: '일·월·연 보고서와 엑셀 내보내기', availability: 'paid' },
+      { label: '건물별 공실·수납·지출 통계', availability: 'paid' },
+    ],
+  },
+  {
+    title: '직원 협업과 자료 관리',
+    rows: [
+      { label: '건물별 직원 초대와 권한 관리', availability: 'paid' },
+      { label: 'PC 알림', availability: 'paid' },
+      { label: '임대 자료 ZIP 백업·복원', availability: 'paid' },
+    ],
+  },
+  {
+    title: '기업 맞춤',
+    rows: [
+      { label: '업체 요구사항에 맞춘 시스템 개발', availability: 'custom' },
+    ],
+  },
+];
+
+const capacityRows = [
+  { key: 'buildings', label: '관리 건물', unit: '동' },
+  { key: 'units', label: '관리 호실', unit: '개' },
+] as const;
+
+const cell = 'border-b border-[#263b4e] px-3 py-3 text-center text-sm';
+const rowLabel = 'sticky left-0 z-10 border-b border-r border-[#263b4e] bg-[#12263a] px-3 py-3 text-left text-sm font-semibold leading-snug text-slate-100 sm:px-5';
+
+function GroupHeading({ children }: { children: string }) {
+  return (
+    <tr className="bg-[#1b354b] text-left text-xs font-bold text-[#b6e9dd] sm:text-sm">
+      <th scope="rowgroup" colSpan={subscriptionPlans.length + 1} className="border-b border-[#2a4358]">
+        <span className="sticky left-0 inline-block px-3 py-2.5 sm:px-5">{children}</span>
+      </th>
+    </tr>
+  );
+}
+
+function FeatureValue({ availability, planId }: {
+  availability: Availability;
+  planId: (typeof subscriptionPlans)[number]['id'];
+}) {
+  if (availability === 'custom' && planId === 'enterprise') {
+    return <span className="rounded-md bg-[#30465c] px-2 py-1 text-xs font-bold text-[#e2eaf4]">별도 협의</span>;
+  }
+  if (availability === 'all' || (availability === 'paid' && planId !== 'free')) {
+    return (
+      <>
+        <span className="sr-only">제공</span>
+        <span className="inline-grid size-6 place-items-center rounded-full bg-[#20484a] text-[#a3efda]">
+          <Check size={15} strokeWidth={2.6} aria-hidden="true" />
+        </span>
+      </>
+    );
+  }
+  return <><span className="sr-only">미제공</span><span aria-hidden="true" className="text-slate-400">—</span></>;
+}
+
+export function PlanComparison() {
+  return (
+    <section id="plan-comparison" aria-labelledby="plan-comparison-title" tabIndex={-1}
+      className="scroll-mt-4 border-y border-[#25394d] bg-[#0b1b2c] text-white">
+      <div className="mx-auto w-full max-w-[78rem] px-5 py-11 sm:px-8 sm:py-14">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div>
+            <h2 id="plan-comparison-title" className="text-3xl font-extrabold tracking-tight sm:text-4xl">기능 비교</h2>
+            <p className="mt-3 break-keep text-sm leading-relaxed text-slate-300 sm:text-base">
+              요금과 관리 규모, 실제 업무에 필요한 기능을 플랜별로 확인하세요.
+            </p>
+          </div>
+          <p className="flex items-center gap-x-4 text-xs text-slate-200 sm:text-sm">
+            <span className="inline-flex items-center gap-1.5"><Check size={15} aria-hidden="true" className="text-[#a3efda]" /> 제공</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="text-slate-400">—</span> 미제공</span>
+          </p>
+        </div>
+        <p id="plan-comparison-scroll-hint" className="mt-4 text-xs text-slate-300 sm:hidden">표를 좌우로 밀어 다른 요금제를 확인할 수 있습니다.</p>
+        <div role="region" aria-labelledby="plan-comparison-title" aria-describedby="plan-comparison-scroll-hint" tabIndex={0}
+          className="relative mt-3 snap-x snap-mandatory overflow-x-auto scroll-pl-32 rounded-2xl border border-[#34495d] bg-[#0e2033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a3efda] sm:mt-6 sm:snap-none">
+          <table className="w-[calc(400%_-_24rem)] table-fixed border-separate border-spacing-0 sm:w-full">
+            <caption className="sr-only">하우스매니저 요금제별 관리 규모와 기능 비교</caption>
+            <colgroup>
+              <col className="w-32 sm:w-44 lg:w-[15rem]" />
+              {subscriptionPlans.map(({ id }) => <col key={id} />)}
+            </colgroup>
+            <thead className="bg-[#152a40] text-sm font-bold">
+              <tr>
+                <th scope="col" className="sticky left-0 z-10 border-b border-r border-[#34495d] bg-[#152a40] px-3 py-4 text-left sm:px-5">비교 항목</th>
+                {subscriptionPlans.map(({ id, name }) => (
+                  <th scope="col" key={id} className="snap-start border-b border-[#34495d] px-2 py-4 text-center">{name}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <GroupHeading>요금과 관리 규모</GroupHeading>
+              <tr>
+                <th scope="row" className={rowLabel}>구독료</th>
+                {subscriptionPlans.map((plan) => (
+                  <td key={plan.id} className={cell}>
+                    <span className="whitespace-nowrap font-bold tabular-nums">{plan.price}</span>
+                    {'priceDetail' in plan && <span className="mt-1 block text-xs text-slate-300">{plan.priceDetail}</span>}
+                  </td>
+                ))}
+              </tr>
+              {capacityRows.map(({ key, label, unit }) => (
+                <tr key={key}>
+                  <th scope="row" className={rowLabel}>{label}</th>
+                  {subscriptionPlans.map(({ id, capacity }) => (
+                    <td key={id} className={cell}>{capacity ? `${capacity[key].toLocaleString('ko-KR')}${unit}` : '별도 협의'}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+            {featureGroups.map(({ title, rows }) => (
+              <tbody key={title}>
+                <GroupHeading>{title}</GroupHeading>
+                {rows.map(({ label, availability }) => (
+                  <tr key={label}>
+                    <th scope="row" className={`${rowLabel} break-keep`}>{label}</th>
+                    {subscriptionPlans.map(({ id }) => (
+                      <td key={id} className={cell}><FeatureValue availability={availability} planId={id} /></td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -29,20 +29,30 @@ export interface Unit {
   memo: string;
 }
 
-export interface Contract {
-  id: string;
-  unit_id: string;
-  tenant_name: string;
-  tenant_phone: string;
+export interface ContractTerms {
   deposit: number;
   monthly_rent: number;
   maintenance_fee: number;
   start_date: string;
   end_date: string;
+}
+
+export interface ContractRenewal {
+  previous: ContractTerms;
+  next: ContractTerms;
+  created_at: string;
+}
+
+export interface Contract extends ContractTerms {
+  id: string;
+  unit_id: string;
+  tenant_name: string;
+  tenant_phone: string;
   payment_day: number;
   status: ContractStatus;
   renewal_status: RenewalStatus;
   memo: string;
+  renewal_history?: ContractRenewal[];
 }
 
 export interface Payment {
@@ -64,6 +74,7 @@ export type ExpenseCategory = 'repair' | 'maintenance' | 'tax' | 'other';
 export interface Expense {
   id: string;
   building_id: string;
+  unit_id: string | null;
   expense_date: string;
   category: ExpenseCategory;
   amount: number;

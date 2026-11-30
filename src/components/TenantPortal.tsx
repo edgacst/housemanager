@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Building2, LogOut } from 'lucide-react';
+import { Building2, Download, LogOut } from 'lucide-react';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { DeviceNotifications } from '@/components/DeviceNotifications';
 import { expectedMonthly, monthlyDueDate, receivedAmount } from '@/lib/billing';
-import { contractCoversMonth } from '@/lib/contracts';
+import { contractCoversMonth, contractTermsAt } from '@/lib/contracts';
+import { downloadContractFile, type ContractFileMetadata } from '@/lib/contractFiles';
 import { signOutWithDevicePush } from '@/lib/devicePush';
 import { formatDate, formatKRW, todayISO } from '@/lib/format';
 import { portalPaths } from '@/lib/portalEntry';
@@ -62,6 +63,7 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
   }
 
   const contract = contracts?.find((item) => item.id === selected) ?? contracts?.[0];
+  const terms = contract ? contractTermsAt(contract, todayISO()) : null;
   const hasInvite = !managed && Boolean(invite);
 
   return (
@@ -71,13 +73,14 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
           <h1 className="flex items-center gap-2 text-lg font-bold text-blue-900"><Building2 className="h-5 w-5" /> 하우스매니저 세입자 포털</h1>
           <div className="flex flex-wrap items-center gap-2">
             {showLandlordLink && <a href={portalPaths.landlord} className="text-sm font-medium text-blue-700 hover:underline">임대인 화면</a>}
+            <a href="/notices" className="text-sm font-medium text-blue-700 hover:underline">공지사항</a>
             <DeviceNotifications />
             <Button variant="ghost" onClick={signOutWithDevicePush}><LogOut className="h-4 w-4" /> 로그아웃</Button>
           </div>
         </div>
       </header>
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-        {hasInvite && <section className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+        {hasInvite && <section data-tone="blue" className="tinted-card space-y-3 rounded-2xl p-5 shadow-sm">
           <h2 className="font-bold text-gray-900">임대인 초대</h2>
           <Button type="button" onClick={acceptInvite} disabled={claiming}>{claiming ? '수락 중…' : '초대 수락'}</Button>
           {inviteError && <p role="alert" className="text-sm text-red-700">{inviteError}</p>}
@@ -85,8 +88,8 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
 
         {loadingError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadingError} <button type="button" onClick={load} className="font-semibold underline">다시 불러오기</button></p>}
         {!loadingError && contracts === null && <p role="status" className="text-sm text-gray-600">계약을 불러오는 중입니다.</p>}
-        {!hasInvite && contracts?.length === 0 && <p className="rounded-xl bg-white p-5 text-sm text-gray-600">{managed ? '연결된 계약이 없습니다. 임대인에게 계정 상태를 확인해 주세요.' : '연결된 계약이 없습니다. 임대인에게 세입자 계정 발급을 요청해 주세요.'}</p>}
-        {contract && (
+        {!hasInvite && contracts?.length === 0 && <p data-tone="slate" className="tinted-card rounded-xl p-5 text-sm text-gray-600">{managed ? '연결된 계약이 없습니다. 임대인에게 계정 상태를 확인해 주세요.' : '연결된 계약이 없습니다. 임대인에게 세입자 계정 발급을 요청해 주세요.'}</p>}
+        {contract && terms && (
           <>
             {contracts && contracts.length > 1 && (
               <Field label="확인할 계약">
@@ -95,20 +98,21 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
                 </Select>
               </Field>
             )}
-            <section className="rounded-2xl bg-white p-5 shadow-sm">
+            <section data-tone="indigo" className="tinted-card rounded-2xl p-5 shadow-sm">
               <h2 className="text-xl font-bold text-gray-900">{contract.building_name} {contract.room_number}호</h2>
               <p className="mt-1 text-sm text-gray-600">계약 기간 {formatDate(contract.start_date)} ~ {formatDate(contract.end_date)}</p>
               <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 {[
-                  ['보증금', formatKRW(contract.deposit)], ['월세', formatKRW(contract.monthly_rent)],
-                  ['관리비', formatKRW(contract.maintenance_fee)], ['납부일', `매월 ${contract.payment_day}일`],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-gray-50 p-3">
-                    <dt className="text-gray-600">{label}</dt><dd className="mt-1 font-semibold">{value}</dd>
+                  ['보증금', formatKRW(terms.deposit), 'violet'], ['월세', formatKRW(terms.monthly_rent), 'sky'],
+                  ['관리비', formatKRW(terms.maintenance_fee), 'teal'], ['납부일', `매월 ${contract.payment_day}일`, 'gold'],
+                ].map(([label, value, tone]) => (
+                  <div key={label} data-tone={tone} className="tinted-card rounded-xl p-3">
+                    <dt className="tint-accent">{label}</dt><dd className="mt-1 font-semibold text-gray-900">{value}</dd>
                   </div>
                 ))}
               </dl>
             </section>
+            <TenantContractFiles key={contract.id} contractId={contract.id} />
             <TenantPayments contract={contract} />
             <TenantRepairs key={contract.id} contract={contract} onSaved={load} />
           </>
@@ -118,17 +122,87 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
   );
 }
 
+function TenantContractFiles({ contractId }: { contractId: string }) {
+  const [files, setFiles] = useState<ContractFileMetadata[] | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [loadError, setLoadError] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const { data, error } = await supabase.rpc('tenant_list_contract_files', { p_contract_id: contractId })
+        .abortSignal(controller.signal);
+      if (controller.signal.aborted) return;
+      const list = Array.isArray(data) ? data as ContractFileMetadata[] : null;
+      setFiles(list);
+      setLoadError(Boolean(error) || list === null);
+    }
+    const refresh = () => setRevision((current) => current + 1);
+    void load();
+    window.addEventListener('focus', refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', refresh);
+    };
+  }, [contractId, revision]);
+
+  async function download(file: ContractFileMetadata) {
+    if (busy) return;
+    setBusy(file.id);
+    setDownloadError('');
+    try {
+      await downloadContractFile(file, 'tenant');
+    } catch (error) {
+      const forbidden = typeof error === 'object' && error !== null && 'code' in error && error.code === '42501';
+      setDownloadError(forbidden ? '계약서 공유가 해제되었거나 접근 권한이 변경되었습니다.' : '계약서를 다운로드하지 못했습니다. 다시 시도해 주세요.');
+      if (forbidden) setRevision((current) => current + 1);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section data-tone="violet" className="tinted-card space-y-3 rounded-2xl p-5 shadow-sm">
+      <h2 className="font-bold text-gray-900">공유된 계약서</h2>
+      {downloadError && <p role="alert" className="text-sm text-red-700">{downloadError}</p>}
+      {loadError ? (
+        <p role="alert" className="text-sm text-red-700">계약서 목록을 불러오지 못했습니다. <button type="button" className="font-semibold underline"
+          onClick={() => { setLoadError(false); setRevision((current) => current + 1); }}>다시 시도</button></p>
+      ) : files === null ? (
+        <p role="status" className="text-sm text-gray-600">계약서를 불러오는 중입니다.</p>
+      ) : files.length === 0 ? (
+        <p className="text-sm text-gray-600">공유된 계약서가 없습니다.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {files.map((file) => <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div className="min-w-0 flex-1 basis-40">
+              <p className="break-words text-sm font-semibold text-gray-900">{file.file_name}</p>
+              <p className="text-xs text-gray-600">버전 {file.version} · {formatDate(todayISO(new Date(file.created_at)))}</p>
+            </div>
+            <Button type="button" variant="secondary" className="!px-3 !py-2 text-xs" disabled={busy !== null}
+              aria-label={`버전 ${file.version} 계약서 다운로드`} onClick={() => void download(file)}>
+              <Download aria-hidden="true" size={15} /> {busy === file.id ? '받는 중…' : '다운로드'}
+            </Button>
+          </li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function TenantPayments({ contract }: { contract: PortalContract }) {
   const today = todayISO();
   const ym = today.slice(0, 7);
   const thisMonth = contract.status === 'active' && contractCoversMonth(contract, ym);
   const payment = contract.payments.find((item) => item.period_ym === ym) ?? null;
-  const remaining = payment?.status === 'paid' ? 0 : Math.max(0, expectedMonthly(contract, payment) - receivedAmount(payment));
+  const remaining = payment?.status === 'paid' ? 0 : Math.max(0, expectedMonthly(contract, payment, ym) - receivedAmount(payment));
   const dueDate = monthlyDueDate(contract, ym, payment);
   const invoices = contract.payments.filter((item) => item.invoice_issued_at && item.invoice_due_date);
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-sm">
+    <section data-tone="sky" className="tinted-card rounded-2xl p-5 shadow-sm">
       <h2 className="font-bold text-gray-900">월세 납부 내역</h2>
       {(thisMonth || payment?.invoice_issued_at) && <p className="my-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">이번 달 납부일 {formatDate(dueDate)} · {remaining === 0 ? '납부할 잔액 없음' : `${dueDate < today ? '미납' : '남은 금액'} ${formatKRW(remaining)}`}</p>}
       {invoices.length > 0 && (
@@ -146,7 +220,7 @@ function TenantPayments({ contract }: { contract: PortalContract }) {
       )}
       {contract.payments.length === 0 ? <p className="mt-3 text-sm text-gray-600">등록된 납부 기록이 없습니다.</p> : (
         <table className="mt-3 w-full text-left text-sm">
-          <thead className="border-b text-gray-600"><tr><th className="py-2">납부 월</th><th>상태</th><th>납부액</th><th>납부일</th></tr></thead>
+          <thead className="border-b text-gray-600"><tr><th className="py-2">납부 월</th><th>상태</th><th>납부액</th><th>최근 입금일</th></tr></thead>
           <tbody className="divide-y divide-gray-100">
             {contract.payments.map((item) => <tr key={item.period_ym}><td className="py-2">{item.period_ym}</td><td>{paymentLabels[item.status]}</td><td>{formatKRW(receivedAmount(item))}</td><td>{item.paid_at ? formatDate(item.paid_at) : '–'}</td></tr>)}
           </tbody>
@@ -185,7 +259,7 @@ function TenantRepairs({ contract, onSaved }: { contract: PortalContract; onSave
   }
 
   return (
-    <section className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+    <section data-tone="orange" className="tinted-card space-y-3 rounded-2xl p-5 shadow-sm">
       <h2 className="font-bold text-gray-900">수리 요청</h2>
       {contract.can_request_repair && (
         <form onSubmit={submit} className="space-y-3">

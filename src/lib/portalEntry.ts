@@ -6,6 +6,7 @@ export interface PortalContext {
   owns_buildings: boolean;
   has_tenant_contract: boolean;
   has_staff_assignment: boolean;
+  is_site_admin: boolean;
 }
 
 export function defaultPortal(context: PortalContext, preference: unknown): PortalRole {

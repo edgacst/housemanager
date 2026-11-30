@@ -3,7 +3,7 @@ import { Button, Input, Select } from '@/components/forms';
 import { ManagedTenantAccount } from '@/components/ManagedTenantAccount';
 import { formatDate, todayISO } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { repairStatuses, type OwnerPortalOverview, type RepairRequest } from '@/lib/tenantPortal';
+import { repairStatuses, updateOwnerRepairStatus, type OwnerPortalOverview, type RepairRequest } from '@/lib/tenantPortal';
 
 type ContractPortalSectionProps = { contractId: string } & (
   { section: 'account'; tenantName: string } | { section: 'repairs' }
@@ -69,7 +69,7 @@ export function ContractPortalSection(props: ContractPortalSectionProps) {
   async function updateRepair(id: string, status: RepairRequest['status']) {
     setBusy(true);
     setError('');
-    const { error } = await supabase.rpc('owner_set_repair_status', { p_repair_id: id, p_status: status });
+    const { error } = await updateOwnerRepairStatus(id, status);
     if (error) setError('수리 상태를 저장하지 못했습니다.');
     else await load();
     setBusy(false);

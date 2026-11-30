@@ -1,3 +1,73 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.tinted-card {
+  --card-hue: 214;
+  --card-saturation: 74%;
+  --card-edge: hsl(var(--card-hue) var(--card-saturation) 86%);
+  --card-accent: hsl(var(--card-hue) 60% 29%);
+  background-color: hsl(var(--card-hue) var(--card-saturation) 95.5%);
+  border: 1px solid var(--card-edge);
+}
+
+.tinted-card[data-tone='mint'] { --card-hue: 146; --card-saturation: 53%; }
+.tinted-card[data-tone='violet'] { --card-hue: 271; --card-saturation: 74%; }
+.tinted-card[data-tone='gold'] { --card-hue: 45; --card-saturation: 88%; }
+.tinted-card[data-tone='sky'] { --card-hue: 194; --card-saturation: 78%; }
+.tinted-card[data-tone='red'] { --card-hue: 4; --card-saturation: 82%; }
+.tinted-card[data-tone='indigo'] { --card-hue: 236; --card-saturation: 77%; }
+.tinted-card[data-tone='teal'] { --card-hue: 172; --card-saturation: 56%; }
+.tinted-card[data-tone='pink'] { --card-hue: 329; --card-saturation: 74%; }
+.tinted-card[data-tone='orange'] { --card-hue: 26; --card-saturation: 88%; }
+.tinted-card[data-tone='slate'] { --card-hue: 218; --card-saturation: 22%; --card-accent: #475569; }
+
+.tinted-card:is(a, button):hover {
+  background-color: hsl(var(--card-hue) var(--card-saturation) 92.5%);
+  border-color: hsl(var(--card-hue) var(--card-saturation) 75%);
+}
+
+.tinted-card .tint-icon {
+  background-color: hsl(var(--card-hue) var(--card-saturation) 89%);
+  color: var(--card-accent);
+}
+
+.tinted-card .tint-accent { color: var(--card-accent); }
+.tinted-card .tint-divider { border-color: var(--card-edge); }
+
+@media screen {
+  html:has(.landlord-app, .marketing-site) { scrollbar-gutter: stable; }
+  html:has(.feature-details-page) { overflow-anchor: none; }
+}
+
+body.report-preview-open > #root { display: none; }
+.report-preview { min-height: 100vh; background: #f1f5f9; }
+.print-sheet { color: #16253a; font-size: 9pt; line-height: 1.45; background: white; }
+.print-sheet header { border-bottom: 2px solid #16253a; padding-bottom: 9pt; margin-bottom: 12pt; }
+.print-sheet h1 { font-size: 19pt; font-weight: 700; margin-bottom: 4pt; }
+.print-sheet h2 { break-after: avoid; font-size: 12pt; font-weight: 700; margin: 14pt 0 5pt; }
+.print-totals { display: flex; flex-wrap: wrap; gap: 8pt 20pt; break-inside: avoid; }
+.print-totals dd { font-size: 11pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+.print-note { margin-top: 10pt; color: #475569; }
+.print-sheet table { width: 100%; border-collapse: collapse; }
+.print-sheet thead { display: table-header-group; }
+.print-sheet tr { break-inside: avoid; }
+.print-sheet th, .print-sheet td { border: 1px solid #cbd5e1; padding: 4pt; text-align: left; overflow-wrap: anywhere; vertical-align: top; }
+.print-sheet th { font-weight: 700; }
+.print-sheet .print-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@page housemanager-report { size: A4; margin: 14mm; }
+
+@media screen {
+  .report-preview { padding-bottom: 1.5rem; }
+  .report-preview-toolbar { position: sticky; top: 0; z-index: 1; }
+  .print-sheet { width: min(210mm, calc(100% - 2rem)); margin: 1.5rem auto 0; padding: clamp(1rem, 4vw, 14mm); box-shadow: 0 8px 30px #16253a15; }
+  .print-table-wrapper { overflow-x: auto; }
+  .print-sheet table { min-width: 32rem; }
+}
+
+@media print {
+  html:has(> body.report-preview-open) { page: housemanager-report; }
+  body.report-preview-open > :not(.report-preview), .report-preview-toolbar { display: none !important; }
+  .report-preview { min-height: 0; background: white; }
+}

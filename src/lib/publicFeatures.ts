@@ -1,8 +1,8 @@
-import { Bell, Building2, ChartNoAxesCombined, FileText, UsersRound, Wallet } from 'lucide-react';
+import { Bell, Building2, ChartNoAxesCombined, DatabaseBackup, FileText, UsersRound, Wallet } from 'lucide-react';
 
 export const publicFeatures = [
   {
-    id: 'buildings', icon: Building2, title: '건물·호실 관리',
+    id: 'buildings', tone: 'blue', icon: Building2, title: '건물·호실 관리',
     summary: '건물별 호실을 등록하고 임대 중인 호실과 공실을 한눈에 확인하세요.',
     benefit: '건물이 여러 동이어도 호실과 현재 계약을 연결해 두면, 어느 건물에 빈 방이 있는지 바로 확인할 수 있습니다.',
     actions: [
@@ -11,7 +11,7 @@ export const publicFeatures = [
     ],
   },
   {
-    id: 'contracts', icon: FileText, title: '계약·임차인 관리',
+    id: 'contracts', tone: 'indigo', icon: FileText, title: '계약·임차인 관리',
     summary: '임차인과 계약서를 관리하고 보증금과 계약 만료 일정을 확인하세요.',
     benefit: '계약 조건과 계약서, 만료 일정을 한곳에 두면 갱신을 준비하거나 퇴거 정산을 할 때 필요한 자료를 바로 찾을 수 있습니다.',
     actions: [
@@ -21,7 +21,7 @@ export const publicFeatures = [
     ],
   },
   {
-    id: 'payments', icon: Wallet, title: '월세·미납 관리',
+    id: 'payments', tone: 'gold', icon: Wallet, title: '월세·미납 관리',
     summary: '월별 청구서를 발행하고 월세와 관리비 수납 내역을 확인하세요.',
     benefit: '예정액과 실제 입금액을 비교해 일부만 납부한 계약의 남은 금액을 빠르게 확인할 수 있습니다.',
     actions: [
@@ -31,16 +31,26 @@ export const publicFeatures = [
     ],
   },
   {
-    id: 'settlement', icon: ChartNoAxesCombined, title: '수입·지출 정산',
-    summary: '월세 수입과 관리 지출을 모아 월별 순수익을 확인하세요.',
-    benefit: '수납 내역과 실제 지출을 함께 보면 건물별 순수익을 비교하고 한 달 운영비를 파악할 수 있습니다.',
+    id: 'settlement', tone: 'teal', icon: ChartNoAxesCombined, title: '정산·보고서 출력',
+    summary: '건물별 수납과 지출을 일자별·월별·연도별로 조회하고 보고서를 인쇄하거나 PDF로 저장하세요.',
+    benefit: '건물별 수납과 지출을 같은 보고서에서 확인하고, 장부 검토나 월말 결산에 필요한 자료를 남길 수 있습니다.',
     actions: [
       '정산에서 조회 월과 건물을 고릅니다. 지출 등록을 눌러 수리비, 관리비용 등에 해당하는 건물, 지출일, 분류, 금액을 기록합니다.',
-      '월별 화면에서 실제 수납과 지출의 차이를 보고, 운영 도구에서 연도별 수납·지출 자료를 CSV로 내려받습니다.',
+      '정산에서 일자별·월별·연도별을 선택합니다. 일자별은 실제 납부일과 지출일을, 월별은 납부 대상 월의 호실별 수납과 미수금을 확인합니다.',
+      '연도별에서는 한 해의 월별 수납·지출과 순수익을 비교하고 상세 내역을 CSV로 내려받습니다. 세 보고서 모두 내용을 미리 확인하고 인쇄하거나 PDF로 저장할 수 있습니다.',
     ],
   },
   {
-    id: 'tenant-portal', icon: UsersRound, title: '세입자 포털',
+    id: 'backup', tone: 'violet', icon: DatabaseBackup, title: '데이터 백업·복원',
+    summary: '임대 자료와 계약서 원본을 내 PC에 ZIP으로 보관하고 필요할 때 복원할 수 있습니다.',
+    benefit: '수납 기록, 지출, 계약서 원본과 보증금 정산 자료를 계정별로 보관할 수 있습니다.',
+    actions: [
+      '대시보드의 운영 도구에서 내 백업 다운로드를 눌러 내 계정의 임대 자료와 계약서 첨부를 ZIP으로 저장합니다.',
+      '같은 화면에서 복원하기를 눌러 내가 저장한 ZIP을 선택하면 백업에서 누락된 자료를 복원할 수 있습니다.',
+    ],
+  },
+  {
+    id: 'tenant-portal', tone: 'mint', icon: UsersRound, title: '세입자 포털',
     summary: '계약에 연결된 계정으로 납부 내역을 확인하고 수리를 요청합니다.',
     benefit: '세입자가 자신의 계약과 청구서를 직접 확인할 수 있어 같은 납부 내역을 반복해서 안내하는 일을 줄일 수 있습니다.',
     actions: [
@@ -49,7 +59,7 @@ export const publicFeatures = [
     ],
   },
   {
-    id: 'staff-notifications', icon: Bell, title: '직원 권한·PC 알림',
+    id: 'staff-notifications', tone: 'sky', icon: Bell, title: '직원 권한·PC 알림',
     summary: '건물별로 직원 권한을 설정하고 주요 업무 알림을 받습니다.',
     benefit: '직원에게 담당 건물의 업무를 맡기고, 새로 확인할 수리 요청이나 청구서 알림을 계정별로 볼 수 있습니다.',
     actions: [
