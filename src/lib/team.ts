@@ -51,6 +51,8 @@ export interface TeamInvite {
   building_ids: string[];
   expires_at: string;
   expired: boolean;
+  /** none: 이 이메일로 가입한 계정 없음 / unconfirmed: 가입했지만 인증 전 / ready: 다음 로그인 때 합류 / blocked: 합류할 수 없는 계정 */
+  account_status?: 'none' | 'unconfirmed' | 'ready' | 'blocked';
 }
 
 export interface TeamOverview {
@@ -117,6 +119,11 @@ export async function notifyTeamMember(email: string): Promise<{ sent: boolean }
   } catch {
     return { sent: false };
   }
+}
+
+export async function changeTeamInviteEmail(id: string, email: string) {
+  const { error } = await supabase.rpc('owner_change_team_invite_email', { p_invite: id, p_email: email.trim() });
+  if (error) throw new Error(message(error, '이메일을 바꾸지 못했습니다.'));
 }
 
 export async function cancelTeamInvite(id: string) {

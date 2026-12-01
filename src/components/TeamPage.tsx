@@ -3,7 +3,7 @@ import { Check, UserPlus, UsersRound } from 'lucide-react';
 import { Button, Field, Input } from '@/components/forms';
 import { formatDate, todayISO } from '@/lib/format';
 import {
-  TEAM_ROLE_DESCRIPTIONS, TEAM_ROLE_LABELS, addTeamMember, cancelTeamInvite, fetchTeam, notifyTeamMember, removeTeamMember, updateTeamMember,
+  TEAM_ROLE_DESCRIPTIONS, TEAM_ROLE_LABELS, addTeamMember, cancelTeamInvite, changeTeamInviteEmail, fetchTeam, notifyTeamMember, removeTeamMember, updateTeamMember,
   type TeamInvite, type TeamMember, type TeamOverview, type TeamRole,
 } from '@/lib/team';
 import type { Building } from '@/lib/types';
@@ -173,9 +173,19 @@ function AddMemberForm({ buildings, disabled, full, onAdded }: { buildings: Buil
   );
 }
 
+const ACCOUNT_STATUS: Record<NonNullable<TeamInvite['account_status']>, { text: string; tone: string }> = {
+  none: { text: '이 이메일로 가입한 계정이 아직 없습니다. 직원이 가입 전이 아니라면 이메일에 오타가 없는지 확인해 주세요.', tone: 'bg-amber-50 text-amber-900' },
+  unconfirmed: { text: '가입했지만 이메일 인증 전입니다. 직원에게 받은 메일의 [이메일 인증하기]를 누르라고 알려 주세요.', tone: 'bg-blue-50 text-blue-900' },
+  ready: { text: '가입·인증을 마쳤습니다. 직원이 다음에 로그인하면 바로 합류합니다.', tone: 'bg-green-50 text-green-800' },
+  blocked: { text: '이 이메일 계정은 직접 건물을 등록해 쓰고 있거나 이미 다른 회사의 팀원이라 합류할 수 없습니다. 팀원용 다른 이메일로 등록해 주세요.', tone: 'bg-red-50 text-red-800' },
+};
+
 function PendingRow({ invite, buildings, onChanged }: { invite: TeamInvite; buildings: Building[]; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [email, setEmail] = useState(invite.email);
+  const status = invite.account_status ? ACCOUNT_STATUS[invite.account_status] : null;
 
   async function act(task: () => Promise<void>) {
     setBusy(true);
@@ -190,7 +200,10 @@ function PendingRow({ invite, buildings, onChanged }: { invite: TeamInvite; buil
           <p className="font-semibold text-gray-900">{invite.email}</p>
           <p className="text-gray-600">{TEAM_ROLE_LABELS[invite.role]} · {scopeText({ all: invite.all_buildings, ids: invite.building_ids }, buildings)}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="ghost" className="!px-3 !py-2 text-xs" disabled={busy} onClick={() => { setEditing((value) => !value); setEmail(invite.email); setNote(null); }}>
+            {editing ? '닫기' : '이메일 수정'}
+          </Button>
           <Button type="button" variant="secondary" className="!px-3 !py-2 text-xs" disabled={busy}
             onClick={() => void act(async () => {
               const { sent } = await notifyTeamMember(invite.email);
@@ -200,6 +213,25 @@ function PendingRow({ invite, buildings, onChanged }: { invite: TeamInvite; buil
             onClick={() => { if (confirm(`${invite.email} 등록을 취소할까요?`)) void act(async () => { await cancelTeamInvite(invite.id); await onChanged(); }); }}>등록 취소</Button>
         </div>
       </div>
+      {status && <p className={`rounded-lg px-2.5 py-1.5 text-xs ${status.tone}`}>{status.text}</p>}
+      {editing && (
+        <form className="flex flex-wrap items-end gap-2 rounded-xl bg-gray-50 p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void act(async () => {
+              await changeTeamInviteEmail(invite.id, email);
+              setEditing(false);
+              await onChanged();
+            });
+          }}>
+          <div className="min-w-0 flex-1">
+            <Field label="바른 이메일">
+              <Input type="email" required value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} hint="직원이 가입한(가입할) 이메일을 정확히 입력하세요" />
+            </Field>
+          </div>
+          <Button type="submit" disabled={busy || email.trim().toLowerCase() === invite.email}>{busy ? '저장 중…' : '저장'}</Button>
+        </form>
+      )}
       {note && <p role={note.error ? 'alert' : 'status'} className={note.error ? 'text-amber-800' : 'text-green-700'}>{note.text}</p>}
     </li>
   );
