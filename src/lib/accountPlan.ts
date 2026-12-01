@@ -16,6 +16,8 @@ export interface AccountPlan {
   /** 이용 기간이 끝나 새 건물·호실·팀원을 추가할 수 없는 상태 */
   expired: boolean;
   limits: PlanLimits;
+  /** 사이트 운영자 계정: 요금제 제한·기간 없음 */
+  operator?: boolean;
 }
 
 export interface PlanUsage extends AccountPlan {

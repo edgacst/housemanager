@@ -112,7 +112,7 @@ export function AdminMembers() {
                     </td>
                     <td className="px-3 py-3 align-top">
                       {member.member_type === 'tenant' || member.member_type === 'staff' ? <span className="text-xs text-slate-500">{member.member_type === 'staff' ? '소속 회사 요금제' : '해당 없음'}</span> : <>
-                        <p className="font-semibold">{PLAN_LABELS[member.plan.plan]}{member.plan.trial && <span className="ml-1 text-xs text-blue-700">(무료 체험)</span>}{member.plan.expired && <span className="ml-1 text-xs text-red-700">(기간 종료)</span>}</p>
+                        <p className="font-semibold">{member.plan.operator ? '운영자 (제한 없음)' : PLAN_LABELS[member.plan.plan]}{!member.plan.operator && member.plan.trial && <span className="ml-1 text-xs text-blue-700">(무료 체험)</span>}{member.plan.expired && <span className="ml-1 text-xs text-red-700">(기간 종료)</span>}</p>
                         <p className="text-xs text-slate-600">건물 {usageText(member.usage.buildings, member.plan.limits.buildings, '동')}</p>
                         <p className="text-xs text-slate-600">호실 {usageText(member.usage.units, member.plan.limits.units, '개')}</p>
                         {member.plan.ends_at && <p className="text-xs text-slate-600">{formatDate(member.plan.ends_at)}까지</p>}
