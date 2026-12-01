@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { DonutChart, type DonutSegment } from '@/components/DonutChart';
 import { formatKRW, formatDate, daysUntil, formatKRWShort } from '@/lib/format';
 import { EXPIRY_REMINDER_DAYS, summarizePortfolio, useDashboardData } from '@/lib/dashboard';
 import { missingPaymentContracts } from '@/lib/billing';
@@ -97,6 +98,14 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
       setGenerating(false);
     }
   }
+
+  // 수납률 원형 그래프: 예상 수납액을 완납 / 일부 납부(입금분) / 납부 예정 / 미납(기한 지남)으로 나눈다. 수납률과 같은 기준.
+  const collectionSegments: DonutSegment[] = [
+    { label: '완납', color: '#10b981', value: stats.due.reduce((sum, row) => sum + (row.remaining === 0 ? row.expected : 0), 0) },
+    { label: '일부 납부 (입금분)', color: '#f59e0b', value: stats.due.reduce((sum, row) => sum + (row.remaining > 0 ? row.expected - row.remaining : 0), 0) },
+    { label: '납부 예정', color: '#38bdf8', value: stats.due.reduce((sum, row) => sum + (row.overdue ? 0 : row.remaining), 0) },
+    { label: '미납 (기한 지남)', color: '#f43f5e', value: stats.due.reduce((sum, row) => sum + (row.overdue ? row.remaining : 0), 0) },
+  ];
 
   const unitById = new Map(units.map((u) => [u.id, u]));
   const rateColor =
@@ -266,12 +275,21 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
               <TrendingUp className="h-4 w-4" />
               <span className="text-xs font-medium">수납률</span>
             </div>
-            <p className="mt-2 text-4xl font-bold tracking-tight">{stats.rate}%</p>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-blue-200">
-              <div
-                className="h-full rounded-full bg-blue-600 transition-all duration-500"
-                style={{ width: `${Math.min(stats.rate, 100)}%` }}
-              />
+            <div className="mt-2 flex items-center gap-4">
+              <DonutChart segments={collectionSegments} size={112}
+                label={`수납률 ${stats.rate}%. ${collectionSegments.map((segment) => `${segment.label} ${formatKRW(segment.value)}`).join(', ')}`}
+                center={<><span className="text-2xl font-bold tracking-tight">{stats.rate}%</span><span className="text-[0.65rem] text-blue-800">수납률</span></>} />
+              <ul className="min-w-0 flex-1 space-y-1 text-xs">
+                {collectionSegments.map((segment) => (
+                  <li key={segment.label} className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 text-gray-700">
+                      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: segment.color }} />
+                      <span className="truncate">{segment.label}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-gray-900">{formatKRWShort(segment.value)}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
             <p className="mt-2 text-xs text-blue-800">
               실제 {formatKRWShort(stats.paidTotal)} / 예상 {formatKRWShort(stats.expectedTotal)}
