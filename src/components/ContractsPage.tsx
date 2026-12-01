@@ -407,7 +407,13 @@ function ContractForm({
   const [emergencyName, setEmergencyName] = useState(existing?.emergency_contact_name ?? '');
   const [emergencyPhone, setEmergencyPhone] = useState(existing?.emergency_contact_phone ?? '');
   const [occupation, setOccupation] = useState(existing?.tenant_occupation ?? '');
-  const taxableUnit = (id: string) => ['commercial', 'office'].includes(units.find((unit) => unit.id === id)?.usage ?? '');
+  // 호실 용도가 상가·사무실이면 과세. 용도를 비워 둔 호실은 건물 종류가 상가일 때 과세로 본다(주거용으로 지정한 호실은 면세).
+  const taxableUnit = (id: string) => {
+    const unit = units.find((item) => item.id === id);
+    if (!unit) return false;
+    if (unit.usage) return ['commercial', 'office'].includes(unit.usage);
+    return buildings.find((building) => building.id === unit.building_id)?.building_type === 'commercial';
+  };
   const [vatType, setVatType] = useState<'exempt' | 'taxable'>(existing?.vat_type ?? (taxableUnit(existing?.unit_id ?? units[0]?.id ?? '') ? 'taxable' : 'exempt'));
   const [vatTouched, setVatTouched] = useState(Boolean(existing));
   const [busy, setBusy] = useState(false);
