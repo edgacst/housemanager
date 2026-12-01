@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Building2, Download, LogOut } from 'lucide-react';
+import { Building2, ChevronDown, Download, LogOut } from 'lucide-react';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { DeviceNotifications } from '@/components/DeviceNotifications';
 import { FeeNoticePrintButton } from '@/components/FeeNoticePrint';
@@ -215,10 +215,18 @@ function TenantLandlordNotices() {
       <h2 id="landlord-notices-title" className="font-bold text-gray-900">임대인 공지</h2>
       <ul className="space-y-2">
         {visible.map((notice) => (
-          <li key={notice.id} className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
-            <p className="break-words font-semibold text-gray-900">{notice.title}</p>
-            <p className="mt-0.5 text-xs text-gray-500">{notice.company}{notice.building_name ? ` · ${notice.building_name}` : ''} · {formatDate(todayISO(new Date(notice.created_at)))}</p>
-            <p className="mt-1.5 whitespace-pre-wrap break-words text-gray-700">{notice.body}</p>
+          <li key={notice.id} className="rounded-xl border border-gray-200 bg-white text-sm">
+            {/* 제목만 보이고, 누르면 내용이 펼쳐진다. */}
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-start justify-between gap-2 p-3 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0">
+                  <span className="block break-words font-semibold text-gray-900">{notice.title}</span>
+                  <span className="mt-0.5 block text-xs text-gray-500">{notice.company}{notice.building_name ? ` · ${notice.building_name}` : ''} · {formatDate(todayISO(new Date(notice.created_at)))}</span>
+                </span>
+                <ChevronDown size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="whitespace-pre-wrap break-words border-t border-gray-100 px-3 pb-3 pt-2 text-gray-700">{notice.body}</p>
+            </details>
           </li>
         ))}
       </ul>

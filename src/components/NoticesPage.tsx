@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, Pin } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Pin } from 'lucide-react';
 import { Button } from '@/components/forms';
 import { noticeDateFormat, noticeListNumber, noticePageSize, type SiteNotice } from '@/lib/siteNotices';
 import { supabase } from '@/lib/supabase';
 
 type Announcement = Pick<SiteNotice, 'id' | 'title' | 'pinned' | 'published_at'>;
-type BoardResult = { kind: 'list'; notices: Announcement[]; total: number }
+type BoardResult = { kind: 'list'; notices: (Announcement & { body: string })[]; total: number }
   | { kind: 'detail'; notice: (Announcement & { body: string }) | null };
 
 async function readBoard(id: string | null, page: number, signal: AbortSignal): Promise<BoardResult> {
@@ -17,7 +17,7 @@ async function readBoard(id: string | null, page: number, signal: AbortSignal): 
     return { kind: 'detail', notice: data };
   }
   const offset = (page - 1) * noticePageSize;
-  const { data, count, error } = await supabase.from('site_notices').select('id,title,pinned,published_at', { count: 'exact' })
+  const { data, count, error } = await supabase.from('site_notices').select('id,title,body,pinned,published_at', { count: 'exact' })
     .eq('status', 'published').order('pinned', { ascending: false }).order('published_at', { ascending: false })
     .order('id', { ascending: false }).range(offset, offset + noticePageSize - 1).abortSignal(signal);
   if (error?.code === 'PGRST103' && page > 1) return { kind: 'list', notices: [], total: count ?? 0 };
@@ -91,19 +91,23 @@ export function NoticesPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-200 border-t border-slate-200">
                   {result.notices.length ? result.notices.map((notice, index) => (
-                    <tr key={notice.id} className="hover:bg-slate-50">
-                      <td className="text-center text-sm font-medium tabular-nums text-slate-600">{noticeListNumber(result.total, page - 1, index)}</td>
+                    <tr key={notice.id} className="align-top">
+                      <td className="py-4 text-center text-sm font-medium tabular-nums text-slate-600">{noticeListNumber(result.total, page - 1, index)}</td>
                       <td>
-                        <a href={`/notices?id=${notice.id}${page > 1 ? `&page=${page}` : ''}`} className="flex items-center justify-between gap-3 rounded-md px-3 py-4 focus-visible:!-outline-offset-2 sm:px-5">
-                          <div className="min-w-0 space-y-1">
-                            <span className="flex flex-wrap items-center gap-2 font-semibold">
-                              {notice.pinned && <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#e0f5f2] px-2 py-1 text-xs font-bold text-[#14655f]"><Pin size={12} aria-hidden="true" /> 상단 고정</span>}
-                              <span className="min-w-0 break-words">{notice.title}</span>
-                            </span>
-                            <NoticeDate value={notice.published_at} />
-                          </div>
-                          <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-slate-500" />
-                        </a>
+                        {/* 제목을 누르면 목록 안에서 내용이 펼쳐지고, 다시 누르면 접힌다. */}
+                        <details className="group">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md px-3 py-4 hover:bg-slate-50 focus-visible:!-outline-offset-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+                            <div className="min-w-0 space-y-1">
+                              <span className="flex flex-wrap items-center gap-2 font-semibold">
+                                {notice.pinned && <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#e0f5f2] px-2 py-1 text-xs font-bold text-[#14655f]"><Pin size={12} aria-hidden="true" /> 상단 고정</span>}
+                                <span className="min-w-0 break-words">{notice.title}</span>
+                              </span>
+                              <NoticeDate value={notice.published_at} />
+                            </div>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+                          </summary>
+                          <p className="mx-3 mb-4 whitespace-pre-wrap break-words rounded-lg bg-white/70 px-4 py-3 leading-7 text-slate-700 sm:mx-5">{notice.body}</p>
+                        </details>
                       </td>
                     </tr>
                   )) : (

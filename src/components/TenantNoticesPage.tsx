@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Megaphone, Trash2 } from 'lucide-react';
+import { ChevronDown, Megaphone, Trash2 } from 'lucide-react';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { formatDate, todayISO } from '@/lib/format';
 import { useTeamAccess } from '@/lib/teamAccess';
@@ -90,19 +90,24 @@ export function TenantNoticesPage({ buildings, backAction }: { buildings: Buildi
         {notices?.length === 0 && <p className="text-sm text-gray-600">아직 올린 공지가 없습니다.</p>}
         <ul className="divide-y divide-gray-100">
           {notices?.map((notice) => (
-            <li key={notice.id} className="space-y-1 py-3 text-sm">
+            <li key={notice.id} className="py-1 text-sm">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="break-words font-semibold text-gray-900">{notice.title}</p>
-                  <p className="text-xs text-gray-500">{nameOf(notice.building_id)} · {formatDate(todayISO(new Date(notice.created_at)))}</p>
-                </div>
+                <details className="group min-w-0 flex-1">
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-2 rounded-md py-2 pr-2 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">
+                      <span className="block break-words font-semibold text-gray-900">{notice.title}</span>
+                      <span className="block text-xs text-gray-500">{nameOf(notice.building_id)} · {formatDate(todayISO(new Date(notice.created_at)))}</span>
+                    </span>
+                    <ChevronDown size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="whitespace-pre-wrap break-words pb-2 text-gray-700">{notice.body}</p>
+                </details>
                 {canWrite && (notice.building_id ? true : canWriteAll) && (
                   <Button type="button" variant="ghost" className="!p-1.5" aria-label={`${notice.title} 공지 삭제`} onClick={() => void remove(notice)}>
                     <Trash2 size={15} aria-hidden="true" />
                   </Button>
                 )}
               </div>
-              <p className="whitespace-pre-wrap break-words text-gray-700">{notice.body}</p>
             </li>
           ))}
         </ul>
