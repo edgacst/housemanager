@@ -17,7 +17,7 @@ const companyDetails = [
   { label: '통신판매업', value: siteOperator.mailOrderNumber },
 ];
 
-export type MarketingPage = 'home' | 'features' | 'pricing' | 'notices' | 'privacy' | 'terms';
+export type MarketingPage = 'home' | 'features' | 'guide' | 'pricing' | 'notices' | 'privacy' | 'terms';
 
 export function MarketingLayout({ page, children, onLinkClick }: {
   page: MarketingPage;
@@ -45,7 +45,8 @@ export function MarketingLayout({ page, children, onLinkClick }: {
             : 'sm:justify-start md:col-span-1 md:col-start-2 md:row-start-1 md:border-none'}`}>
             <a href="/features" aria-current={page === 'features' ? 'page' : undefined}
               className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">기능 소개</a>
-            <a href={page === 'features' ? '#usage' : '/features#usage'} className="whitespace-nowrap hover:text-[#9bf3ea]">사용 순서</a>
+            <a href="/guide" aria-current={page === 'guide' ? 'page' : undefined}
+              className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">사용설명서</a>
             <a href="/pricing" aria-current={page === 'pricing' ? 'page' : undefined}
               className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">요금제</a>
             <a href="/notices" aria-current={page === 'notices' ? 'page' : undefined}

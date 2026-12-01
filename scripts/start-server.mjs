@@ -84,7 +84,7 @@ function stop(code) {
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 const securityHeaders = {
   'x-content-type-options': 'nosniff',
@@ -134,7 +134,20 @@ function serveFile(req, res) {
   const immutable = file.startsWith(join(distRoot, 'assets') + sep);
   const cache = immutable ? 'public, max-age=31536000, immutable'
     : ['.html', '.webmanifest'].includes(ext) || file.endsWith('app-worker.js') ? 'no-cache' : 'public, max-age=3600';
-  res.writeHead(200, { ...securityHeaders, 'content-type': types[ext] ?? 'application/octet-stream', 'cache-control': cache });
+  const headers = { ...securityHeaders, 'content-type': types[ext] ?? 'application/octet-stream', 'cache-control': cache, 'accept-ranges': 'bytes' };
+  // 사용설명서 영상(mp4): Safari는 Range 요청에 206으로 답해야 재생한다.
+  const size = statSync(file).size;
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+  if (range && (range[1] || range[2])) {
+    let start = range[1] ? Number(range[1]) : Math.max(size - Number(range[2]), 0);
+    let end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) { res.writeHead(416, { ...securityHeaders, 'content-range': `bytes */${size}` }).end(); return; }
+    res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
+    if (req.method === 'HEAD') { res.end(); return; }
+    createReadStream(file, { start, end }).pipe(res);
+    return;
+  }
+  res.writeHead(200, { ...headers, 'content-length': size });
   if (req.method === 'HEAD') { res.end(); return; }
   createReadStream(file).pipe(res);
 }

@@ -7,6 +7,7 @@ import { AuthScreen } from '@/components/AuthScreen';
 import { LandingPage } from '@/components/LandingPage';
 import { FeatureDetailsPage } from '@/components/FeatureDetailsPage';
 import { PricingPage } from '@/components/PricingPage';
+import { GuidePage } from '@/components/GuidePage';
 import { NoticesPage } from '@/components/NoticesPage';
 import { LegalPage } from '@/components/LegalPage';
 import { MarketingLayout, type MarketingPage } from '@/components/MarketingLayout';
@@ -22,6 +23,7 @@ const marketingPages: Partial<Record<string, MarketingPage>> = {
   '/': 'home',
   '/features': 'features',
   '/pricing': 'pricing',
+  '/guide': 'guide',
   '/notices': 'notices',
   '/privacy': 'privacy',
   '/terms': 'terms',
@@ -104,6 +106,7 @@ function MarketingSite({ signedIn }: { signedIn: boolean }) {
       {page === 'home' && <LandingPage signedIn={signedIn} />}
       {page === 'features' && <FeatureDetailsPage signedIn={signedIn} />}
       {page === 'pricing' && <PricingPage signedIn={signedIn} />}
+      {page === 'guide' && <GuidePage signedIn={signedIn} />}
       {page === 'notices' && <NoticesPage key={url.search} />}
       {(page === 'privacy' || page === 'terms') && <LegalPage kind={page} />}
     </MarketingLayout>
