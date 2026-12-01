@@ -4,10 +4,11 @@
 //   npm run guide:record -- buildings    일부 장면만 (장면 이름을 띄어 쓰기로 여러 개)
 // 녹화 전후로 샘플 자료를 다시 넣는다(npm run seed:sample -- --reset). Chrome과 ffmpeg가 필요하다.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { createPsql } from './server-common.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const BASE = process.env.HOUSEMANAGER_GUIDE_URL ?? 'http://127.0.0.1:4173';
@@ -16,6 +17,19 @@ const FFMPEG = process.env.FFMPEG_PATH ?? 'ffmpeg';
 const OUT = join(root, 'public', 'guide');
 const RAW = join(root, '.housemanager-local', 'guide-raw');
 const PASSWORD = 'Sample-1234';
+const secrets = JSON.parse(readFileSync(join(root, '.housemanager-local', 'secrets.json'), 'utf8'));
+const psql = createPsql({ pgBin: process.env.HOUSEMANAGER_PG_BIN ?? 'C:/Program Files/PostgreSQL/18/bin', host: '127.0.0.1', port: 45432, password: secrets.admin });
+const OWNER = `(SELECT id FROM auth.users WHERE email = 'owner@housemanager.test')`;
+/** 녹화에서 올릴 예시 파일 (계약서 PDF, 영수증·계량기 사진) */
+const fixture = (name) => join(RAW, name);
+function makeFixtures() {
+  const pdf = ['%PDF-1.4', '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj', '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj',
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj',
+    '4 0 obj<</Length 58>>stream', 'BT /F1 24 Tf 72 760 Td (Lease Agreement - Example) Tj ET', 'endstream endobj',
+    '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj', 'trailer<</Root 1 0 R>>', '%%EOF'].join(String.fromCharCode(10));
+  writeFileSync(fixture('contract.pdf'), pdf);
+  execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=2400x1800:duration=1', '-frames:v', '1', '-q:v', '2', fixture('photo.jpg')]);
+}
 const DESKTOP = { width: 1280, height: 760 };
 const PHONE = { width: 390, height: 760 };
 
@@ -81,7 +95,14 @@ async function caption(page, step, text) {
 async function moveTo(page, locator) {
   await locator.waitFor({ state: 'visible', timeout: 15000 });
   await locator.scrollIntoViewIfNeeded();
-  const box = await locator.boundingBox();
+  let box = await locator.boundingBox();
+  // 위아래에 고정된 메뉴(휴대폰 하단 메뉴 등)에 가리지 않도록 화면 가운데 쪽으로 옮긴다.
+  const view = page.viewportSize();
+  if (box && (box.y < 80 || box.y + box.height > view.height - 110)) {
+    await page.mouse.wheel(0, box.y + box.height / 2 - view.height / 2);
+    await pause(page, 350);
+    box = await locator.boundingBox();
+  }
   const x = box.x + Math.min(box.width / 2, 60);
   const y = box.y + box.height / 2;
   const steps = Math.max(8, Math.round(Math.hypot(x - pointer.x, y - pointer.y) / 22));
@@ -304,6 +325,260 @@ const scenes = {
       await pause(page, 1600);
     },
   },
+
+  signup: {
+    title: '회원가입', account: null, size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/signup`);
+      await page.getByText('사업자 회원', { exact: true }).waitFor();
+      await caption(page, '1', '회원 유형을 고릅니다: 개인회원 또는 사업자 회원');
+      await click(page, page.getByText('사업자 회원', { exact: true }));
+      await caption(page, '2', '로그인에 쓸 이메일과 비밀번호를 입력합니다');
+      await type(page, page.getByLabel('이메일', { exact: true }), 'ceo@example.com', 55);
+      await type(page, page.getByLabel('비밀번호', { exact: true }), 'Example-2026', 55);
+      await caption(page, '3', '전화번호, 회사명, 사업자등록번호를 입력합니다');
+      await type(page, page.getByPlaceholder('010-0000-0000'), '010-1234-5678');
+      await type(page, page.getByLabel(/^회사명/), '(주)하우스임대');
+      await type(page, page.getByPlaceholder('000-00-00000'), '1234567890');
+      await moveTo(page, page.getByRole('button', { name: '회원가입', exact: true }).last());
+      await caption(page, '✓', '회원가입을 누르고 메일의 인증 링크를 열면 3개월 무료 체험이 시작됩니다');
+      await pause(page, 2000);
+    },
+  },
+
+  'contract-files': {
+    title: '계약서 파일 첨부와 공유', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '계약 메뉴에서 세입자 계약을 엽니다');
+      await click(page, nav(page, '계약'));
+      await click(page, page.getByText('최민수', { exact: true }).first(), 1000);
+      await caption(page, '2', '계약서 파일을 펼치고 PDF나 사진을 고릅니다');
+      await click(page, page.getByText('계약서 파일', { exact: true }), 700);
+      const input = page.getByRole('dialog').locator('input[type="file"]');
+      await moveTo(page, input);
+      await input.setInputFiles(fixture('contract.pdf'));
+      await pause(page, 700);
+      await caption(page, '3', '첨부 저장을 누르면 계약서 버전으로 보관됩니다');
+      await click(page, page.getByRole('button', { name: '첨부 저장' }), 1800);
+      await caption(page, '4', '세입자에게 공유하면 세입자 포털에서 내려받을 수 있습니다');
+      await click(page, page.getByRole('button', { name: /세입자에게 공유/ }).first(), 1500);
+      await caption(page, '✓', '새 계약서를 올리면 버전이 늘어나고 예전 파일도 남습니다');
+      await pause(page, 1600);
+    },
+  },
+
+  'tenant-account': {
+    title: '세입자 계정 발급', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '계약 메뉴에서 세입자 계약을 엽니다');
+      await click(page, nav(page, '계약'));
+      await click(page, page.getByText('이준호', { exact: true }).first(), 1000);
+      await caption(page, '2', '세입자 계정 발급 탭을 누릅니다');
+      await click(page, page.getByRole('tab', { name: '세입자 계정 발급' }), 900);
+      await caption(page, '3', '자동 발급을 누르면 아이디와 비밀번호가 만들어집니다');
+      await click(page, page.getByRole('button', { name: '세입자 계정 자동 발급' }), 1800);
+      await caption(page, '4', '로그인 정보를 복사해 문자나 카카오톡으로 세입자에게 전달합니다');
+      await moveTo(page, page.getByRole('button', { name: '로그인 정보 복사' }));
+      await pause(page, 1200);
+      await caption(page, '✓', '세입자는 /tenant 주소에서 이 정보로 로그인합니다');
+      await pause(page, 1600);
+    },
+  },
+
+  meters: {
+    title: '휴대폰 검침 (엔터프라이즈)', account: 'owner', size: PHONE,
+    setup() {
+      psql(`INSERT INTO public.account_subscriptions (owner_id, plan, trial, ends_at) VALUES (${OWNER}, 'enterprise', false, NULL)
+          ON CONFLICT (owner_id) DO UPDATE SET plan = 'enterprise', trial = false, ends_at = NULL;
+        UPDATE public.buildings SET fee_items = '[{"id":"elec","label":"전기","kind":"metered","unit":"kWh"},{"id":"water","label":"수도","kind":"metered","unit":"㎥"}]'
+          WHERE name = '행복빌라' AND owner_id = ${OWNER};
+        INSERT INTO public.meter_readings (unit_id, item_id, month, reading)
+          SELECT u.id, 'elec', to_char((now() AT TIME ZONE 'Asia/Seoul') - interval '1 month', 'YYYY-MM'), 1000 + row_number() OVER (ORDER BY u.room_number) * 137
+          FROM public.units u JOIN public.buildings b ON b.id = u.building_id WHERE b.name = '행복빌라' AND b.owner_id = ${OWNER};`);
+    },
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '대시보드에서 휴대폰 검침을 엽니다');
+      await click(page, page.getByRole('button', { name: '휴대폰 검침' }), 1000);
+      await caption(page, '2', '건물과 검침 월을 고릅니다');
+      await choose(page, page.getByLabel('건물'), { label: '행복빌라' });
+      await page.getByRole('heading', { name: /전기 검침/ }).waitFor();
+      await caption(page, '3', '계량기 숫자를 입력하면 바로 저장되고 다음 호실로 넘어갑니다');
+      for (let i = 0; i < 3; i++) {
+        const input = page.locator(`#meter-${i}`);
+        await type(page, input, String(1180 + i * 160), 110);
+        await input.press('Enter');
+        await pause(page, 500);
+      }
+      await caption(page, '4', '카메라 버튼으로 계량기 사진을 함께 남깁니다');
+      const chooser = page.waitForEvent('filechooser');
+      await click(page, page.getByRole('button', { name: /계량기 사진 찍기/ }).first(), 200);
+      await (await chooser).setFiles(fixture('photo.jpg'));
+      await page.getByRole('button', { name: '사진 보기' }).first().waitFor();
+      await scroll(page, -300, 6);
+      await caption(page, '✓', '저장한 값은 관리비 고지서 일괄 발행에 자동으로 채워집니다');
+      await pause(page, 1800);
+    },
+  },
+
+  'tenant-notices': {
+    title: '세입자 공지 올리기', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '대시보드에서 세입자 공지를 엽니다');
+      await click(page, page.getByRole('button', { name: '세입자 공지' }).first(), 1000);
+      await caption(page, '2', '공지를 받을 건물을 고르고 제목과 내용을 적습니다');
+      await choose(page, page.getByRole('combobox').first(), { label: '행복오피스텔' });
+      await type(page, page.getByLabel(/^제목/), '엘리베이터 정기 점검 안내', 80);
+      await type(page, page.getByLabel(/^내용/), '12월 15일 오후 2시~4시 엘리베이터 정기 점검이 있습니다. 계단을 이용해 주세요.', 45);
+      await caption(page, '3', '공지 올리기를 누르면 세입자 포털에 표시되고 알림이 갑니다');
+      await click(page, page.getByRole('button', { name: '공지 올리기' }), 1500);
+      await scroll(page, 300);
+      await caption(page, '✓', '올린 공지는 목록에서 제목을 눌러 확인하고 지울 수 있습니다');
+      await pause(page, 1600);
+    },
+  },
+
+  repairs: {
+    title: '수리 요청 처리', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '대시보드의 수리 내역에서 접수된 요청을 봅니다');
+      await click(page, page.getByRole('button', { name: /수리 내역/ }).first(), 1400);
+      await scroll(page, 250);
+      await caption(page, '2', '계약을 열어 세입자 수리 요청을 펼칩니다');
+      await click(page, nav(page, '계약'));
+      await click(page, page.getByText('최민수', { exact: true }).first(), 1000);
+      await click(page, page.getByText('세입자 수리 요청', { exact: true }), 1000);
+      await caption(page, '3', '처리 상태를 바꾸면 세입자 포털에도 바로 보입니다');
+      await choose(page, page.getByLabel('욕실 수전 누수 처리 상태'), 'in_progress');
+      await pause(page, 1000);
+      await caption(page, '✓', '수리비는 지출로 기록해 정산과 보증금 정산에 연결합니다');
+      await pause(page, 1600);
+    },
+  },
+
+  expenses: {
+    title: '지출 기록과 증빙 첨부', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '대시보드의 지출 내역을 엽니다');
+      await click(page, page.getByRole('button', { name: /지출 내역/ }).first(), 1200);
+      await caption(page, '2', '지출 등록을 누르고 건물·분류·금액을 입력합니다');
+      await click(page, page.getByRole('button', { name: '지출 등록' }), 900);
+      const dialog = page.getByRole('dialog');
+      await choose(page, dialog.getByLabel(/^건물/), { label: '행복빌라' });
+      await choose(page, dialog.getByLabel(/^분류/), 'repair');
+      await type(page, dialog.getByLabel(/^지출 금액/), '180000');
+      await type(page, dialog.getByPlaceholder('예: 201호 보일러 수리'), '101호 욕실 수전 교체', 70);
+      await caption(page, '3', '영수증 사진이나 PDF를 증빙으로 붙입니다 (사진은 자동으로 줄여서 저장)');
+      const input = dialog.locator('input[type="file"]');
+      await moveTo(page, input);
+      await input.setInputFiles(fixture('photo.jpg'));
+      await pause(page, 800);
+      await click(page, dialog.getByRole('button', { name: '저장', exact: true }), 2000);
+      await caption(page, '✓', '지출은 월별 정산과 순수익 계산에 바로 반영됩니다');
+      await pause(page, 1600);
+    },
+  },
+
+  renewal: {
+    title: '계약 만료와 갱신', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '만료예정 메뉴에서 곧 끝나는 계약을 확인합니다');
+      await click(page, page.getByRole('button', { name: /^만료예정/ }).first(), 1400);
+      await caption(page, '2', '계약을 열고 계약 갱신을 누릅니다');
+      await click(page, nav(page, '계약'));
+      await click(page, page.getByText('박지영', { exact: true }).first(), 1000);
+      await click(page, page.getByRole('button', { name: '계약 갱신' }), 900);
+      await caption(page, '3', '새 종료일과 새 보증금·월세·관리비를 입력합니다');
+      await moveTo(page, page.getByLabel(/^새 종료일/));
+      await page.getByLabel(/^새 종료일/).fill('2029-01-20');
+      await pause(page, 500);
+      await type(page, page.getByLabel(/^새 월세/), '620000');
+      await caption(page, '4', '갱신 저장을 누르면 갱신 이력이 남고 새 조건으로 청구됩니다');
+      await click(page, page.getByRole('button', { name: '갱신 저장' }), 1800);
+      await caption(page, '✓', '예전 계약 조건은 갱신 이력에서 언제든 볼 수 있습니다');
+      await pause(page, 1600);
+    },
+  },
+
+  'move-out': {
+    title: '퇴거와 보증금 정산', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '계약을 열고 입주·퇴거 및 보증금 정산을 펼칩니다');
+      await click(page, nav(page, '계약'));
+      await click(page, page.getByText('강서연', { exact: true }).first(), 1000);
+      await click(page, page.getByText('입주·퇴거 및 보증금 정산', { exact: true }), 1000);
+      await caption(page, '2', '퇴거 체크리스트를 하나씩 확인합니다');
+      for (const item of ['시설 상태 및 원상복구 확인', '열쇠·출입수단 회수', '전기·수도·가스 최종 검침']) {
+        await click(page, page.getByText(item, { exact: true }), 350);
+      }
+      await caption(page, '3', '미납액과 수리비를 불러와 보증금에서 공제합니다');
+      await click(page, page.getByRole('button', { name: '미납액 불러오기' }), 1300);
+      await type(page, page.getByLabel('기타 공제', { exact: true }), '50000');
+      await scroll(page, 300);
+      await caption(page, '✓', '돌려줄 보증금이 계산되고 정산서를 인쇄·PDF로 남길 수 있습니다');
+      await pause(page, 1800);
+    },
+  },
+
+  backup: {
+    title: '백업과 PC 알림', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', 'PC 알림을 켜면 수리 요청·입금 같은 일을 바로 알려 줍니다');
+      await moveTo(page, page.getByRole('button', { name: /PC 알림/ }).first());
+      await pause(page, 1200);
+      await caption(page, '2', '운영 도구에서 내 임대 자료를 백업합니다');
+      await click(page, page.getByRole('button', { name: '운영 도구' }), 1200);
+      const backup = page.getByRole('button', { name: '내 백업 다운로드' });
+      await backup.scrollIntoViewIfNeeded();
+      await pause(page, 600);
+      await caption(page, '3', '내 백업 다운로드를 누르면 계약서까지 ZIP 파일 하나로 저장됩니다');
+      const download = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+      await click(page, backup, 400);
+      await download;
+      await pause(page, 1200);
+      await caption(page, '✓', '필요할 때 복원하기로 빠진 기록을 되살릴 수 있습니다');
+      await moveTo(page, page.getByRole('button', { name: '복원하기' }));
+      await pause(page, 1600);
+    },
+  },
+
+  plans: {
+    title: '요금제와 구독 신청', account: 'owner', size: DESKTOP,
+    async run(page) {
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '대시보드에서 현재 요금제와 사용량, 체험 종료일을 확인합니다');
+      await moveTo(page, page.locator('#plan-usage-title'));
+      await pause(page, 1500);
+      await caption(page, '2', '요금제 페이지에서 플랜을 비교하고 구독을 신청합니다');
+      await page.goto(`${BASE}/pricing`);
+      await page.getByRole('heading', { name: '하우스매니저 요금제' }).waitFor();
+      await scroll(page, 250);
+      await click(page, page.getByRole('button', { name: /이 플랜 구독하기/ }).nth(1), 1000);
+      await caption(page, '3', '연락처를 남기면 담당자가 결제 방법을 안내합니다');
+      await type(page, page.getByLabel(/^담당자 이름 또는 회사명/), '(주)행복임대 김대표', 60);
+      await type(page, page.getByLabel(/^연락받을 전화번호/), '010-1234-5678');
+      await caption(page, '✓', '결제가 확인되면 바로 요금제가 적용됩니다 (결제 후 10일 이내 전액 환불)');
+      await pause(page, 1800);
+    },
+  },
 };
 
 /* ───────── 실행 ───────── */
@@ -344,14 +619,16 @@ mkdirSync(OUT, { recursive: true });
 if (existsSync(RAW)) for (const file of readdirSync(RAW)) unlinkSync(join(RAW, file));
 mkdirSync(RAW, { recursive: true });
 resetSamples();
+makeFixtures();
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const results = [];
 try {
   for (const name of names) {
     const scene = scenes[name];
     pointer.x = scene.size.width / 2; pointer.y = scene.size.height / 2;
-    const state = await login(browser, scene.account, scene.size, scene.path);
-    const context = await browser.newContext({ viewport: scene.size, storageState: state, recordVideo: { dir: RAW, size: scene.size } });
+    scene.setup?.();
+    const state = scene.account ? await login(browser, scene.account, scene.size, scene.path) : undefined;
+    const context = await browser.newContext({ viewport: scene.size, storageState: state, acceptDownloads: true, recordVideo: { dir: RAW, size: scene.size } });
     await context.addInitScript(overlay);
     const page = await context.newPage();
     const started = Date.now();
