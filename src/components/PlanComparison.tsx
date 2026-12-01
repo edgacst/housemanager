@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react';
 import { subscriptionPlans } from '@/lib/subscriptionPlans';
 
-type Availability = 'all' | 'paid' | 'custom';
+/** all·paid: 모든 요금제, pro: 프로·엔터프라이즈, custom: 엔터프라이즈 협의 */
+type Availability = 'all' | 'paid' | 'pro' | 'custom';
 
 const featureGroups: { title: string; rows: { label: string; availability: Availability }[] }[] = [
   {
@@ -21,16 +22,19 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
       { label: '월세 입금 기록과 미납 확인', availability: 'all' },
       { label: '월세·관리비 자동 청구', availability: 'paid' },
       { label: '관리비 고지서 (항목표, 면적·사용량 배분)', availability: 'paid' },
-      { label: '미납 자동 안내 (회사 명의 이메일·알림)', availability: 'paid' },
+      { label: '미납 자동 안내 (회사 명의 이메일·알림)', availability: 'pro' },
+      { label: '납부일 전 안내 메일', availability: 'pro' },
       { label: '지출 기록과 보증금 정산', availability: 'paid' },
       { label: '일·월·연 보고서와 엑셀 내보내기', availability: 'paid' },
       { label: '건물별 공실·수납·지출 통계', availability: 'paid' },
+      { label: '상가 부가세·간주임대료 분기·반기 자료', availability: 'pro' },
     ],
   },
   {
     title: '직원 협업과 자료 관리',
     rows: [
-      { label: '팀원(부계정) 초대와 권한 관리', availability: 'paid' },
+      { label: '팀원(부계정) 역할 권한', availability: 'paid' },
+      { label: '팀원별 담당 건물 지정', availability: 'pro' },
       { label: 'PC 알림', availability: 'paid' },
       { label: '임대 자료 ZIP 백업·복원', availability: 'paid' },
     ],
@@ -69,7 +73,7 @@ function FeatureValue({ availability, planId }: {
   if (availability === 'custom' && planId === 'enterprise') {
     return <span className="rounded-md bg-[#30465c] px-2 py-1 text-xs font-bold text-[#e2eaf4]">별도 협의</span>;
   }
-  if (availability === 'all' || availability === 'paid') {
+  if (availability === 'all' || availability === 'paid' || (availability === 'pro' && planId !== 'starter')) {
     return (
       <>
         <span className="sr-only">제공</span>

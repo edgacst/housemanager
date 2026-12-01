@@ -1,13 +1,22 @@
 import { Building2, ChartNoAxesCombined, Network } from 'lucide-react';
 
-const fullPlanBenefits = [
+/** 스타터에 들어 있는 기본 기능 */
+const starterBenefits = [
   '건물·호실, 임차인·계약, 계약서 관리',
   '계약 만료·갱신과 입주·퇴거 관리',
-  '세입자 포털과 수리 요청 관리',
-  '자동 청구와 수납·미납 관리',
+  '세입자 포털·공지와 수리 요청 관리',
+  '자동 청구, 관리비 고지서, 수납·미납 관리',
   '보증금 정산, 보고서·엑셀, 건물별 운영 통계',
-  '팀원(부계정) 초대와 권한, PC 알림',
+  '팀원(부계정) 역할 권한, PC 알림',
   '내 임대 자료 ZIP 백업·복원',
+] as const;
+
+/** 프로에만 있는 자동화·세무 기능. DB의 plan_has_pro_features()와 같은 범위여야 한다. */
+export const proOnlyBenefits = [
+  '미납 자동 안내 (1·2차·최종, 회사 이름 이메일·알림)',
+  '납부일 전 안내 메일',
+  '상가 부가세·간주임대료 분기·반기 자료',
+  '팀원별 담당 건물 지정',
 ] as const;
 
 export const subscriptionPlans = [
@@ -16,14 +25,14 @@ export const subscriptionPlans = [
     name: '스타터',
     tone: 'sky',
     icon: Building2,
-    audience: '계약과 세입자 응대를 함께 관리하는 임대인',
+    audience: '계약과 수납을 직접 챙기는 개인 임대인',
     capacity: { buildings: 10, units: 100, members: 5 },
     price: '월 22,000원',
     priceDetail: '부가세 포함',
     /** 회원가입하면 1개월 무료로 시작한다 */
     trial: '가입 후 1개월 체험 무료',
-    includes: '하우스매니저 전체 기능',
-    benefits: fullPlanBenefits,
+    includes: '기본 임대관리 기능 (자동 안내·부가세 자료 제외)',
+    benefits: starterBenefits,
     contactLabel: '스타터 문의하기',
   },
   {
@@ -31,12 +40,12 @@ export const subscriptionPlans = [
     name: '프로',
     tone: 'teal',
     icon: ChartNoAxesCombined,
-    audience: '매월 청구와 정산을 체계화하려는 임대사업자',
+    audience: '안내와 세무 자료까지 자동화하려는 임대사업자',
     capacity: { buildings: 20, units: 400, members: 10 },
     price: '월 55,000원',
     priceDetail: '부가세 포함',
-    includes: '하우스매니저 전체 기능',
-    benefits: fullPlanBenefits,
+    includes: '전체 기능 + 미납·납부일 자동 안내, 부가세 자료',
+    benefits: [...proOnlyBenefits, '스타터의 모든 기능'],
     contactLabel: '프로 문의하기',
   },
   {

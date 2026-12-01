@@ -154,7 +154,7 @@ export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, 
 
       {chooseMembership && (
         <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
-          가입하면 <strong>스타터 요금제를 1개월 무료</strong>로 체험할 수 있습니다. 결제 정보는 필요 없고, 체험이 끝나도 자동으로 결제되지 않습니다.
+          가입하면 <strong>스타터 요금제를 1개월 무료</strong>로 체험할 수 있고, 체험 중에는 프로 기능(자동 안내·부가세 자료)도 쓸 수 있습니다. 결제 정보는 필요 없고, 체험이 끝나도 자동으로 결제되지 않습니다.
         </p>
       )}
       <form onSubmit={handleSubmit} className="space-y-4">

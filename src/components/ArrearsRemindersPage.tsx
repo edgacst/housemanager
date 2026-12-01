@@ -14,6 +14,8 @@ import type { Building, Contract, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
 import { fetchLateInterestRate, saveLateInterestRate } from '@/lib/tenantNotices';
 import { PreDuePanel } from '@/components/PreDuePanel';
+import { ProFeatureNotice } from '@/components/ProFeatureNotice';
+import { useProFeatures } from '@/lib/proFeatures';
 
 interface Props {
   buildings: Building[];
@@ -25,6 +27,7 @@ interface Props {
 
 export function ArrearsRemindersPage({ buildings, units, contracts, backAction, reload }: Props) {
   const { isOwner, canCompanyWide } = useTeamAccess();
+  const pro = useProFeatures();
   const [due, setDue] = useState<DueReminder[] | null>(null);
   const [logs, setLogs] = useState<ReminderLog[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -67,6 +70,11 @@ export function ArrearsRemindersPage({ buildings, units, contracts, backAction, 
         </p>
       </div>
 
+      {!pro && (
+        <ProFeatureNotice feature="미납 자동 안내 · 납부일 전 안내"
+          detail="스타터 요금제에서는 세입자에게 자동 안내가 나가지 않습니다. 미납 목록은 수납 화면에서 확인하고 직접 연락할 수 있습니다. 프로로 바꾸면 정해 둔 일정에 따라 회사 이름으로 이메일과 알림이 자동으로 나갑니다." />
+      )}
+
       <ReminderSetupGuide status={{
         activeContracts: active.length, contractsWithEmail: active.length - missingEmail.length,
         missingEmailNames: missingEmail.map((contract) => contract.tenant_name), ruleEnabled,
@@ -83,9 +91,10 @@ export function ArrearsRemindersPage({ buildings, units, contracts, backAction, 
         </p>
       )}
 
-      <PreDuePanel canEdit={isOwner} mailReady={Boolean(service?.mailReady)} contracts={contracts} />
-
-      <DuePanel due={due} mailReady={Boolean(service?.mailReady)} onSent={refresh} canSend={canCompanyWide('payments')} />
+      {pro && <>
+        <PreDuePanel canEdit={isOwner} mailReady={Boolean(service?.mailReady)} contracts={contracts} />
+        <DuePanel due={due} mailReady={Boolean(service?.mailReady)} onSent={refresh} canSend={canCompanyWide('payments')} />
+      </>}
 
       {loadError && <p role="alert" className="text-sm text-red-600">{loadError} <button type="button" className="font-semibold underline" onClick={() => void refresh()}>다시 시도</button></p>}
       <HistoryPanel logs={logs} buildings={buildings} units={units} contracts={contracts} />

@@ -4,6 +4,8 @@ import { Button, Field, Input, Select } from '@/components/forms';
 import { AnnualOperatingReport } from '@/components/AnnualOperatingReport';
 import { DailyCashReport } from '@/components/DailyCashReport';
 import { VatReportView } from '@/components/VatReportView';
+import { ProFeatureNotice } from '@/components/ProFeatureNotice';
+import { useProFeatures } from '@/lib/proFeatures';
 import { ExpensesSection } from '@/components/ExpensesSection';
 import { PrintReportButton } from '@/components/PrintReport';
 import { expenseCategoryLabels, expenseSummary } from '@/lib/expenses';
@@ -32,6 +34,7 @@ type ReportPeriod = keyof typeof reportPeriods;
 export function SettlementsPage(props: SettlementsPageProps) {
   const [period, setPeriod] = useState<ReportPeriod>('month');
   const [buildingId, setBuildingId] = useState('');
+  const pro = useProFeatures();
 
   return (
     <div className="settlement-reports space-y-5">
@@ -55,7 +58,10 @@ export function SettlementsPage(props: SettlementsPageProps) {
       {period === 'day' && <DailyCashReport {...props} buildingId={buildingId} />}
       {period === 'month' && <MonthlySettlement {...props} buildingId={buildingId} />}
       {period === 'year' && <AnnualOperatingReport {...props} buildingId={buildingId} />}
-      {period === 'vat' && <VatReportView {...props} buildingId={buildingId} />}
+      {period === 'vat' && (pro ? <VatReportView {...props} buildingId={buildingId} /> : (
+        <ProFeatureNotice feature="부가세·간주임대료 자료"
+          detail="상가·사무실 과세 계약의 분기·반기별 공급가액과 세액, 보증금 간주임대료를 계산해 엑셀·PDF로 받는 기능입니다. 일자별·월별·연도별 정산은 스타터에서도 그대로 쓸 수 있습니다." />
+      ))}
     </div>
   );
 }

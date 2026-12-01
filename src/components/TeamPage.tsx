@@ -6,6 +6,7 @@ import {
   TEAM_ROLE_DESCRIPTIONS, TEAM_ROLE_LABELS, addTeamMember, cancelTeamInvite, changeTeamInviteEmail, fetchTeam, notifyTeamMember, removeTeamMember, updateTeamMember,
   type TeamInvite, type TeamMember, type TeamOverview, type TeamRole,
 } from '@/lib/team';
+import { useProFeatures } from '@/lib/proFeatures';
 import type { Building } from '@/lib/types';
 
 interface Scope { all: boolean; ids: string[] }
@@ -42,19 +43,24 @@ function RoleCards({ value, onChange, disabled, name }: { value: TeamRole; onCha
 
 /** 담당 건물: 기본은 모든 건물. 일부 건물만 맡길 때만 펼친다. */
 function ScopePicker({ scope, onChange, buildings, disabled }: { scope: Scope; onChange: (scope: Scope) => void; buildings: Building[]; disabled: boolean }) {
+  const pro = useProFeatures();
+  // 스타터는 새로 건물별 담당을 정할 수 없다. 이미 정해 둔 팀원은 모든 건물로 되돌리는 것만 할 수 있다.
+  const locked = !pro && scope.all;
   return (
     <fieldset className="space-y-2 text-sm" disabled={disabled}>
       <legend className="sr-only">담당 건물</legend>
       <label className="flex items-center gap-2 font-medium text-gray-700">
-        <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={!scope.all} onChange={(event) => onChange({ ...scope, all: !event.target.checked })} />
-        일부 건물만 맡기기 <span className="font-normal text-gray-500">(체크하지 않으면 앞으로 등록할 건물까지 모든 건물)</span>
+        <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={!scope.all} disabled={locked} onChange={(event) => onChange({ ...scope, all: !event.target.checked })} />
+        일부 건물만 맡기기 {locked
+          ? <span className="font-normal text-gray-500">(프로 요금제 기능 · 스타터에서는 팀원이 모든 건물을 맡습니다)</span>
+          : <span className="font-normal text-gray-500">(체크하지 않으면 앞으로 등록할 건물까지 모든 건물)</span>}
       </label>
       {!scope.all && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-gray-50 p-2">
           {buildings.length === 0 && <span className="text-gray-500">등록된 건물이 없습니다.</span>}
           {buildings.map((building) => (
             <label key={building.id} className="flex items-center gap-1.5">
-              <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={scope.ids.includes(building.id)}
+              <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={scope.ids.includes(building.id)} disabled={!pro}
                 onChange={(event) => onChange({ ...scope, ids: event.target.checked ? [...scope.ids, building.id] : scope.ids.filter((id) => id !== building.id) })} />
               {building.name}
             </label>

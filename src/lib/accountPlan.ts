@@ -18,6 +18,8 @@ export interface AccountPlan {
   limits: PlanLimits;
   /** 사이트 운영자 계정: 요금제 제한·기간 없음 */
   operator?: boolean;
+  /** 프로 기능(자동 안내, 부가세 자료, 팀원 건물별 담당)을 쓸 수 있는지 */
+  pro_features?: boolean;
 }
 
 export interface PlanUsage extends AccountPlan {
