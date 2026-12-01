@@ -1,14 +1,14 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as delay } from 'node:timers/promises';
 import { createTenantAccountService } from './tenant-account-service.mjs';
 import { createArrearsReminders, loadMailServerConfig } from './arrears-reminders.mjs';
 import { loadPushKeys, startDevicePush } from './device-push.mjs';
+import { applyMigrations as applyMigrationFiles, createPsql, prepareDatabase, run, token, waitFor as waitForService } from './server-common.mjs';
 import {
   createLocalBackup, discardRestoreDatabase, listLocalBackups, LocalRestoreError, replaceLocalDatabase, restoreSavedLocalBackup,
 } from './local-backup.mjs';
@@ -38,13 +38,6 @@ let tenantAccounts;
 let stopDevicePush;
 let startedDb = false;
 let stopping = false;
-
-function run(exe, args, options = {}) {
-  const result = spawnSync(exe, args, { encoding: 'utf8', windowsHide: true, ...options });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(result.stderr?.trim() || `Command failed: ${exe}`);
-  return result.stdout?.trim();
-}
 
 function start(exe, args, env, optional = false) {
   const child = spawn(exe, args, { cwd: root, env: { ...process.env, ...env }, windowsHide: true, stdio: 'inherit' });
@@ -91,25 +84,8 @@ async function checkPort(port) {
   });
 }
 
-async function waitFor(url, headers, child) {
-  for (let attempt = 0; attempt < 60 && !stopping; attempt += 1) {
-    if (child && (!child.pid || child.exitCode !== null || child.signalCode !== null)) break;
-    try {
-      const response = await fetch(url, { headers, signal: AbortSignal.timeout(1000) });
-      if (response.ok) return;
-    } catch {
-      // The process can be alive before it starts accepting connections.
-    }
-    await delay(500);
-  }
-  throw new Error(`Local service did not become ready: ${url}`);
-}
-
-function token(secret, role = 'anon', expiresAt) {
-  const header = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url');
-  const payload = Buffer.from(JSON.stringify({ role, iss: 'housemanager-local', exp: expiresAt })).toString('base64url');
-  const input = `${header}.${payload}`;
-  return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`;
+function waitFor(url, headers, child) {
+  return waitForService(url, { child, isStopping: () => stopping });
 }
 
 async function main() {
@@ -144,29 +120,9 @@ async function main() {
     startedDb = true;
   }
   const dbUrl = (user, password) => `postgres://${user}:${password}@${host}:${dbPort}/postgres?sslmode=disable`;
-  const psql = (sql, timeout, database = 'postgres') => run(join(pg, 'psql.exe'),
-    ['-XqAt', '-w', '-v', 'ON_ERROR_STOP=1', '-h', host, '-p', String(dbPort), '-U', 'postgres', '-d', database],
-    { input: sql, timeout, env: { ...process.env, PGPASSWORD: keys.admin, PGCLIENTENCODING: 'UTF8', PGOPTIONS: '' } });
+  const psql = createPsql({ pgBin: pg, host, port: dbPort, password: keys.admin });
 
-  psql(`
-    DO $$
-    BEGIN
-      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticator') THEN CREATE ROLE authenticator LOGIN NOINHERIT; END IF;
-      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN NOINHERIT; END IF;
-    END
-    $$;
-    ALTER ROLE authenticator PASSWORD '${keys.rest}';
-    GRANT anon, authenticated, service_role TO authenticator;
-    CREATE SCHEMA IF NOT EXISTS auth;
-    CREATE SCHEMA IF NOT EXISTS housemanager_local;
-    CREATE TABLE IF NOT EXISTS housemanager_local.migrations (filename text PRIMARY KEY);
-    CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
-      SELECT (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
-    $$;
-    GRANT USAGE ON SCHEMA auth TO authenticated;
-  `);
+  prepareDatabase(psql, keys.rest);
 
   const authEnv = {
     DATABASE_URL: `${dbUrl('postgres', keys.admin)}&search_path=auth`, DB_NAMESPACE: 'auth', GOTRUE_DB_DRIVER: 'postgres',
@@ -187,16 +143,7 @@ async function main() {
   let databaseMaintenance = false;
 
   function applyMigrations(database = 'postgres') {
-    const applied = new Set(psql('SELECT filename FROM housemanager_local.migrations;', undefined, database)?.split(/\r?\n/) ?? []);
-    for (const filename of readdirSync(migrations).filter((name) => /^\d+_[a-z0-9_]+\.sql$/.test(name)).sort()) {
-      if (applied.has(filename)) continue;
-      const source = readFileSync(join(migrations, filename), 'utf8').trim();
-      const sql = /^BEGIN;[\s\S]*COMMIT;$/i.test(source)
-        ? source.replace(/^BEGIN;|COMMIT;$/gi, '')
-        : source;
-      psql(`BEGIN;\n${sql}\nINSERT INTO housemanager_local.migrations VALUES ('${filename}');\nCOMMIT;`, undefined, database);
-      console.log(`Applied local migration: ${filename}`);
-    }
+    applyMigrationFiles(psql, migrations, database, (line) => console.log(line.replace('Applied migration', 'Applied local migration')));
   }
 
   async function startDatabaseServices(beforeApi) {

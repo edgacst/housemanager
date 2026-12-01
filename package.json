@@ -10,6 +10,8 @@
     "admin:access": "node scripts/site-admin.mjs",
     "backup:local": "node scripts/local-backup.mjs",
     "build": "vite build",
+    "build:server": "node scripts/build-production.mjs",
+    "start:server": "node scripts/start-server.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",

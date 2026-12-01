@@ -8,8 +8,11 @@ import { promisify } from 'node:util';
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
 const local = join(root, '.housemanager-local');
-const backupDirectory = join(local, 'backups');
-const connection = ['-h', '127.0.0.1', '-p', '45432', '-U', 'postgres', '-w'];
+// 운영 서버는 환경 변수로 DB 주소와 백업 폴더를 정한다. 로컬 개발은 기본값을 쓴다.
+const backupDirectory = process.env.HOUSEMANAGER_BACKUP_DIR || join(local, 'backups');
+export const localBackupDirectory = backupDirectory;
+const connection = ['-h', process.env.HOUSEMANAGER_DB_HOST || '127.0.0.1', '-p', process.env.HOUSEMANAGER_DB_PORT || '45432', '-U', 'postgres', '-w'];
+const exeSuffix = process.platform === 'win32' ? '.exe' : '';
 const backupFilename = /^housemanager-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[a-f0-9]{8}\.dump$/;
 const restoreDatabase = /^housemanager_restore_[a-z0-9_]{1,42}$/;
 const switchDatabase = /^(postgres|housemanager_(restore|previous)_[a-z0-9_]{1,42})$/;
@@ -17,7 +20,7 @@ const switchDatabase = /^(postgres|housemanager_(restore|previous)_[a-z0-9_]{1,4
 export class LocalRestoreError extends Error {}
 
 function postgresTool(pg, password, tool, args) {
-  return exec(join(pg, `${tool}.exe`), args, {
+  return exec(join(pg, `${tool}${exeSuffix}`), args, {
     windowsHide: true,
     maxBuffer: 4 * 1024 * 1024,
     env: { ...process.env, PGPASSWORD: password, PGCLIENTENCODING: 'UTF8', PGOPTIONS: '' },

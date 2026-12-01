@@ -1,0 +1,26 @@
+[Unit]
+Description=HouseManager (rental management SaaS)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=housemanager
+Group=housemanager
+WorkingDirectory=/opt/housemanager/app
+EnvironmentFile=/etc/housemanager/housemanager.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node scripts/start-server.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/housemanager
+ReadOnlyPaths=/opt/housemanager /etc/housemanager
+
+[Install]
+WantedBy=multi-user.target

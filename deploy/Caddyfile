@@ -1,0 +1,17 @@
+# 하우스매니저: HTTPS 인증서는 Caddy가 자동으로 발급·갱신한다. 앱 서버는 127.0.0.1:8080에서만 듣는다.
+__DOMAIN__ {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	request_body {
+		# 계약서·증빙 파일(최대 10MB, base64로 약 14MB)과 여유분
+		max_size 20MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}
+
+www.__DOMAIN__ {
+	redir https://__DOMAIN__{uri} permanent
+}
