@@ -84,7 +84,7 @@ export function ContractFiles({ contractId, attachmentRevision, hasAttachment, d
   return (
     <section className="space-y-3 rounded-xl border border-gray-200 p-4">
       <h3 className="font-bold text-gray-900">계약서 버전</h3>
-      {!readOnly && <Field label="PDF, JPG, PNG · 최대 10MB">
+      {!readOnly && <Field label="PDF(최대 10MB), JPG·PNG 사진 (자동으로 줄여서 저장)">
         <Input key={attachmentRevision} ref={fileInput} type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={locked}
           onChange={(event) => {
             setError('');

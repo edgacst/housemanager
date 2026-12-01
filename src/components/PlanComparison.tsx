@@ -1,8 +1,8 @@
 import { Check } from 'lucide-react';
 import { subscriptionPlans } from '@/lib/subscriptionPlans';
 
-/** all·paid: 모든 요금제, pro: 프로·엔터프라이즈, custom: 엔터프라이즈 협의 */
-type Availability = 'all' | 'paid' | 'pro' | 'custom';
+/** all·paid: 모든 요금제, pro: 프로·엔터프라이즈, enterprise: 엔터프라이즈 기본 제공, custom: 엔터프라이즈 협의 */
+type Availability = 'all' | 'paid' | 'pro' | 'enterprise' | 'custom';
 
 const featureGroups: { title: string; rows: { label: string; availability: Availability }[] }[] = [
   {
@@ -42,6 +42,7 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
   {
     title: '기업 맞춤',
     rows: [
+      { label: '휴대폰 검침 (검침값·계량기 사진 → 고지서 자동 반영)', availability: 'enterprise' },
       { label: '회사 업무에 맞춘 전용 기능 개발', availability: 'custom' },
       { label: '회사 로고·도메인 전용 화면', availability: 'custom' },
       { label: '회계·은행·전자계약 외부 연동', availability: 'custom' },
@@ -78,7 +79,7 @@ function FeatureValue({ availability, planId }: {
   if (availability === 'custom' && planId === 'enterprise') {
     return <span className="rounded-md bg-[#30465c] px-2 py-1 text-xs font-bold text-[#e2eaf4]">별도 협의</span>;
   }
-  if (availability === 'all' || availability === 'paid' || (availability === 'pro' && planId !== 'starter')) {
+  if (availability === 'all' || availability === 'paid' || (availability === 'pro' && planId !== 'starter') || (availability === 'enterprise' && planId === 'enterprise')) {
     return (
       <>
         <span className="sr-only">제공</span>

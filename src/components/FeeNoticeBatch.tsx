@@ -140,7 +140,7 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function FeeNoticeBatch({ building, rows, otherUnits, month, notices, previousItems, payments, onIssued }: {
+export function FeeNoticeBatch({ building, rows, otherUnits, month, notices, previousItems, payments, onIssued, meterReadings }: {
   building: Building;
   rows: BatchRow[];
   /** 이번 달 고지 대상이 아닌 호실(공실 등). 균등·면적 배분의 나눔 대상에는 포함하고 청구하지 않는다. */
@@ -150,6 +150,8 @@ export function FeeNoticeBatch({ building, rows, otherUnits, month, notices, pre
   previousItems: Map<string, FeeItem[]>;
   payments: Map<string, Payment>;
   onIssued: (count: number) => Promise<void>;
+  /** 휴대폰 검침으로 저장한 값 (엔터프라이즈): unitId → itemId → 전월·당월 */
+  meterReadings?: Map<string, Record<string, { previous: number | null; current: number | null }>>;
 }) {
   const template = useMemo(() => building.fee_items ?? [], [building.fee_items]);
   const metered = template.filter((item) => item.kind === 'metered');
@@ -174,7 +176,11 @@ export function FeeNoticeBatch({ building, rows, otherUnits, month, notices, pre
       meters: Object.fromEntries(metered.map((item) => {
         const current = findItem(notice?.items, item);
         const previous = findItem(previousItems.get(contract.id), item);
-        return [item.id, { previous: text(current?.previous_reading ?? previous?.current_reading), current: text(current?.current_reading) }];
+        const phone = meterReadings?.get(unit.id)?.[item.id];
+        return [item.id, {
+          previous: text(current?.previous_reading ?? previous?.current_reading ?? phone?.previous ?? undefined),
+          current: text(current?.current_reading ?? phone?.current ?? undefined),
+        }];
       })),
       manual: Object.fromEntries(manual.map((item) => [item.id, text(findItem(notice?.items, item)?.amount)])),
     };

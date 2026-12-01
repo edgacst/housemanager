@@ -1,3 +1,4 @@
+import { compressImage, isCompressibleImage, RAW_PHOTO_MAX_BYTES } from '@/lib/imageCompress';
 import { supabase } from '@/lib/supabase';
 
 /** 수리 사진·지출 증빙 파일의 목록 정보 */
@@ -11,8 +12,8 @@ export interface AttachmentMeta {
 
 const types: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
 
-export const REPAIR_PHOTO_LIMIT = { count: 3, bytes: 5 * 1024 * 1024, accept: '.jpg,.jpeg,.png', label: 'JPG·PNG 사진, 장당 5MB, 3장까지' };
-export const EXPENSE_FILE_LIMIT = { count: 5, bytes: 10 * 1024 * 1024, accept: '.pdf,.jpg,.jpeg,.png', label: 'PDF·JPG·PNG, 파일당 10MB, 5개까지' };
+export const REPAIR_PHOTO_LIMIT = { count: 3, bytes: 5 * 1024 * 1024, accept: '.jpg,.jpeg,.png', label: 'JPG·PNG 사진 3장까지 (자동으로 줄여서 저장)' };
+export const EXPENSE_FILE_LIMIT = { count: 5, bytes: 10 * 1024 * 1024, accept: '.pdf,.jpg,.jpeg,.png', label: 'PDF·JPG·PNG, 5개까지 (PDF는 10MB, 사진은 자동으로 줄여서 저장)' };
 
 function contentTypeOf(file: File, allowed: string[]) {
   const extension = file.name.trim().split('.').pop()?.toLowerCase() ?? '';
@@ -24,7 +25,9 @@ function contentTypeOf(file: File, allowed: string[]) {
 export function checkFiles(files: File[], limit: { count: number; bytes: number; label: string }, existing = 0, photosOnly = false) {
   const allowed = photosOnly ? ['image/jpeg', 'image/png'] : ['application/pdf', 'image/jpeg', 'image/png'];
   if (existing + files.length > limit.count) return `${limit.label}만 올릴 수 있습니다.`;
-  const bad = files.find((file) => !contentTypeOf(file, allowed) || file.size === 0 || file.size > limit.bytes || file.name.trim().length > 160);
+  // 사진은 올리기 전에 줄이므로 원본은 더 커도 받는다. 줄인 뒤 크기는 서버가 다시 확인한다.
+  const maxOf = (file: File) => isCompressibleImage(file) ? Math.max(limit.bytes, RAW_PHOTO_MAX_BYTES) : limit.bytes;
+  const bad = files.find((file) => !contentTypeOf(file, allowed) || file.size === 0 || file.size > maxOf(file) || file.name.trim().length > 160);
   return bad ? `"${bad.name}" 파일은 올릴 수 없습니다. ${limit.label}입니다.` : '';
 }
 
@@ -41,7 +44,8 @@ function failure(error: { code?: string; message: string }, fallback: string) {
   return new Error(error.code === 'P0001' || error.code === '42501' ? error.message : fallback);
 }
 
-async function upload(rpc: string, idParam: string, id: string, file: File, photosOnly: boolean) {
+async function upload(rpc: string, idParam: string, id: string, original: File, photosOnly: boolean) {
+  const file = await compressImage(original, photosOnly ? 'photo' : 'document');
   const type = contentTypeOf(file, photosOnly ? ['image/jpeg', 'image/png'] : ['application/pdf', 'image/jpeg', 'image/png']);
   if (!type) throw new Error(`"${file.name}" 파일 형식을 올릴 수 없습니다.`);
   const { error } = await supabase.rpc(rpc, { [idParam]: id, p_file_name: file.name.trim(), p_content_type: type, p_base64: await base64Of(file) });

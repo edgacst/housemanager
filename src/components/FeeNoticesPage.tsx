@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { fetchOwnerPlanUsage } from '@/lib/accountPlan';
+import { fetchMeterSheet, readingsForNotices, type NoticeMeterReadings } from '@/lib/meterReadings';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { FeeNoticePrintButton } from '@/components/FeeNoticePrint';
 import { FeeNoticeBatch, FeeTemplateEditor } from '@/components/FeeNoticeBatch';
@@ -38,6 +40,23 @@ export function FeeNoticesPage({ buildings, units, contracts, today, backAction,
   const { can } = useTeamAccess();
   const canIssue = can('payments');
   const [version, setVersion] = useState(0);
+  // 휴대폰 검침값 (엔터프라이즈). undefined = 불러오는 중, null = 쓰지 않음
+  const [enterprise, setEnterprise] = useState(false);
+  const [meterReadings, setMeterReadings] = useState<NoticeMeterReadings | null | undefined>(undefined);
+  useEffect(() => {
+    let active = true;
+    fetchOwnerPlanUsage().then((plan) => { if (active) setEnterprise(plan.plan === 'enterprise'); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    setMeterReadings(enterprise && buildingId ? undefined : null);
+    if (!enterprise || !buildingId) return;
+    fetchMeterSheet(buildingId, month)
+      .then((sheet) => { if (active) setMeterReadings(readingsForNotices(sheet)); })
+      .catch(() => { if (active) setMeterReadings(null); });
+    return () => { active = false; };
+  }, [enterprise, buildingId, month]);
 
   const load = useCallback(async (target: string) => {
     setLoadError('');
@@ -121,11 +140,12 @@ export function FeeNoticesPage({ buildings, units, contracts, today, backAction,
 
       {!selectedBuilding && <p className="text-sm text-gray-600">건물을 고르면 건물별 관리비 항목표를 등록하고, 여러 호실을 한 표에서 입력해 한 번에 발행할 수 있습니다.</p>}
       {selectedBuilding && can('manage') && <FeeTemplateEditor key={selectedBuilding.id} building={selectedBuilding} onSaved={reloadPayments} />}
-      {selectedBuilding && useBatch && data && canIssue && (
+      {selectedBuilding && useBatch && data && canIssue && meterReadings !== undefined && (
         <FeeNoticeBatch key={`${selectedBuilding.id}-${month}-${version}-${JSON.stringify(selectedBuilding.fee_items)}`}
           building={selectedBuilding} month={month} rows={rows.map(({ contract, unit }) => ({ contract, unit }))}
           otherUnits={units.filter((unit) => unit.building_id === selectedBuilding.id && !rows.some((row) => row.unit.id === unit.id))}
-          notices={noticeByContract} previousItems={data.previousItems} payments={data.payments} onIssued={handleBatchIssued} />
+          notices={noticeByContract} previousItems={data.previousItems} payments={data.payments} onIssued={handleBatchIssued}
+          meterReadings={meterReadings ?? undefined} />
       )}
 
       {!useBatch && <section aria-label="호실별 고지서" className="space-y-3">

@@ -1,3 +1,4 @@
+import { compressImage, isCompressibleImage, RAW_PHOTO_MAX_BYTES } from '@/lib/imageCompress';
 import { supabase } from '@/lib/supabase';
 
 export interface ContractFileMetadata {
@@ -11,7 +12,10 @@ export interface ContractFileMetadata {
 const fileTypes: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
 const maxSize = 10 * 1024 * 1024;
 
-export async function uploadContractFile(contractId: string, file: File) {
+export async function uploadContractFile(contractId: string, original: File) {
+  if (isCompressibleImage(original) && original.size > RAW_PHOTO_MAX_BYTES) throw new Error('사진은 30MB 이하로 선택해 주세요.');
+  // 계약서를 찍은 사진은 글자가 읽히는 크기로 줄여서 저장한다.
+  const file = await compressImage(original, 'document');
   const fileName = file.name.trim();
   const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
   const contentType = Object.prototype.hasOwnProperty.call(fileTypes, extension) ? fileTypes[extension] : undefined;

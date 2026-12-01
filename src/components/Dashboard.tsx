@@ -15,6 +15,7 @@ import {
   Plus,
   Receipt,
   ReceiptText,
+  Gauge,
   Send,
   Settings2,
   ShieldCheck,
@@ -45,7 +46,7 @@ import type { TenantView } from '@/components/TenantsPage';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
-  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team' | 'tenant-notices';
+  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team' | 'tenant-notices' | 'meters';
 
 interface DashboardProps {
   buildings: Building[];
@@ -115,6 +116,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           <DeviceNotifications />
           <Button type="button" variant="secondary" onClick={() => onNavigate('reminders')}><Send aria-hidden="true" className="h-4 w-4" /> 미납 자동 안내</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
+          <Button type="button" variant="secondary" onClick={() => onNavigate('meters')}><Gauge aria-hidden="true" className="h-4 w-4" /> 휴대폰 검침</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('tenant-notices')}><Megaphone aria-hidden="true" className="h-4 w-4" /> 세입자 공지</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
           {isOwner && <Button type="button" variant="secondary" onClick={() => onNavigate('team')}><UsersRound aria-hidden="true" className="h-4 w-4" /> 팀원 관리</Button>}

@@ -13,6 +13,7 @@ const starterBenefits = [
 
 /** 엔터프라이즈: 회사가 원하는 기능을 협의해 추가한다. */
 export const enterpriseBenefits = [
+  '휴대폰 검침: 호실별 전기·수도·가스 검침값과 계량기 사진 저장, 고지서에 자동 반영',
   '회사 업무에 맞춘 전용 기능 개발 (화면·보고서·고지서 양식)',
   '회사 로고와 도메인을 쓰는 전용 화면',
   '회계 프로그램·은행 입금 내역·전자계약 등 외부 연동',
@@ -66,7 +67,7 @@ export const subscriptionPlans = [
     audience: '여러 건물과 담당자를 운영하는 임대관리 업체',
     capacity: null,
     price: '별도 협의',
-    includes: '프로 전체 기능 + 회사 맞춤 기능 개발',
+    includes: '프로 전체 기능 + 휴대폰 검침 + 회사 맞춤 기능 개발',
     benefits: enterpriseBenefits,
     contactLabel: '도입 문의하기',
   },
