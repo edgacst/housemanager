@@ -603,3 +603,35 @@ test('late interest is a reference amount from the day after the due date, round
   // 2028년 2월(윤년)을 지나도 실제 날짜 차이로 센다.
   assert.equal(lateInterest(1000000, '2028-02-27', '2028-03-01', 20).days, 3);
 });
+
+test('VAT report splits taxable rent, computes deemed rent by days, and keeps exempt income apart', async () => {
+  const { vatReport, splitVat, periodRange } = await vite.ssrLoadModule('/src/lib/vatReport.ts');
+  assert.deepEqual(splitVat(1100000), { supply: 1000000, vat: 100000 });
+  assert.deepEqual(periodRange(2026, 'h1'), { months: ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'], start: '2026-01-01', end: '2026-06-30' });
+  const building = { id: 'b1', name: '상가동' };
+  const units = [{ id: 'u1', building_id: 'b1', room_number: '101' }, { id: 'u2', building_id: 'b1', room_number: '201' }];
+  const base = { payment_day: 5, status: 'active', renewal_status: 'pending', memo: '', renewal_history: [] };
+  const shop = { ...base, id: 'c1', unit_id: 'u1', tenant_name: '상점', deposit: 36500000, monthly_rent: 1100000, maintenance_fee: 0,
+    start_date: '2026-02-01', end_date: '2027-01-31', vat_type: 'taxable' };
+  const home = { ...base, id: 'c2', unit_id: 'u2', tenant_name: '주거', deposit: 10000000, monthly_rent: 500000, maintenance_fee: 50000,
+    start_date: '2025-01-01', end_date: '2026-12-31', vat_type: 'exempt' };
+  const report = vatReport({
+    year: 2026, period: 'q1', contracts: [shop, home], units, buildings: [building], buildingId: '', rate: 3.1,
+    payments: [{ contract_id: 'c1', period_ym: '2026-03', invoice_rent: 1000000, invoice_fee: 100000 }],
+    receipts: [{ contract_id: 'c1', amount_paid: 1100000, paid_at: '2026-02-05' }, { contract_id: 'c2', amount_paid: 550000, paid_at: '2026-04-01' }],
+  });
+  // 상가: 2·3월 두 달(1월은 계약 전) = 2,200,000 → 공급가액 2,000,000 / 세액 200,000
+  assert.equal(report.taxable.charged, 2200000);
+  assert.equal(report.taxable.supply, 2000000);
+  assert.equal(report.taxable.vat, 200000);
+  // 간주임대료: 36,500,000 × 59일(2/1~3/31) × 3.1% ÷ 365 = 182,900, 세액 18,290
+  assert.equal(report.taxable.deemedRent, 182900);
+  assert.equal(report.taxable.deemedVat, 18290);
+  assert.equal(report.taxable.received, 1100000);
+  // 주거: 1~3월 550,000 × 3, 기간 밖(4월) 입금은 빼고 부가세 없음
+  assert.equal(report.exempt.charged, 1650000);
+  assert.equal(report.exempt.received, 0);
+  assert.equal(report.exemptRows[0].vat, 0);
+  // 건물 필터
+  assert.equal(vatReport({ year: 2026, period: 'q1', contracts: [shop], units, buildings: [building], buildingId: 'other', rate: 3.1, payments: [], receipts: [] }).taxableRows.length, 0);
+});
