@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { KeyRound } from 'lucide-react';
-import { Button, Field, Input } from '@/components/forms';
+import { Button, Field } from '@/components/forms';
+import { PasswordInput } from '@/components/PasswordInput';
 import { supabase } from '@/lib/supabase';
 import { portalPaths } from '@/lib/portalEntry';
 
@@ -46,10 +47,10 @@ export function ResetPasswordPage({ signedIn }: { signedIn: boolean }) {
         {signedIn && !done && (
           <form onSubmit={submit} className="space-y-3">
             <Field label="새 비밀번호" required>
-              <Input type="password" autoComplete="new-password" value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} placeholder="6자 이상" />
+              <PasswordInput autoComplete="new-password" value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} placeholder="6자 이상" />
             </Field>
             <Field label="새 비밀번호 확인" required>
-              <Input type="password" autoComplete="new-password" value={confirm} disabled={busy} onChange={(event) => setConfirm(event.target.value)} />
+              <PasswordInput autoComplete="new-password" value={confirm} disabled={busy} onChange={(event) => setConfirm(event.target.value)} />
             </Field>
             {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
             <Button type="submit" className="w-full" disabled={busy}>{busy ? '저장 중…' : '비밀번호 바꾸기'}</Button>

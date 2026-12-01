@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { tenantAccountRequest } from '@/lib/managedTenant';
 import { portalPaths, type PortalRole } from '@/lib/portalEntry';
 import { Button, Field, Input } from '@/components/forms';
+import { PasswordInput } from '@/components/PasswordInput';
 
 type Mode = 'signin' | 'signup';
 const membershipTypes = { personal: '개인회원', business: '사업자 회원' } as const;
@@ -194,8 +195,7 @@ export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, 
         </div>
         <div className="relative">
           <Lock aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            type="password"
+          <PasswordInput
             required
             minLength={6}
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
