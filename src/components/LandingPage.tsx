@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import {
-  ArrowRight, BadgeCheck, BellRing, Building2, Calculator, CalendarClock, CircleCheck, DoorClosed, DoorOpen, KeyRound, Plus,
+  ArrowRight, BadgeCheck, BellRing, Building2, Calculator, CalendarClock, CircleCheck, KeyRound, Plus,
   ReceiptText, Send, ShieldCheck, Smartphone, UsersRound, Wallet, Wrench,
 } from 'lucide-react';
 import { AuthForm } from '@/components/AuthScreen';
@@ -21,13 +21,22 @@ const steps = [
   { title: '고지·안내 자동화', description: '관리비 고지서를 발행하고 납부일 전 안내와 미납 자동 안내를 켜면 세입자 안내가 자동으로 나갑니다.' },
 ];
 
-const previewMetrics = [
-  { title: '관리 건물', value: 3, unit: '동', icon: Building2 },
-  { title: '임대 중', value: 24, unit: '실', icon: DoorOpen },
-  { title: '공실', value: 3, unit: '실', icon: DoorClosed },
+interface Slice { label: string; value: number; color: string; text: string }
+/** 이번 달 월세 예정액 9,600,000원의 구성 (예시) */
+const collectionSlices: Slice[] = [
+  { label: '완납', value: 7_200_000, color: '#10b981', text: '720만원' },
+  { label: '일부 납부', value: 1_200_000, color: '#f59e0b', text: '120만원' },
+  { label: '미납', value: 1_200_000, color: '#f43f5e', text: '120만원' },
+];
+/** 3개 건물 27개 호실의 상태 (예시) */
+const unitSlices: Slice[] = [
+  { label: '임대 중', value: 21, color: '#6366f1', text: '21실' },
+  { label: '만료 예정', value: 3, color: '#ec4899', text: '3실' },
+  { label: '공실', value: 3, color: '#06b6d4', text: '3실' },
 ];
 const previewCollection = { received: 8_400_000, expected: 9_600_000 };
 const collectionRate = previewCollection.received / previewCollection.expected;
+const occupancyRate = (unitSlices[0].value + unitSlices[1].value) / unitSlices.reduce((sum, slice) => sum + slice.value, 0);
 
 /** 대시보드 미리보기 옆에 번갈아 떠오르는 "지금 일어나는 일" 알림 (예시) */
 const liveNotices = [
@@ -113,6 +122,47 @@ function useProgress(duration: number, start: boolean) {
   return progress;
 }
 
+/** 컬러 원형(도넛) 그래프: 화면에 들어오면 조각이 차례로 그려진다 */
+function DonutCard({ title, slices, progress, center }: { title: string; slices: Slice[]; progress: number; center: ReactNode }) {
+  const radius = 40;
+  const circle = 2 * Math.PI * radius;
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  const gap = 1.6;
+  let start = 0;
+  return (
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3.5">
+      <p className="text-xs font-bold text-slate-700 sm:text-sm">{title}</p>
+      <div className="relative mx-auto mt-2 aspect-square w-full max-w-[7.5rem]">
+        <svg viewBox="0 0 100 100" className="landing-donut size-full -rotate-90" aria-hidden="true">
+          <circle cx="50" cy="50" r={radius} fill="none" stroke="#eef2f7" strokeWidth="13" />
+          {slices.map((slice) => {
+            const length = (slice.value / total) * circle;
+            const offset = start;
+            start += length;
+            return (
+              <circle key={slice.label} cx="50" cy="50" r={radius} fill="none" stroke={slice.color} strokeWidth="13"
+                className="landing-donut-slice" style={{ color: slice.color }}
+                strokeDasharray={`${Math.max(0, length - gap) * progress} ${circle}`} strokeDashoffset={-offset * progress} />
+            );
+          })}
+        </svg>
+        <div className="absolute inset-0 grid place-content-center text-center text-sm font-extrabold leading-tight tracking-tight sm:text-lg">{center}</div>
+      </div>
+      <ul className="mt-2 space-y-0.5 text-[0.68rem] sm:text-xs">
+        {slices.map((slice) => (
+          <li key={slice.label} className="flex items-center justify-between gap-1">
+            <span className="flex min-w-0 items-center gap-1.5 text-slate-600">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: slice.color }} />
+              <span className="truncate">{slice.label}</span>
+            </span>
+            <span className="shrink-0 font-bold tabular-nums text-slate-800">{slice.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function DashboardPreview() {
   const progress = useProgress(1300, true);
   const rate = (value: number) => `${(100 * collectionRate * value).toFixed(1)}%`;
@@ -129,31 +179,26 @@ function DashboardPreview() {
           </span>
         </figcaption>
         <div className="space-y-3.5 p-3 sm:space-y-4 sm:p-5">
-          <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-            {previewMetrics.map(({ title, value, unit, icon: Icon }) => (
-              <div key={title} className="min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-3 sm:px-3.5">
-                <Icon size={16} aria-hidden="true" className="mb-1.5 text-[#18756d]" />
-                <dt className="break-keep text-xs font-medium text-slate-600">{title}</dt>
-                <dd className="mt-1 text-lg font-extrabold tracking-tight sm:text-2xl">
-                  <PreviewValue current={`${Math.round(value * progress)}${unit}`} final={`${value}${unit}`} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <div className="rounded-xl bg-[#10253a] px-3.5 py-3 text-white sm:px-4 sm:py-3.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            <DonutCard title="이번 달 수납" slices={collectionSlices} progress={progress}
+              center={<><PreviewValue current={rate(progress)} final={rate(1)} /><span className="block text-[0.6rem] font-semibold text-slate-500 sm:text-[0.7rem]">수납률</span></>} />
+            <DonutCard title="호실 현황 · 3동" slices={unitSlices} progress={progress}
+              center={<><PreviewValue current={`${Math.round(27 * progress)}실`} final="27실" /><span className="block text-[0.6rem] font-semibold text-slate-500 sm:text-[0.7rem]">임대율 {(occupancyRate * 100).toFixed(0)}%</span></>} />
+          </div>
+          <div className="rounded-xl bg-[#10253a] px-3.5 py-3 text-white sm:px-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <p className="text-xs font-medium text-slate-200 sm:text-sm">이번 달 월세 수납</p>
-              <p className="text-lg font-extrabold sm:text-[1.35rem]">
+              <p className="text-lg font-extrabold sm:text-[1.3rem]">
                 <PreviewValue current={formatKRW(Math.round(previewCollection.received * progress))} final={formatKRW(previewCollection.received)} />
               </p>
             </div>
-            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
-              <div className="landing-bar-glow h-full origin-left rounded-full bg-gradient-to-r from-[#5eead4] to-[#a5ecd7]" style={{ transform: `scaleX(${collectionRate * progress})` }} />
+            <div className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+              {collectionSlices.map((slice) => (
+                <span key={slice.label} className="h-full rounded-full"
+                  style={{ width: `${(slice.value / previewCollection.expected) * 100 * progress}%`, background: slice.color, boxShadow: `0 0 10px ${slice.color}` }} />
+              ))}
             </div>
-            <div className="mt-2 flex flex-wrap justify-between gap-x-2 text-xs">
-              <span className="text-slate-200">예정액 <PreviewValue current={formatKRW(Math.round(previewCollection.expected * progress))} final={formatKRW(previewCollection.expected)} /></span>
-              <span className="font-bold text-[#a9f0df]">수납률 <PreviewValue current={rate(progress)} final={rate(1)} /></span>
-            </div>
+            <p className="mt-1.5 text-xs text-slate-300">예정액 <PreviewValue current={formatKRW(Math.round(previewCollection.expected * progress))} final={formatKRW(previewCollection.expected)} /></p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 sm:px-4">
             <p className="border-b border-slate-100 pb-2 text-xs font-bold text-slate-700 sm:text-sm">최근 수납</p>

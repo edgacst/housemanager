@@ -279,3 +279,15 @@
   0%, 100% { box-shadow: 0 0 0 6px #0b2029, 0 0 0 7px rgb(94 234 212 / 0%); }
   50% { box-shadow: 0 0 0 6px #0b2029, 0 0 22px 7px rgb(94 234 212 / 28%); }
 }
+
+/* 대시보드 미리보기의 컬러 원형 그래프 */
+.landing-donut-slice { filter: drop-shadow(0 0 2px currentColor); }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-donut-slice { transition: stroke-width 220ms ease, filter 220ms ease; }
+  .landing-donut-slice:hover { stroke-width: 16; filter: drop-shadow(0 0 5px currentColor); }
+  .landing-donut { animation: landing-donut-spin 1300ms cubic-bezier(.2,.75,.2,1) both; }
+}
+@keyframes landing-donut-spin {
+  from { transform: rotate(-200deg) scale(.85); opacity: .3; }
+  to { transform: rotate(-90deg) scale(1); opacity: 1; }
+}
