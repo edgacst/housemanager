@@ -99,6 +99,15 @@ export interface Contract extends ContractTerms {
   renewal_status: RenewalStatus;
   memo: string;
   renewal_history?: ContractRenewal[];
+  /** 확정일자를 받은 날 */
+  fixed_date?: string | null;
+  /** 세입자가 전입신고를 한 날 */
+  move_in_reported_on?: string | null;
+  /** 특약사항 */
+  special_terms?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+  tenant_occupation?: string;
 }
 
 export interface Payment {

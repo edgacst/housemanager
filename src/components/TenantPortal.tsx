@@ -12,6 +12,8 @@ import { formatDate, formatKRW, todayISO } from '@/lib/format';
 import { portalPaths } from '@/lib/portalEntry';
 import { supabase } from '@/lib/supabase';
 import { repairStatuses, type PortalContract } from '@/lib/tenantPortal';
+import { REPAIR_PHOTO_LIMIT, checkFiles, repairPhotos } from '@/lib/attachments';
+import { RepairPhotos } from '@/components/Attachments';
 
 const paymentLabels = { paid: '완납', partial: '일부납', unpaid: '미납' };
 
@@ -279,24 +281,39 @@ function TenantRepairs({ contract, onSaved }: { contract: PortalContract; onSave
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState('');
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoInput, setPhotoInput] = useState(0);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError('');
-    setSaved(false);
+    setSaved('');
     if (!title.trim() || !description.trim()) {
       setError('제목과 수리 내용을 입력해 주세요.');
       return;
     }
+    const photoProblem = checkFiles(photos, REPAIR_PHOTO_LIMIT, 0, true);
+    if (photoProblem) {
+      setError(photoProblem);
+      return;
+    }
     setBusy(true);
-    const { error } = await supabase.rpc('tenant_request_repair', { p_contract_id: contract.id, p_title: title.trim(), p_description: description.trim() });
-    if (error) {
-      setError(error.code === '42501' ? '현재 거주 중인 연결된 계약에서 수리를 요청할 수 있습니다.' : '수리 요청을 등록하지 못했습니다.');
+    const { data, error } = await supabase.rpc('tenant_request_repair', { p_contract_id: contract.id, p_title: title.trim(), p_description: description.trim() });
+    if (error || typeof data !== 'string') {
+      setError(error?.code === '42501' ? '현재 거주 중인 연결된 계약에서 수리를 요청할 수 있습니다.' : '수리 요청을 등록하지 못했습니다.');
     } else {
+      let photoError = '';
+      for (const photo of photos) {
+        try { await repairPhotos.upload(data, photo); }
+        catch (uploadError) { photoError = uploadError instanceof Error ? uploadError.message : '사진을 올리지 못했습니다.'; break; }
+      }
       setTitle('');
       setDescription('');
-      setSaved(true);
+      setPhotos([]);
+      setPhotoInput((value) => value + 1);
+      setSaved(photoError ? '' : photos.length ? `수리 요청과 사진 ${photos.length}장을 접수했습니다.` : '수리 요청을 접수했습니다.');
+      if (photoError) setError(`수리 요청은 접수했지만 사진을 모두 올리지 못했습니다. ${photoError}`);
       await onSaved();
     }
     setBusy(false);
@@ -309,9 +326,14 @@ function TenantRepairs({ contract, onSaved }: { contract: PortalContract; onSave
         <form onSubmit={submit} className="space-y-3">
           <Field label="제목" required><Input required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
           <Field label="수리 내용" required><Textarea required maxLength={2000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
+          <Field label={`사진 첨부 (선택 · ${REPAIR_PHOTO_LIMIT.label})`}>
+            <Input key={photoInput} type="file" multiple accept={REPAIR_PHOTO_LIMIT.accept} disabled={busy}
+              hint="고장 난 곳을 찍은 사진을 붙이면 임대인이 상황을 빨리 파악할 수 있습니다"
+              onChange={(event) => { setError(''); setPhotos(Array.from(event.target.files ?? [])); }} />
+          </Field>
           <Button type="submit" disabled={busy}>{busy ? '접수 중…' : '수리 요청 등록'}</Button>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {saved && <p role="status" className="text-sm text-green-700">수리 요청을 접수했습니다.</p>}
+          {saved && <p role="status" className="text-sm text-green-700">{saved}</p>}
         </form>
       )}
       {contract.repairs.length === 0 ? <p className="text-sm text-gray-600">등록된 수리 요청이 없습니다.</p> : (
@@ -321,6 +343,7 @@ function TenantRepairs({ contract, onSaved }: { contract: PortalContract; onSave
               <p className="flex items-start justify-between gap-2 font-semibold"><span className="break-all">{repair.title}</span><span className="shrink-0 rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-800">{repairStatuses[repair.status]}</span></p>
               <p className="mt-1 whitespace-pre-wrap break-words text-gray-600">{repair.description}</p>
               <p className="mt-1 text-xs text-gray-500">{formatDate(todayISO(new Date(repair.created_at)))}</p>
+              <div className="mt-1"><RepairPhotos repairId={repair.id} /></div>
             </li>
           ))}
         </ul>

@@ -197,6 +197,10 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
               </p>
               <p className="mt-1 text-sm text-blue-800">{view.tenant_phone || '연락처 미등록'}</p>
               {view.tenant_email && <p className="text-sm text-blue-800 [overflow-wrap:anywhere]">{view.tenant_email}</p>}
+              {view.tenant_occupation && <p className="text-sm text-blue-800">직업 {view.tenant_occupation}</p>}
+              {(view.emergency_contact_name || view.emergency_contact_phone) && (
+                <p className="text-sm text-blue-800">비상연락처 {[view.emergency_contact_name, view.emergency_contact_phone].filter(Boolean).join(' · ')}</p>
+              )}
             </div>
           )}>
             <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -209,7 +213,15 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
                 label="상태"
                 value={phaseLabels[contractPhase(view, today)]}
               />
+              <DetailItem label="확정일자" value={view.fixed_date ? formatDate(view.fixed_date) : '미기록'} tone="teal" />
+              <DetailItem label="전입신고" value={view.move_in_reported_on ? formatDate(view.move_in_reported_on) : '미기록'} tone="sky" />
             </dl>
+            {view.special_terms && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+                <p className="text-xs font-semibold text-amber-900">특약사항</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-gray-800">{view.special_terms}</p>
+              </div>
+            )}
             <RenewalHistory contract={view} today={today} disabled={detailBusy || !canManage} onRenew={() => { setRenewing(view); showDetail(null); }} />
             {view.memo && <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">{view.memo}</p>}
             <div key={view.id} className="space-y-2">
@@ -385,6 +397,12 @@ function ContractForm({
   const [resumeContract, setResumeContract] = useState(false);
   const [paymentDay, setPaymentDay] = useState(String(existing?.payment_day ?? 25));
   const [memo, setMemo] = useState(existing?.memo ?? '');
+  const [fixedDate, setFixedDate] = useState(existing?.fixed_date ?? '');
+  const [moveInReportedOn, setMoveInReportedOn] = useState(existing?.move_in_reported_on ?? '');
+  const [specialTerms, setSpecialTerms] = useState(existing?.special_terms ?? '');
+  const [emergencyName, setEmergencyName] = useState(existing?.emergency_contact_name ?? '');
+  const [emergencyPhone, setEmergencyPhone] = useState(existing?.emergency_contact_phone ?? '');
+  const [occupation, setOccupation] = useState(existing?.tenant_occupation ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isTerminated = existing?.status === 'terminated';
@@ -433,6 +451,12 @@ function ContractForm({
       status,
       payment_day: parseInt(paymentDay, 10) || 25,
       memo: memo.trim(),
+      fixed_date: fixedDate || null,
+      move_in_reported_on: moveInReportedOn || null,
+      special_terms: specialTerms.trim(),
+      emergency_contact_name: emergencyName.trim(),
+      emergency_contact_phone: emergencyPhone.trim(),
+      tenant_occupation: occupation.trim(),
     };
     const query = existing
       ? supabase.from('contracts').update(values).eq('id', existing.id).eq('status', existing.status)
@@ -553,8 +577,46 @@ function ContractForm({
             ))}
           </Select>
         </Field>
+        <details className="rounded-xl border border-gray-200 p-3" open={Boolean(existing?.fixed_date || existing?.move_in_reported_on || existing?.special_terms)}>
+          <summary className="cursor-pointer text-sm font-semibold text-gray-900">확정일자·전입신고·특약 (선택)</summary>
+          <div className="mt-3 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="확정일자">
+                <Input type="date" value={fixedDate} max={today} onChange={(e) => setFixedDate(e.target.value)}
+                  hint="계약서에 확정일자를 받은 날을 고르세요. 보증금 우선변제 순위의 기준이 됩니다" />
+              </Field>
+              <Field label="전입신고일">
+                <Input type="date" value={moveInReportedOn} max={today} onChange={(e) => setMoveInReportedOn(e.target.value)}
+                  hint="세입자가 이 주소로 전입신고를 한 날을 고르세요. 모르면 비워 둡니다" />
+              </Field>
+            </div>
+            <Field label="특약사항">
+              <Textarea rows={3} maxLength={4000} value={specialTerms} onChange={(e) => setSpecialTerms(e.target.value)} placeholder="예: 반려동물 불가, 퇴거 시 도배 원상복구"
+                hint="계약서의 특약사항을 그대로 옮겨 적으세요. 계약 상세에서 따로 확인할 수 있습니다" />
+            </Field>
+          </div>
+        </details>
+        <details className="rounded-xl border border-gray-200 p-3" open={Boolean(existing?.emergency_contact_name || existing?.emergency_contact_phone || existing?.tenant_occupation)}>
+          <summary className="cursor-pointer text-sm font-semibold text-gray-900">비상연락처·직업 (선택)</summary>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Field label="비상연락처 이름·관계">
+              <Input maxLength={50} value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} placeholder="홍부모 (부모)"
+                hint="세입자와 연락이 안 될 때 연락할 사람과 관계를 적으세요" />
+            </Field>
+            <Field label="비상연락처 번호">
+              <Input type="tel" maxLength={30} value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} placeholder="010-0000-0000"
+                hint="비상연락처의 전화번호를 입력하세요" />
+            </Field>
+            <div className="col-span-2">
+              <Field label="직업">
+                <Input maxLength={50} value={occupation} onChange={(e) => setOccupation(e.target.value)} placeholder="회사원"
+                  hint="세입자의 직업이나 직장을 적으세요 (선택)" />
+              </Field>
+            </div>
+          </div>
+        </details>
         <Field label="메모">
-          <Textarea rows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="계약 특이사항" hint="특약사항, 반려동물·주차 조건 등 계약 메모를 자유롭게 적으세요" />
+          <Textarea rows={2} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="계약 특이사항" hint="반려동물·주차 조건 등 그 밖의 계약 메모를 자유롭게 적으세요" />
         </Field>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
         <div className="flex gap-2 pt-2">

@@ -5,6 +5,8 @@ import { formatBuildingRoom, formatDate, todayISO } from '@/lib/format';
 import { repairStatuses, updateOwnerRepairStatus, type RepairRequest } from '@/lib/tenantPortal';
 import { useRepairHistory, type RepairHistoryStatus } from '@/lib/useRepairHistory';
 import type { Building } from '@/lib/types';
+import { RepairPhotos } from '@/components/Attachments';
+import { useTeamAccess } from '@/lib/teamAccess';
 
 const statusOptions = Object.entries(repairStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 
@@ -13,6 +15,7 @@ export function RepairHistoryPage({ buildings, backAction, onViewExpenses }: {
   backAction: ReactNode;
   onViewExpenses: () => void;
 }) {
+  const canManage = useTeamAccess().can('manage');
   const [buildingId, setBuildingId] = useState('');
   const [status, setStatus] = useState<RepairHistoryStatus>('all');
   const [page, setPage] = useState(1);
@@ -93,7 +96,7 @@ export function RepairHistoryPage({ buildings, backAction, onViewExpenses }: {
                       </p>
                     </div>
                     <Select aria-label={`${repair.title} 처리 상태`} className="!w-auto !py-1.5 !pl-2.5 !pr-1 !text-sm ![appearance:auto]"
-                      value={repair.status} disabled={saving || loading} onChange={(event) => void changeStatus(repair, event.target.value as RepairRequest['status'])}>
+                      value={repair.status} disabled={saving || loading || !canManage} onChange={(event) => void changeStatus(repair, event.target.value as RepairRequest['status'])}>
                       {statusOptions}
                     </Select>
                   </div>
@@ -101,6 +104,7 @@ export function RepairHistoryPage({ buildings, backAction, onViewExpenses }: {
                     <summary className="cursor-pointer text-blue-700">요청 내용</summary>
                     <p className="mt-1.5 whitespace-pre-wrap break-words">{repair.description}</p>
                   </details>
+                  <div className="mt-1.5"><RepairPhotos repairId={repair.id} /></div>
                 </li>
               ))}
             </ul>

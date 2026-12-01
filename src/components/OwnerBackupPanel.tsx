@@ -84,6 +84,7 @@ export function OwnerBackupPanel({ today, onRestore }: { today: string; onRestor
         </div>
       </div>
       <p className="text-sm text-gray-700">내 계정의 건물·계약·수납·지출 기록과 계약서 첨부를 ZIP 파일로 저장합니다.</p>
+      <p className="text-xs text-gray-500">세입자가 올린 수리 사진과 지출 증빙 파일은 아직 백업 파일에 들어가지 않습니다. 필요한 파일은 각 화면에서 따로 내려받아 보관해 주세요.</p>
       {busy && <p role="status" className="text-sm text-blue-800">{progress}</p>}
       {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

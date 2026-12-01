@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Input, Select } from '@/components/forms';
 import { ManagedTenantAccount } from '@/components/ManagedTenantAccount';
+import { RepairPhotos } from '@/components/Attachments';
 import { formatDate, todayISO } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { repairStatuses, updateOwnerRepairStatus, type OwnerPortalOverview, type RepairRequest } from '@/lib/tenantPortal';
@@ -124,6 +125,7 @@ export function ContractPortalSection(props: ContractPortalSectionProps) {
                 <p className="break-words font-semibold">{repair.title}</p>
                 <p className="whitespace-pre-wrap break-words text-gray-700">{repair.description}</p>
                 <p className="text-xs text-gray-500">{formatDate(todayISO(new Date(repair.created_at)))}</p>
+                <RepairPhotos repairId={repair.id} />
                 <Select aria-label={`${repair.title} 처리 상태`} disabled={busy || readOnly} value={repair.status} onChange={(event) => updateRepair(repair.id, event.target.value as RepairRequest['status'])}>
                   {Object.entries(repairStatuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
                 </Select>

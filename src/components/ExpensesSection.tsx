@@ -7,6 +7,8 @@ import { formatBuildingRoom, formatDate, formatKRW } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import type { Building, Expense, ExpenseCategory, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { ExpenseFiles } from '@/components/Attachments';
+import { EXPENSE_FILE_LIMIT, checkFiles, expenseFiles } from '@/lib/attachments';
 
 interface ExpensesSectionProps {
   month: string;
@@ -148,6 +150,8 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
   const [error, setError] = useState('');
   const buildingUnits = units.filter((unit) => unit.building_id === buildingId);
 
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+
   async function saveExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -164,17 +168,28 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
       setError('선택한 건물의 호실을 다시 선택해 주세요.');
       return;
     }
+    const fileProblem = existing ? '' : checkFiles(pendingFiles, EXPENSE_FILE_LIMIT);
+    if (fileProblem) {
+      setError(fileProblem);
+      return;
+    }
     setBusy(true);
     setError('');
     const values = { building_id: buildingId, unit_id: unitId || null, expense_date: date, category, amount: value, memo: memo.trim() };
     const query = existing ? supabase.from('expenses').update(values).eq('id', existing.id) : supabase.from('expenses').insert(values);
     const { data } = await query.select('id').maybeSingle();
-    setBusy(false);
     if (!data) {
+      setBusy(false);
       setError('지출을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
-    onChanged(`${date.slice(0, 7).replace('-', '년 ')}월 지출을 저장했습니다.`);
+    let fileNote = '';
+    for (const file of existing ? [] : pendingFiles) {
+      try { await expenseFiles.upload(data.id, file); }
+      catch { fileNote = ' 증빙 파일 일부를 올리지 못했습니다. 지출을 다시 열어 추가해 주세요.'; break; }
+    }
+    setBusy(false);
+    onChanged(`${date.slice(0, 7).replace('-', '년 ')}월 지출을 저장했습니다.${fileNote}`);
   }
 
   async function deleteExpense() {
@@ -226,6 +241,13 @@ function ExpenseForm({ existing, initialBuildingId, initialDate, today, building
         <Field label="메모">
           <Textarea rows={2} maxLength={500} value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="예: 201호 보일러 수리" hint="지출 내용이나 거래처를 적으세요. 증빙을 찾을 때 도움이 됩니다" />
         </Field>
+        {existing ? <ExpenseFiles expenseId={existing.id} canWrite /> : (
+          <Field label={`증빙 파일 (선택 · ${EXPENSE_FILE_LIMIT.label})`}>
+            <Input type="file" multiple accept={EXPENSE_FILE_LIMIT.accept} disabled={busy}
+              hint="영수증, 세금계산서, 견적서 사진이나 PDF를 함께 올려 두면 세금 신고 때 찾기 쉽습니다"
+              onChange={(event) => { setError(''); setPendingFiles(Array.from(event.target.files ?? [])); }} />
+          </Field>
+        )}
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           {existing && <Button variant="danger" type="button" className="mr-auto" disabled={busy} onClick={deleteExpense}>삭제</Button>}
