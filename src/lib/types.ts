@@ -108,6 +108,8 @@ export interface Contract extends ContractTerms {
   emergency_contact_name?: string;
   emergency_contact_phone?: string;
   tenant_occupation?: string;
+  /** 부가세: exempt 면세(주거용) / taxable 과세(상가·사무실, 월세·관리비가 부가세 포함 금액) */
+  vat_type?: 'exempt' | 'taxable';
 }
 
 export interface Payment {

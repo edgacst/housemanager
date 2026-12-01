@@ -3,6 +3,7 @@ import { CalendarDays, CircleCheck, Receipt, Wallet } from 'lucide-react';
 import { Button, Field, Input, Select } from '@/components/forms';
 import { AnnualOperatingReport } from '@/components/AnnualOperatingReport';
 import { DailyCashReport } from '@/components/DailyCashReport';
+import { VatReportView } from '@/components/VatReportView';
 import { ExpensesSection } from '@/components/ExpensesSection';
 import { PrintReportButton } from '@/components/PrintReport';
 import { expenseCategoryLabels, expenseSummary } from '@/lib/expenses';
@@ -25,7 +26,7 @@ const paymentLabels = {
   'no-charge': ['납부액 없음', 'bg-gray-100 text-gray-600'],
 };
 
-const reportPeriods = { day: '일자별', month: '월별', year: '연도별' } as const;
+const reportPeriods = { day: '일자별', month: '월별', year: '연도별', vat: '부가세·분기' } as const;
 type ReportPeriod = keyof typeof reportPeriods;
 
 export function SettlementsPage(props: SettlementsPageProps) {
@@ -54,6 +55,7 @@ export function SettlementsPage(props: SettlementsPageProps) {
       {period === 'day' && <DailyCashReport {...props} buildingId={buildingId} />}
       {period === 'month' && <MonthlySettlement {...props} buildingId={buildingId} />}
       {period === 'year' && <AnnualOperatingReport {...props} buildingId={buildingId} />}
+      {period === 'vat' && <VatReportView {...props} buildingId={buildingId} />}
     </div>
   );
 }

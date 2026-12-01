@@ -13,6 +13,7 @@ import { uploadContractFile } from '@/lib/contractFiles';
 import { supabase } from '@/lib/supabase';
 import type { Building, Contract, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { splitVat } from '@/lib/vatReport';
 
 interface ContractsPageProps {
   contracts: Contract[];
@@ -213,6 +214,9 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
                 label="상태"
                 value={phaseLabels[contractPhase(view, today)]}
               />
+              <DetailItem label="부가세" value={view.vat_type === 'taxable'
+                ? `과세 · 공급가액 ${formatKRW(splitVat(terms.monthly_rent + terms.maintenance_fee).supply)} + 세액 ${formatKRW(splitVat(terms.monthly_rent + terms.maintenance_fee).vat)}`
+                : '면세 (주거용)'} tone="violet" />
               <DetailItem label="확정일자" value={view.fixed_date ? formatDate(view.fixed_date) : '미기록'} tone="teal" />
               <DetailItem label="전입신고" value={view.move_in_reported_on ? formatDate(view.move_in_reported_on) : '미기록'} tone="sky" />
             </dl>
@@ -403,6 +407,9 @@ function ContractForm({
   const [emergencyName, setEmergencyName] = useState(existing?.emergency_contact_name ?? '');
   const [emergencyPhone, setEmergencyPhone] = useState(existing?.emergency_contact_phone ?? '');
   const [occupation, setOccupation] = useState(existing?.tenant_occupation ?? '');
+  const taxableUnit = (id: string) => ['commercial', 'office'].includes(units.find((unit) => unit.id === id)?.usage ?? '');
+  const [vatType, setVatType] = useState<'exempt' | 'taxable'>(existing?.vat_type ?? (taxableUnit(existing?.unit_id ?? units[0]?.id ?? '') ? 'taxable' : 'exempt'));
+  const [vatTouched, setVatTouched] = useState(Boolean(existing));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isTerminated = existing?.status === 'terminated';
@@ -457,6 +464,7 @@ function ContractForm({
       emergency_contact_name: emergencyName.trim(),
       emergency_contact_phone: emergencyPhone.trim(),
       tenant_occupation: occupation.trim(),
+      vat_type: vatType,
     };
     const query = existing
       ? supabase.from('contracts').update(values).eq('id', existing.id).eq('status', existing.status)
@@ -475,7 +483,7 @@ function ContractForm({
     <Modal open title={existing ? '계약 수정' : '새 계약 등록'} onClose={onClose}>
       <div className="space-y-4">
         <Field label="호실 선택" required>
-          <Select value={unitId} onChange={(e) => setUnitId(e.target.value)} hint="계약할 호실을 고르세요. 목록에 없으면 건물 화면에서 호실을 먼저 추가하세요">
+          <Select value={unitId} onChange={(e) => { setUnitId(e.target.value); if (!vatTouched) setVatType(taxableUnit(e.target.value) ? 'taxable' : 'exempt'); }} hint="계약할 호실을 고르세요. 목록에 없으면 건물 화면에서 호실을 먼저 추가하세요">
             <option value="" disabled>
               호실을 선택하세요
             </option>
@@ -549,6 +557,30 @@ function ContractForm({
               hint="매월 같은 금액의 관리비를 입력하세요. 매달 금액이 다르면 0원으로 두고 관리비 고지서에서 항목별로 고지하세요"
             />
           </Field>
+        </div>
+        <div className="space-y-2 rounded-xl border border-gray-200 p-3">
+          <Field label="부가세">
+            <Select value={vatType} onChange={(e) => { setVatType(e.target.value as 'exempt' | 'taxable'); setVatTouched(true); }}
+              hint="주택 임대는 면세, 상가·사무실 임대는 과세입니다. 과세는 위 월세·관리비를 부가세 10%가 포함된 금액으로 적습니다">
+              <option value="exempt">면세 (주거용)</option>
+              <option value="taxable">과세 (상가·사무실, 부가세 포함 금액)</option>
+            </Select>
+          </Field>
+          {vatType === 'taxable' && (() => {
+            const total = (parseInt(monthlyRent.replace(/\D/g, ''), 10) || 0) + (parseInt(maintenanceFee.replace(/\D/g, ''), 10) || 0);
+            const { supply, vat } = splitVat(total);
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+                <span>매월 {total.toLocaleString('ko-KR')}원 = 공급가액 {supply.toLocaleString('ko-KR')}원 + 부가세 {vat.toLocaleString('ko-KR')}원</span>
+                <button type="button" className="font-semibold text-blue-700 underline"
+                  onClick={() => {
+                    const add = (value: string) => String(Math.round((parseInt(value.replace(/\D/g, ''), 10) || 0) * 1.1));
+                    setMonthlyRent(add(monthlyRent));
+                    setMaintenanceFee(add(maintenanceFee));
+                  }}>계약서가 "부가세 별도"면 10% 더하기</button>
+              </div>
+            );
+          })()}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="계약 시작일" required>
