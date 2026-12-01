@@ -8,6 +8,7 @@
     "dev:cloud": "vite",
     "setup:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-local-windows.ps1",
     "admin:access": "node scripts/site-admin.mjs",
+    "seed:sample": "node scripts/seed-sample.mjs",
     "backup:local": "node scripts/local-backup.mjs",
     "build": "vite build",
     "build:server": "node scripts/build-production.mjs",
