@@ -447,7 +447,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
         <div className={`${container} relative py-16 sm:py-24`}>
           <div data-reveal className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
             <div>
-              <p className="landing-kicker">ALL-IN-ONE</p>
+              <p className="landing-kicker">하나로 끝내는 임대관리</p>
               <h2 id="features-heading" className="landing-section-title mt-2">임대 운영에 필요한 모든 기능</h2>
               <p className="mt-4 max-w-[38rem] break-keep leading-relaxed text-slate-600">건물·계약부터 고지서, 수납, 자동 안내, 수리, 정산과 세무 자료까지 하나의 흐름으로 이어집니다.</p>
             </div>
@@ -480,7 +480,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
         </div>
         <div className={`${container} relative py-16 sm:py-24`}>
           <div data-reveal className="max-w-2xl">
-            <p className="landing-kicker text-[#7cdbc2]">AUTOMATION</p>
+            <p className="landing-kicker text-[#7cdbc2]">자동화</p>
             <h2 id="flow-heading" className="landing-section-title mt-2">한 번 설정하면, 한 달이 자동으로.</h2>
             <p className="mt-4 break-keep leading-relaxed text-slate-300">청구부터 안내, 정산까지 반복되는 월간 업무를 하우스매니저가 이어서 처리합니다.</p>
           </div>
@@ -510,7 +510,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
       <section aria-labelledby="differ-heading" className="bg-[#fbfcfa]">
         <div className={`${container} py-16 sm:py-24`}>
           <div data-reveal className="max-w-2xl">
-            <p className="landing-kicker">WHY HOUSEMANAGER</p>
+            <p className="landing-kicker">하우스매니저를 쓰는 이유</p>
             <h2 id="differ-heading" className="landing-section-title mt-2">팀과 세입자, 세무까지 한 번에.</h2>
           </div>
           <div className="mt-10 grid gap-4 lg:grid-cols-3">
@@ -555,7 +555,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
       <section aria-labelledby="audience-heading" className="bg-[#0e282e] text-white">
         <div className={`${container} py-16 sm:py-24`}>
           <div data-reveal className="max-w-2xl">
-            <p className="landing-kicker text-[#7cdbc2]">WHO IT'S FOR</p>
+            <p className="landing-kicker text-[#7cdbc2]">이런 분께 맞습니다</p>
             <h2 id="audience-heading" className="landing-section-title mt-2">누가 사용하나요?</h2>
             <p className="mt-4 break-keep leading-relaxed text-[#c2dad5]">원룸 한 동을 직접 관리하는 건물주부터 여러 건물을 맡는 관리 업체까지, 상황에 맞는 기능과 요금제를 확인해 보세요.</p>
           </div>
@@ -590,7 +590,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
         <div className={`${container} py-16 sm:py-24`}>
           <div data-reveal className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
             <div>
-              <p className="landing-kicker">PRICING</p>
+              <p className="landing-kicker">요금 안내</p>
               <h2 id="pricing-heading" className="landing-section-title mt-2">임대 규모에 맞는 요금제</h2>
               <p className="mt-4 break-keep leading-relaxed text-slate-600">기본 임대관리는 스타터로, 자동 안내와 세무 자료까지 맡기려면 프로를 고르세요. 체험 기간에는 프로 기능까지 모두 써 볼 수 있습니다.</p>
             </div>
@@ -629,7 +629,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
       {/* ───────── 자주 묻는 질문 ───────── */}
       <section aria-labelledby="faq-heading" className={`${container} grid gap-7 py-16 sm:py-24 lg:grid-cols-[.8fr_1.45fr] lg:gap-14`}>
         <div data-reveal>
-          <p className="landing-kicker">FAQ</p>
+          <p className="landing-kicker">자주 묻는 질문</p>
           <h2 id="faq-heading" className="landing-section-title mt-2">자주 묻는 질문</h2>
           <p className="mt-4 max-w-xs break-keep text-sm leading-relaxed text-slate-600">더 궁금한 점은 요금 안내의 문의하기로 남겨 주세요.</p>
         </div>
@@ -653,7 +653,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
         </div>
         <div data-reveal className={`${container} relative grid items-center gap-9 py-16 sm:py-20 ${signedIn ? '' : 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] lg:gap-20'}`}>
           <div>
-            <p className="landing-kicker text-[#7cdbc2]">GET STARTED</p>
+            <p className="landing-kicker text-[#7cdbc2]">시작하기</p>
             <h2 id="start-heading" className="landing-section-title mt-2">건물 한 동부터 시작하세요.</h2>
             <ol className="mt-6 max-w-2xl divide-y divide-white/15">
               {steps.map(({ title, description }, index) => (

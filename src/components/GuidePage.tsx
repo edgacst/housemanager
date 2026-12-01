@@ -97,7 +97,7 @@ function GuideVideo({ chapter }: { chapter: Chapter }) {
     <div className={`relative mx-auto overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-[0_18px_50px_rgba(16,35,58,0.14)] ${chapter.phone ? 'max-w-[20rem]' : 'w-full'}`}>
       <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-3 py-2" aria-hidden="true">
         <span className="size-2.5 rounded-full bg-rose-400" /><span className="size-2.5 rounded-full bg-amber-400" /><span className="size-2.5 rounded-full bg-emerald-400" />
-        <span className="ml-2 truncate text-xs text-slate-400">housemanager · {chapter.title}</span>
+        <span className="ml-2 truncate text-xs text-slate-400">하우스매니저 · {chapter.title}</span>
       </div>
       <video ref={video} className="block h-auto w-full" src={`/guide/${chapter.id}.mp4`} poster={`/guide/${chapter.id}.webp`}
         muted loop playsInline preload="none" aria-label={`${chapter.title} 따라하기 화면 녹화`}
