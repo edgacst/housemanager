@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import {
-  ArrowRight, BadgeCheck, BellRing, Building2, Calculator, CalendarClock, CircleCheck, KeyRound, Plus,
-  ReceiptText, Send, ShieldCheck, Smartphone, UsersRound, Wallet, Wrench,
+  ArrowRight, BadgeCheck, BellRing, Building2, Calculator, CalendarClock, Check, CircleCheck, KeyRound, Plus,
+  ReceiptText, Send, ShieldCheck, Smartphone, Store, UsersRound, Wallet, Wrench,
 } from 'lucide-react';
 import { AuthForm } from '@/components/AuthScreen';
 import { LandingWorkflow } from '@/components/LandingWorkflow';
@@ -68,16 +68,51 @@ const monthFlow = [
   { when: '월말·분기', icon: Calculator, title: '정산·부가세 자료', detail: '월별·연도별 정산과 분기 부가세·간주임대료 자료를 엑셀로 받습니다.' },
 ];
 
+/** 누가 사용하나요: 사용자 유형별로 실제로 쓰게 될 기능과 추천 요금제 */
 const audiences = [
   {
-    title: '직접 운영하는 건물주', icon: KeyRound,
-    description: '공실과 계약 만료일을 살펴보고, 월세 입금과 수리 지출을 한 달 장부에 모아보세요. 상가가 있다면 부가세 자료까지 함께 정리됩니다.',
-    link: '/features#buildings', action: '건물 관리 살펴보기',
+    title: '원룸·다세대를 직접 관리하는 건물주', icon: KeyRound, plan: '스타터', tone: 'from-sky-400/25',
+    scene: '월세 날마다 통장 내역을 뒤지고, 관리비는 엑셀로 계산해 문자로 보내고 계셨다면',
+    points: [
+      '호실별 월세·관리비 입금을 기록하면 미납이 바로 보입니다',
+      '전기·수도 사용량, 면적 기준으로 관리비 고지서를 한 번에 발행',
+      '세입자는 휴대폰 포털에서 고지서를 보고 사진을 붙여 수리 요청',
+      '계약서·확정일자·특약을 호실과 함께 보관하고 만료 전에 확인',
+    ],
+    link: '/features#fee-notices', action: '관리비 고지서 살펴보기',
   },
   {
-    title: '임대관리 업체와 운영팀', icon: UsersRound,
-    description: '직원 이메일을 팀원으로 등록해 역할과 담당 건물을 정하고, 여러 건물의 수납·수리·정산 현황을 함께 관리하세요.',
+    title: '상가·사무실 임대사업자', icon: Store, plan: '프로', tone: 'from-amber-400/25',
+    scene: '분기마다 세무사에게 넘길 임대료 자료를 손으로 정리하고 계셨다면',
+    points: [
+      '과세 계약만 골라 분기·반기 공급가액과 부가세를 자동 계산',
+      '보증금 간주임대료까지 계산해 엑셀·PDF로 바로 전달',
+      '납부일 전 안내와 미납 1·2차·최종 안내가 회사 이름으로 자동 발송',
+      '연체 이자를 참고 금액으로 함께 보여 줍니다',
+    ],
+    link: '/features#tax', action: '부가세·세무 자료 살펴보기',
+  },
+  {
+    title: '가족·직원과 나눠 관리하는 임대인', icon: UsersRound, plan: '스타터 · 프로', tone: 'from-emerald-400/25',
+    scene: '수납은 가족이, 장부는 경리가 따로 보느라 자료가 흩어져 있었다면',
+    points: [
+      '직원 이메일만 등록하면 가입과 동시에 팀원으로 연결',
+      '관리자·수납 담당·경리·조회 전용 4가지 역할로 할 일을 나눔',
+      '지출과 영수증·증빙 파일을 함께 기록해 월말 정산이 바로 끝남',
+      '내 임대 자료를 ZIP으로 PC에 백업하고 필요할 때 복원',
+    ],
     link: '/features#staff-notifications', action: '팀원 권한 살펴보기',
+  },
+  {
+    title: '여러 건물을 맡는 임대관리 업체', icon: Building2, plan: '프로 · 엔터프라이즈', tone: 'from-violet-400/25',
+    scene: '건물마다 담당자가 다르고, 검침과 고지서 발행에 며칠씩 걸렸다면',
+    points: [
+      '팀원마다 담당 건물을 지정해 맡은 건물만 보고 처리',
+      '휴대폰으로 호실별 검침값·계량기 사진을 저장하면 고지서에 자동 반영',
+      '건물별 공실·수납·지출 통계와 월·연 정산 보고서',
+      '회사 로고·전용 기능·외부 연동 등 업무에 맞춘 맞춤 개발',
+    ],
+    link: '/pricing#plan-enterprise', action: '엔터프라이즈 살펴보기',
   },
 ];
 
@@ -518,18 +553,30 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
 
       {/* ───────── 누가 사용하나요 ───────── */}
       <section aria-labelledby="audience-heading" className="bg-[#0e282e] text-white">
-        <div className={`${container} grid gap-8 py-14 sm:py-20 lg:grid-cols-[.85fr_1.5fr] lg:items-start lg:gap-12`}>
-          <div data-reveal>
-            <h2 id="audience-heading" className="landing-section-title">누가 사용하나요?</h2>
-            <p className="mt-4 max-w-sm break-keep leading-relaxed text-[#c2dad5]">한 채를 직접 관리하는 임대인부터 여러 건물을 운영하는 팀까지 사용할 수 있습니다.</p>
+        <div className={`${container} py-16 sm:py-24`}>
+          <div data-reveal className="max-w-2xl">
+            <p className="landing-kicker text-[#7cdbc2]">WHO IT'S FOR</p>
+            <h2 id="audience-heading" className="landing-section-title mt-2">누가 사용하나요?</h2>
+            <p className="mt-4 break-keep leading-relaxed text-[#c2dad5]">원룸 한 동을 직접 관리하는 건물주부터 여러 건물을 맡는 관리 업체까지, 상황에 맞는 기능과 요금제를 확인해 보세요.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-            {audiences.map(({ title, icon: Icon, description, link, action }, index) => (
-              <article data-reveal key={title} style={{ '--reveal-delay': `${index * 80}ms` } as CSSProperties} className="landing-audience rounded-2xl border border-white/15 bg-white/5 p-5 sm:p-6">
-                <Icon size={24} className="text-[#a5ecd7]" aria-hidden="true" />
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
+            {audiences.map(({ title, icon: Icon, plan, tone, scene, points, link, action }, index) => (
+              <article data-reveal key={title} style={{ '--reveal-delay': `${(index % 2) * 90}ms` } as CSSProperties}
+                className={`landing-audience relative flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${tone} to-white/[.03] p-5 sm:p-6`}>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-[#a5ecd7]"><Icon size={22} aria-hidden="true" /></span>
+                  <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-bold text-white">추천 · {plan}</span>
+                </div>
                 <h3 className="mt-4 break-keep text-xl font-extrabold">{title}</h3>
-                <p className="mt-2 break-keep text-sm leading-relaxed text-[#d2e3de]">{description}</p>
-                <a href={link} className="landing-inline-link mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-bold text-[#a5ecd7]">
+                <p className="mt-2 break-keep text-sm leading-relaxed text-[#c2dad5]">{scene}</p>
+                <ul className="mt-4 flex-1 space-y-2 border-t border-white/10 pt-4 text-sm">
+                  {points.map((point) => (
+                    <li key={point} className="flex items-start gap-2 break-keep leading-relaxed text-[#e3efeb]">
+                      <Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-[#7cdbc2]" /> {point}
+                    </li>
+                  ))}
+                </ul>
+                <a href={link} className="landing-inline-link mt-5 inline-flex min-h-10 items-center gap-2 text-sm font-bold text-[#a5ecd7]">
                   {action} <ArrowRight size={16} aria-hidden="true" />
                 </a>
               </article>
