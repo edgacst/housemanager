@@ -155,3 +155,58 @@ export async function saveBuildingReminderMode(buildingId: string, mode: Buildin
   const { data, error } = await supabase.from('buildings').update(values).eq('id', buildingId).select('id').maybeSingle();
   if (error || !data) throw new Error(error?.message ?? '건물 설정을 저장하지 못했습니다.');
 }
+
+// ── 납부일 전 안내 (이메일)
+
+export interface PreDueSettings { enabled: boolean; days: number }
+export interface UpcomingPreDue {
+  contract_id: string;
+  building_name: string;
+  room_number: string;
+  tenant_name: string;
+  tenant_email: string;
+  period_ym: string;
+  due_date: string;
+  days_left: number;
+  amount: number;
+}
+export interface PreDueLog {
+  id: string;
+  contract_id: string;
+  period_ym: string;
+  due_date: string;
+  amount: number;
+  email_to: string;
+  email_status: 'pending' | 'sent' | 'failed' | 'skipped';
+  error: string;
+  created_at: string;
+}
+
+export async function fetchPreDueSettings(): Promise<PreDueSettings> {
+  const { data, error } = await supabase.from('owner_reminder_settings').select('pre_due_enabled,pre_due_days').maybeSingle();
+  if (error) throw new Error('납부일 전 안내 설정을 불러오지 못했습니다.');
+  return { enabled: Boolean(data?.pre_due_enabled), days: Number(data?.pre_due_days ?? 3) };
+}
+
+export async function savePreDueSettings(settings: PreDueSettings) {
+  if (!Number.isInteger(settings.days) || settings.days < 1 || settings.days > 14) throw new Error('며칠 전에 보낼지 1~14일 사이로 골라 주세요.');
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error('다시 로그인해 주세요.');
+  const { error } = await supabase.from('owner_reminder_settings').upsert({
+    owner_id: auth.user.id, pre_due_enabled: settings.enabled, pre_due_days: settings.days, updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error('납부일 전 안내 설정을 저장하지 못했습니다.');
+}
+
+export async function fetchUpcomingPreDue(): Promise<UpcomingPreDue[]> {
+  const { data, error } = await supabase.rpc('owner_due_pre_due_notices');
+  if (error) throw new Error('보낼 안내를 불러오지 못했습니다.');
+  return (data ?? []) as UpcomingPreDue[];
+}
+
+export async function fetchPreDueLogs(): Promise<PreDueLog[]> {
+  const { data, error } = await supabase.from('pre_due_notices').select('id,contract_id,period_ym,due_date,amount,email_to,email_status,error,created_at')
+    .order('created_at', { ascending: false }).limit(30);
+  if (error) throw new Error('발송 기록을 불러오지 못했습니다.');
+  return (data ?? []) as PreDueLog[];
+}

@@ -13,6 +13,7 @@ import { parseFeeAmount } from '@/lib/feeNotices';
 import type { Building, Contract, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
 import { fetchLateInterestRate, saveLateInterestRate } from '@/lib/tenantNotices';
+import { PreDuePanel } from '@/components/PreDuePanel';
 
 interface Props {
   buildings: Building[];
@@ -81,6 +82,8 @@ export function ArrearsRemindersPage({ buildings, units, contracts, backAction, 
           발신 정보와 안내 규칙은 대표 계정에서 설정합니다. 이 화면에서는 보낼 안내와 보낸 기록을 확인할 수 있습니다.
         </p>
       )}
+
+      <PreDuePanel canEdit={isOwner} mailReady={Boolean(service?.mailReady)} contracts={contracts} />
 
       <DuePanel due={due} mailReady={Boolean(service?.mailReady)} onSent={refresh} canSend={canCompanyWide('payments')} />
 

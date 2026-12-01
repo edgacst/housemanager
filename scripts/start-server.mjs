@@ -206,7 +206,7 @@ async function main() {
 
   const serviceToken = () => token(config.jwtSecret, 'service_role', Math.floor(Date.now() / 1000) + 60, 'housemanager-server');
   if (!smtp) console.log('Service e-mail is not configured. Arrears notices go out by web push only; sign-up needs no e-mail confirmation.');
-  const reminders = createArrearsReminders({ restOrigin, serviceToken, mailConfig: smtp });
+  const reminders = createArrearsReminders({ restOrigin, serviceToken, mailConfig: smtp, appUrl: config.appUrl });
   // 운영 서버에서는 화면에서 DB 전체를 되돌리는 복원은 열지 않는다. 서버 백업 파일 목록과 수동 백업만 제공한다.
   services = createTenantAccountService({
     authOrigin, restOrigin, appOrigin: config.appUrl, serviceToken, reminders,
@@ -228,6 +228,7 @@ async function main() {
     try {
       const result = await reminders.run({ respectStartHour: true });
       if (result.notices > 0) console.log(`Arrears notices: ${result.notices} (e-mailed ${result.emailed}, failed ${result.failed}, web push ${result.pushed})`);
+      if (result.preDue > 0 || result.preDueFailed > 0) console.log(`Pre-due notices: e-mailed ${result.preDue}, failed ${result.preDueFailed}`);
     } catch {
       console.error('Automatic arrears notices did not complete. They will retry on the next run.');
     }

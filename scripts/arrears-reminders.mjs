@@ -118,6 +118,52 @@ ${candidate.payment_account ? `<p>입금 계좌: <strong>${escapeHtml(candidate.
   return { subject, text, html };
 }
 
+/**
+ * 납부일 전 안내 메일: 이번 달(또는 다음 달) 납부 금액·기한·입금 계좌를 미리 알린다.
+ * 미납 안내와 같이 회사 이름으로 서명하고 서비스 안내 문구는 넣지 않는다.
+ */
+export function buildPreDueMail(candidate, { appUrl = '' } = {}) {
+  const place = `${candidate.building_name} ${room(candidate.room_number)}`;
+  const signature = cleanName(candidate.sender_name) || '임대인';
+  const items = Array.isArray(candidate.items) && candidate.items.length
+    ? candidate.items : [{ label: '월세·관리비', amount: candidate.amount }];
+  const itemTotal = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const partlyPaid = itemTotal > Number(candidate.amount);
+  const when = Number(candidate.days_left) === 0 ? '오늘' : `${candidate.days_left}일 뒤`;
+  const portal = candidate.has_portal && appUrl ? `${appUrl}/tenant` : '';
+  const subject = `[${place}] ${month(candidate.period_ym)}분 월세·관리비 납부 안내 (납부일 ${day(candidate.due_date)})`;
+  const text = [
+    `${candidate.tenant_name}님, 안녕하세요.`,
+    '',
+    `${month(candidate.period_ym)}분 월세·관리비 납부일이 ${when}(${day(candidate.due_date)})입니다. 납부 금액을 미리 안내드립니다.`,
+    '',
+    `대상 호실: ${place}`,
+    ...items.map((item) => `· ${item.label}  ${won(item.amount)}`),
+    partlyPaid ? `이미 입금하신 금액을 뺀 남은 금액: ${won(candidate.amount)}` : `합계 ${won(candidate.amount)}`,
+    candidate.payment_account ? `입금 계좌: ${candidate.payment_account}` : '',
+    portal ? `세입자 포털에서 납부 내역과 고지서를 볼 수 있습니다: ${portal}` : '',
+    '',
+    '이미 입금하셨다면 이 메일은 무시해 주세요.',
+    '',
+    signature,
+  ].filter((line, index, lines) => line !== '' || (index > 0 && lines[index - 1] !== '')).join('\n');
+  const cell = 'border:1px solid #cbd5e1;padding:4px 8px';
+  const html = `<div style="font-family:'Malgun Gothic',sans-serif;font-size:14px;line-height:1.6;color:#1e293b">
+<p>${escapeHtml(candidate.tenant_name)}님, 안녕하세요.</p>
+<p>${escapeHtml(month(candidate.period_ym))}분 월세·관리비 납부일이 <strong>${escapeHtml(when)}(${escapeHtml(day(candidate.due_date))})</strong>입니다. 납부 금액을 미리 안내드립니다.</p>
+<p style="margin-bottom:4px">대상 호실: <strong>${escapeHtml(place)}</strong></p>
+<table style="border-collapse:collapse;margin:0 0 8px">
+${items.map((item) => `<tr><td style="${cell}">${escapeHtml(item.label)}</td><td style="${cell};text-align:right">${escapeHtml(won(item.amount))}</td></tr>`).join('\n')}
+<tr><th style="${cell};text-align:left">${partlyPaid ? '남은 금액' : '합계'}</th><th style="${cell};text-align:right">${escapeHtml(won(candidate.amount))}</th></tr>
+</table>
+${candidate.payment_account ? `<p>입금 계좌: <strong>${escapeHtml(candidate.payment_account)}</strong></p>` : ''}
+${portal ? `<p><a href="${escapeHtml(portal)}">세입자 포털</a>에서 납부 내역과 고지서를 볼 수 있습니다.</p>` : ''}
+<p>이미 입금하셨다면 이 메일은 무시해 주세요.</p>
+<p style="margin-top:20px;font-weight:bold">${escapeHtml(signature)}</p>
+</div>`;
+  return { subject, text, html };
+}
+
 function describeMailError(error) {
   if (error?.code === 'EAUTH' || error?.responseCode === 535) return '서비스 메일 서버 인증에 실패했습니다. 운영자에게 문의해 주세요.';
   if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(error?.code)) return '서비스 메일 서버에 연결하지 못했습니다. 다음 실행 때 확인해 주세요.';
@@ -132,7 +178,7 @@ const previewSample = (identity) => ({
   sender_name: identity.effective_sender_name || identity.sender_name || '임대인',
 });
 
-export function createArrearsReminders({ restOrigin, serviceToken, mailConfig, createTransport = transportFor, callDatabase, now = () => new Date() }) {
+export function createArrearsReminders({ restOrigin, serviceToken, mailConfig, appUrl = '', createTransport = transportFor, callDatabase, now = () => new Date() }) {
   let queue = Promise.resolve();
   const previews = new Map();
   const teamNotices = new Map();
@@ -181,6 +227,28 @@ export function createArrearsReminders({ restOrigin, serviceToken, mailConfig, c
       } catch (error) {
         await db('finish_arrears_reminder', { p_id: id, p_email_status: 'failed', p_error: describeMailError(error) }).catch(() => undefined);
         summary.failed += 1;
+      }
+    }
+    // 납부일 전 안내(이메일만). 메일 설정이 없으면 대상만 남기지 않고 건너뛴다.
+    summary.preDue = 0;
+    summary.preDueFailed = 0;
+    if (mailConfig) {
+      const upcoming = await db('due_pre_due_notices', { p_owner: owner, p_respect_start_hour: respectStartHour });
+      for (const candidate of Array.isArray(upcoming) ? upcoming : []) {
+        if (!emailPattern.test(candidate.tenant_email ?? '')) continue;
+        const id = await db('claim_pre_due_notice', {
+          p_contract: candidate.contract_id, p_period: candidate.period_ym, p_due: candidate.due_date,
+          p_amount: candidate.amount, p_items: candidate.items ?? [], p_email: candidate.tenant_email,
+        });
+        if (!id || !(await db('pre_due_notice_email_pending', { p_id: id }))) continue;
+        try {
+          await send(candidate.tenant_email, candidate.reply_to, candidate.sender_name, buildPreDueMail(candidate, { appUrl }));
+          await db('finish_pre_due_notice', { p_id: id, p_email_status: 'sent', p_error: '' });
+          summary.preDue += 1;
+        } catch (error) {
+          await db('finish_pre_due_notice', { p_id: id, p_email_status: 'failed', p_error: describeMailError(error) }).catch(() => undefined);
+          summary.preDueFailed += 1;
+        }
       }
     }
     return summary;

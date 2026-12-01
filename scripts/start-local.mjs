@@ -253,7 +253,7 @@ async function main() {
   await startDatabaseServices(applyMigrations);
 
   if (!mailConfig) console.log('Service e-mail is not configured. Arrears notices go out by web push only.');
-  const reminders = createArrearsReminders({ restOrigin, serviceToken, mailConfig });
+  const reminders = createArrearsReminders({ restOrigin, serviceToken, mailConfig, appUrl });
   tenantAccounts = createTenantAccountService({
     authOrigin, restOrigin, appOrigin: appUrl, serviceToken, reminders,
     backup: () => createLocalBackup(backupOptions), listBackups: listLocalBackups,
@@ -287,6 +287,7 @@ async function main() {
       if (result.notices > 0) {
         console.log(`Arrears notices: ${result.notices} (e-mailed ${result.emailed}, failed ${result.failed}, web push ${result.pushed})`);
       }
+      if (result.preDue > 0 || result.preDueFailed > 0) console.log(`Pre-due notices: e-mailed ${result.preDue}, failed ${result.preDueFailed}`);
     } catch {
       console.error('Automatic arrears notices did not complete. They will retry on the next scheduled run.');
     }

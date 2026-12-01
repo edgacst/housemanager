@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { buildReminderMail, createArrearsReminders, loadMailServerConfig } from '../scripts/arrears-reminders.mjs';
+import { buildPreDueMail, buildReminderMail, createArrearsReminders, loadMailServerConfig } from '../scripts/arrears-reminders.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'hm-reminders-'));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -85,7 +85,7 @@ test('a run sends from the service address in the company\'s name with replies t
   });
 
   const first = await service.run({ respectStartHour: true });
-  assert.deepEqual(first, { notices: 4, emailed: 1, failed: 1, pushed: 2, noEmail: 2, noChannel: 1 });
+  assert.deepEqual(first, { notices: 4, emailed: 1, failed: 1, pushed: 2, noEmail: 2, noChannel: 1, preDue: 0, preDueFailed: 0 });
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].from, { name: '(주)A회사', address: 'notice@houserent365.com' });
   assert.equal(sent[0].replyTo, 'manager@a-company.co.kr');
@@ -104,7 +104,7 @@ test('without a service mail server, notices still go out by web push and tenant
   const database = fakeDatabase([candidate]);
   const service = createArrearsReminders({ mailConfig: null, callDatabase: database.call, createTransport: () => { throw new Error('no mail'); } });
   assert.deepEqual(service.status(), { mailReady: false });
-  assert.deepEqual(await service.run(), { notices: 1, emailed: 0, failed: 0, pushed: 1, noEmail: 1, noChannel: 0 });
+  assert.deepEqual(await service.run(), { notices: 1, emailed: 0, failed: 0, pushed: 1, noEmail: 1, noChannel: 0, preDue: 0, preDueFailed: 0 });
   assert.equal(database.calls.find(([name]) => name === 'claim_arrears_reminder')[1].p_email, '');
   await assert.rejects(service.sendPreview('owner-1', { effective_reply_to: 'a@b.com' }), /준비되지 않았습니다/);
 });
@@ -147,4 +147,46 @@ test('team member notice mail names the company and role, links to sign-up, and 
   await assert.rejects(reminders.notifyTeamMember('owner-1', { to: 'staff@example.com', companyName: 'A', roleLabel: '', appUrl: 'https://x' }), /하루 30통/);
   const off = createArrearsReminders({ restOrigin: 'http://unused', serviceToken: () => 'x', mailConfig: null });
   assert.deepEqual(await off.notifyTeamMember('owner-1', { to: 'staff@example.com', companyName: 'A', roleLabel: '', appUrl: 'https://x' }), { sent: false, reason: 'mail-off' });
+});
+
+test('pre-due mail shows items, the remaining amount, due date, account and portal link, signed by the company', () => {
+  const mail = buildPreDueMail({
+    building_name: '행복빌라', room_number: '101', tenant_name: '홍길동', period_ym: '2026-12', due_date: '2026-12-05', days_left: 3,
+    amount: 350000, items: [{ label: '월세', amount: 500000 }, { label: '관리비', amount: 50000 }], payment_account: '국민 123-45',
+    sender_name: '(주)행복임대', has_portal: true,
+  }, { appUrl: 'https://houserent365.com' });
+  assert.equal(mail.subject, '[행복빌라 101호] 2026년 12월분 월세·관리비 납부 안내 (납부일 2026.12.05)');
+  assert.ok(mail.text.includes('납부일이 3일 뒤(2026.12.05)'));
+  assert.ok(mail.text.includes('· 월세  500,000원'));
+  assert.ok(mail.text.includes('남은 금액: 350,000원'));
+  assert.ok(mail.text.includes('입금 계좌: 국민 123-45'));
+  assert.ok(mail.text.includes('https://houserent365.com/tenant'));
+  assert.ok(mail.text.trimEnd().endsWith('(주)행복임대'));
+  assert.doesNotMatch(mail.text, /하우스매니저/);
+});
+
+test('reminder run sends pre-due mails once per contract and month, only when mail is configured', async () => {
+  const calls = [];
+  const sent = [];
+  const candidate = { contract_id: 'c1', building_name: 'A', room_number: '1', tenant_name: '김', tenant_email: 't@example.com', period_ym: '2026-12',
+    due_date: '2026-12-03', days_left: 2, amount: 550000, items: [], payment_account: '', sender_name: '회사', reply_to: 'o@example.com', has_portal: false };
+  const callDatabase = async (name, body) => {
+    calls.push(name);
+    if (name === 'due_arrears_reminders') return [];
+    if (name === 'due_pre_due_notices') return [candidate];
+    if (name === 'claim_pre_due_notice') return calls.filter((n) => n === 'claim_pre_due_notice').length === 1 ? 'id-1' : null;
+    if (name === 'pre_due_notice_email_pending') return true;
+    return null;
+  };
+  const reminders = createArrearsReminders({ restOrigin: 'http://unused', serviceToken: () => 'x', mailConfig, callDatabase,
+    createTransport: () => ({ sendMail: async (mail) => { sent.push(mail); } }) });
+  const first = await reminders.run({});
+  const second = await reminders.run({});
+  assert.equal(first.preDue, 1);
+  assert.equal(second.preDue, 0);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].replyTo, 'o@example.com');
+  assert.ok(calls.includes('finish_pre_due_notice'));
+  const off = createArrearsReminders({ restOrigin: 'http://unused', serviceToken: () => 'x', mailConfig: null, callDatabase: async (name) => (name === 'due_arrears_reminders' ? [] : [candidate]) });
+  assert.equal((await off.run({})).preDue, 0);
 });
