@@ -39,7 +39,7 @@ export function PlanUsageCard({ today }: { today: string }) {
     <section aria-labelledby="plan-usage-title" className="rounded-2xl bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="plan-usage-title" className="flex items-center gap-2 font-bold text-gray-900">
-          <BadgeCheck className="h-5 w-5 text-blue-600" aria-hidden="true" /> {info.operator ? '운영자 계정 · 요금제 제한 없음' : <>현재 요금제: {PLAN_LABELS[info.plan]}{info.trial && ' (1개월 무료 체험)'}</>}
+          <BadgeCheck className="h-5 w-5 text-blue-600" aria-hidden="true" /> {info.operator ? '운영자 계정 · 요금제 제한 없음' : <>현재 요금제: {PLAN_LABELS[info.plan]}{info.trial && ' (3개월 무료 체험)'}</>}
         </h2>
         <p className="text-xs text-gray-600">
           {info.operator ? '사이트 운영자 계정은 건물·호실·팀원 수와 이용 기간 제한이 없습니다.' : info.expired

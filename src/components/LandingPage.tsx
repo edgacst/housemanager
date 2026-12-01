@@ -15,7 +15,7 @@ const reducedMotion = '(prefers-reduced-motion: reduce)';
 const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia(reducedMotion).matches;
 
 const steps = [
-  { title: '계정 만들기', description: '개인회원 또는 사업자 회원으로 가입하면 스타터 요금제를 1개월 무료로 체험합니다.' },
+  { title: '계정 만들기', description: '개인회원 또는 사업자 회원으로 가입하면 스타터 요금제를 3개월 무료로 체험합니다.' },
   { title: '건물과 호실 등록', description: '주소와 호실 정보를 입력하고 건물별로 정리합니다.' },
   { title: '계약 등록', description: '임차인과 계약을 연결하고 월세와 관리비 납부 현황을 확인합니다.' },
   { title: '고지·안내 자동화', description: '관리비 고지서를 발행하고 납부일 전 안내와 미납 자동 안내를 켜면 세입자 안내가 자동으로 나갑니다.' },
@@ -84,11 +84,11 @@ const audiences = [
 const frequentlyAsked = [
   { question: '세입자도 회원가입을 해야 하나요?', answer: '임대인이 계약 상세에서 세입자 계정을 발급하고 직접 전달할 수 있습니다. 세입자는 그 계정으로 납부 내역과 고지서, 임대인 공지를 보고 사진을 붙여 수리를 요청합니다.' },
   { question: '직원도 같이 쓸 수 있나요?', answer: '직원은 평소처럼 회원가입하고, 대표가 팀원 관리에서 그 이메일과 역할(관리자·수납 담당·경리·조회 전용), 담당 건물을 등록하면 직원이 로그인할 때 자동으로 팀원이 됩니다. 팀원 화면에는 권한이 있는 메뉴만 보입니다.' },
-  { question: '스타터와 프로는 무엇이 다른가요?', answer: '스타터는 건물·계약·고지서·수납·정산 같은 기본 임대관리를 모두 쓸 수 있고, 프로는 여기에 미납 자동 안내와 납부일 전 안내, 상가 부가세·간주임대료 자료, 팀원별 담당 건물 지정이 더해집니다. 규모도 스타터 10동·100호실·팀원 5명, 프로 20동·400호실·팀원 10명으로 다릅니다. 1개월 무료 체험 동안에는 프로 기능까지 모두 써 볼 수 있습니다.' },
+  { question: '스타터와 프로는 무엇이 다른가요?', answer: '스타터는 건물·계약·고지서·수납·정산 같은 기본 임대관리를 모두 쓸 수 있고, 프로는 여기에 미납 자동 안내와 납부일 전 안내, 상가 부가세·간주임대료 자료, 팀원별 담당 건물 지정이 더해집니다. 규모도 스타터 10동·100호실·팀원 5명, 프로 20동·400호실·팀원 10명으로 다릅니다. 3개월 무료 체험 동안에는 프로 기능까지 모두 써 볼 수 있습니다.' },
   { question: '상가 부가세 신고 자료도 나오나요?', answer: '상가·사무실 계약을 과세로 표시하면 정산의 부가세·분기에서 분기·반기별 공급가액과 세액, 보증금 간주임대료를 계산해 엑셀이나 PDF로 받을 수 있습니다. 신고 참고 자료이니 실제 신고 금액은 세무사와 확인하세요.' },
   { question: '세입자에게 가는 안내는 누구 이름으로 나가나요?', answer: '관리비 고지서, 납부일 전 안내, 미납 안내는 가입할 때 입력한 회사 이름으로 발송되고, 세입자가 답장하면 회사 이메일로 받습니다. 하우스매니저 이름은 표시되지 않습니다.' },
   { question: '휴대폰에서도 쓸 수 있나요?', answer: '별도 설치 없이 휴대폰 브라우저에서 그대로 쓸 수 있고, 홈 화면에 추가하면 앱처럼 열립니다. PC 알림을 켜면 수리 요청·납부 같은 주요 알림을 받을 수 있습니다.' },
-  { question: '무료 체험이 끝나면 어떻게 되나요?', answer: '가입하면 스타터 요금제를 1개월 무료로 쓰며(체험 중에는 프로 기능 포함), 결제 정보가 필요 없고 자동으로 결제되지 않습니다. 체험이 끝나면 등록한 자료 조회와 수납 기록은 계속할 수 있지만 건물·호실·팀원을 새로 추가할 수 없습니다. 계속 쓰려면 구독을 신청해 주세요.' },
+  { question: '무료 체험이 끝나면 어떻게 되나요?', answer: '가입하면 스타터 요금제를 3개월 무료로 쓰며(체험 중에는 프로 기능 포함), 결제 정보가 필요 없고 자동으로 결제되지 않습니다. 체험이 끝나면 등록한 자료 조회와 수납 기록은 계속할 수 있지만 건물·호실·팀원을 새로 추가할 수 없습니다. 계속 쓰려면 구독을 신청해 주세요.' },
   { question: '구독과 결제는 어떻게 하나요?', answer: '요금 안내에서 이 플랜 구독하기를 누르고 연락처를 남기면 담당자가 결제 방법(계좌이체, 세금계산서)을 안내드립니다. 결제가 확인되면 바로 요금제가 적용됩니다. 결제 후 10일 이내에는 전액 환불됩니다.' },
   { question: '계약서와 수납 자료를 내 PC에 보관할 수 있나요?', answer: '운영 도구에서 내 임대 자료와 계약서 원본을 ZIP으로 저장하고, 필요할 때 백업에서 누락된 기록을 복원할 수 있습니다.' },
 ];
@@ -375,7 +375,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             <div data-intro className="mt-9 flex flex-wrap gap-3 [--intro-delay:400ms]">
               {!signedIn && (
                 <a href="/signup" className="landing-action landing-shine relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#a5ecd7] px-6 text-sm font-extrabold text-[#09242b] shadow-[0_12px_30px_rgba(94,234,212,0.25)] transition-colors hover:bg-[#c9f7e9] sm:text-base">
-                  1개월 무료로 시작하기 <ArrowRight size={17} aria-hidden="true" />
+                  3개월 무료로 시작하기 <ArrowRight size={17} aria-hidden="true" />
                 </a>
               )}
               <a href="#workflow" className="landing-action inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/[.06] px-6 text-sm font-bold text-white backdrop-blur transition-colors hover:bg-white/15 sm:text-base">
@@ -383,7 +383,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               </a>
             </div>
             <ul data-intro className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-200 [--intro-delay:480ms]">
-              {['1개월 무료 체험', '결제 정보 없이 시작', '안내는 우리 회사 이름으로'].map((item) => (
+              {['3개월 무료 체험', '결제 정보 없이 시작', '안내는 우리 회사 이름으로'].map((item) => (
                 <li key={item} className="flex items-center gap-1.5"><BadgeCheck size={16} aria-hidden="true" className="text-[#7cdbc2]" /> {item}</li>
               ))}
             </ul>

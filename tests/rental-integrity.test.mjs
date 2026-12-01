@@ -560,9 +560,9 @@ test('plan usage reads as used over limit, and unlimited plans show no ratio', (
   assert.equal(daysLeft(null, '2026-11-30'), null);
 });
 
-test('there is no free plan: sign-up starts with a one-month starter trial', () => {
+test('there is no free plan: sign-up starts with a three-month starter trial', () => {
   assert.deepEqual(subscriptionPlans.map((plan) => plan.id), ['starter', 'pro', 'enterprise']);
-  assert.equal(subscriptionPlans[0].trial, '가입 후 1개월 체험 무료');
+  assert.equal(subscriptionPlans[0].trial, '가입 후 3개월 체험 무료');
 });
 
 test('a paid month ends the day before the same date next month, like the trial', () => {

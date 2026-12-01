@@ -40,8 +40,8 @@ export const subscriptionPlans = [
     capacity: { buildings: 10, units: 100, members: 5, storageGb: 1 },
     price: '월 22,000원',
     priceDetail: '부가세 포함',
-    /** 회원가입하면 1개월 무료로 시작한다 */
-    trial: '가입 후 1개월 체험 무료',
+    /** 회원가입하면 3개월 무료로 시작한다 */
+    trial: '가입 후 3개월 체험 무료',
     includes: '기본 임대관리 기능 (자동 안내·부가세 자료 제외)',
     benefits: starterBenefits,
     contactLabel: '스타터 문의하기',

@@ -68,7 +68,7 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
                 </ul>
                 {'trial' in plan && !signedIn && (
                   <a href="/signup" className={`${planAction} mb-2 bg-[#10344a] text-white hover:bg-[#18536b]`}>
-                    1개월 무료로 시작하기 <ArrowRight size={16} aria-hidden="true" />
+                    3개월 무료로 시작하기 <ArrowRight size={16} aria-hidden="true" />
                   </a>
                 )}
                 {'contactLabel' in plan ? (

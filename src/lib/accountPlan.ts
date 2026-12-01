@@ -10,7 +10,7 @@ export interface PlanLimits { buildings: number | null; units: number | null; me
 export interface AccountPlan {
   plan: PlanId;
   saved_plan: PlanId;
-  /** 가입 후 1개월 무료 체험 중인지 */
+  /** 가입 후 3개월 무료 체험 중인지 */
   trial: boolean;
   ends_at: string | null;
   /** 이용 기간이 끝나 새 건물·호실·팀원을 추가할 수 없는 상태 */
@@ -132,7 +132,7 @@ export async function closeSubscriptionRequest(id: string, status: 'done' | 'can
 }
 
 /**
- * 결제 확인 후 이용 종료일 기본값: 1개월 뒤 같은 날의 전날 (DB의 체험 종료일 계산과 같다).
+ * 결제 확인 후 이용 종료일 기본값: 1개월 뒤 같은 날의 전날 (DB의 체험 종료일과 같은 방식).
  * 다음 달에 같은 날이 없으면 그 달 마지막 날을 기준으로 한다. 예: 11-30 → 12-29, 01-31 → 02-27
  */
 export function defaultPaidEndDate(today: string) {
