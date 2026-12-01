@@ -19,6 +19,7 @@ import { missingPaymentContracts } from '@/lib/billing';
 import { fillMissingPastMonths, generateMonthlyPayments } from '@/lib/payments';
 import { todayISO } from '@/lib/format';
 import { TeamPage } from '@/components/TeamPage';
+import { TenantNoticesPage } from '@/components/TenantNoticesPage';
 import { Button } from '@/components/forms';
 import { TEAM_ROLE_LABELS, fetchTeamContext, leaveTeam, type TeamContext } from '@/lib/team';
 import { TeamAccessContext } from '@/lib/teamAccess';
@@ -272,6 +273,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
           <SettlementsPage buildings={buildings} units={units} contracts={contracts} payments={payments} today={today} />
         )}
         {tab === 'team' && !team.is_member && <TeamPage buildings={buildings} backAction={dashboardBack} />}
+        {tab === 'tenant-notices' && <TenantNoticesPage buildings={buildings} backAction={dashboardBack} />}
         {tab === 'operations' && (
           <OperationsPage buildings={buildings} units={units} contracts={contracts} payments={payments} today={today} reload={() => reload(false)} />
         )}

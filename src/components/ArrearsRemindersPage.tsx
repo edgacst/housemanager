@@ -12,6 +12,7 @@ import { formatBuildingRoom, formatDate, formatKRW, todayISO } from '@/lib/forma
 import { parseFeeAmount } from '@/lib/feeNotices';
 import type { Building, Contract, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { fetchLateInterestRate, saveLateInterestRate } from '@/lib/tenantNotices';
 
 interface Props {
   buildings: Building[];
@@ -74,6 +75,7 @@ export function ArrearsRemindersPage({ buildings, units, contracts, backAction, 
       {isOwner ? <>
         <SenderPanel identity={identity} service={service} onSaved={refresh} />
         <RuleSettings buildings={buildings} onSaved={async () => { await reload(); await refresh(); }} />
+        <LateInterestSettings />
       </> : (
         <p className="rounded-2xl bg-white p-4 text-sm text-gray-600 shadow-sm">
           발신 정보와 안내 규칙은 대표 계정에서 설정합니다. 이 화면에서는 보낼 안내와 보낸 기록을 확인할 수 있습니다.
@@ -474,6 +476,57 @@ function HistoryPanel({ logs, buildings, units, contracts }: { logs: ReminderLog
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+/** 연체 이자(선택): 연 이율을 정하면 미납 목록에 참고 금액을 함께 보여 준다. 자동으로 청구하지는 않는다. */
+function LateInterestSettings() {
+  const [rate, setRate] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+
+  // 저장된 값을 다 불러오기 전에는 입력을 막아, 늦게 도착한 값이 입력한 값을 덮어쓰지 않게 한다.
+  useEffect(() => {
+    let active = true;
+    fetchLateInterestRate()
+      .then((value) => { if (active) setRate(String(value)); })
+      .catch(() => { if (active) { setRate('0'); setMessage({ text: '저장된 연체 이자 설정을 불러오지 못했습니다.', error: true }); } });
+    return () => { active = false; };
+  }, []);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    try {
+      const value = Number(rate || 0);
+      await saveLateInterestRate(value);
+      setMessage({ text: value > 0 ? `연 ${value}%로 저장했습니다. 미납 목록에 연체 이자(참고)가 표시됩니다.` : '연체 이자 표시를 껐습니다.', error: false });
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : '저장하지 못했습니다.', error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm" aria-labelledby="late-interest-title">
+      <h2 id="late-interest-title" className="font-bold text-gray-900">연체 이자 (선택)</h2>
+      <p className="text-sm text-gray-600">
+        계약서에 연체 이자 약정이 있을 때 연 이율을 입력하면, 미납 목록에 납부기한 다음 날부터 오늘까지의 연체 이자를 참고 금액으로 보여 줍니다.
+        자동으로 청구하거나 안내 메일에 넣지는 않습니다. 이자제한법에 따라 연 20%를 넘을 수 없습니다.
+      </p>
+      <form onSubmit={save} className="flex flex-wrap items-end gap-2">
+        <div className="w-40">
+          <Field label="연 이율">
+            <Input inputMode="decimal" value={rate ?? ''} suffix="%" disabled={busy || rate === null} onChange={(event) => setRate(event.target.value.replace(/[^0-9.]/g, ''))}
+              hint="0이면 표시하지 않습니다. 예: 12 (연 12%)" />
+          </Field>
+        </div>
+        <Button type="submit" variant="secondary" disabled={busy || rate === null}>{busy ? '저장 중…' : '저장'}</Button>
+      </form>
+      {message && <p role={message.error ? 'alert' : 'status'} className={`text-sm ${message.error ? 'text-red-700' : 'text-green-700'}`}>{message.text}</p>}
     </section>
   );
 }

@@ -593,3 +593,13 @@ test('team role permissions match the database role table', async () => {
   assert.equal(teamCanCompanyWide({ is_member: true, owner_id: 'o', role: 'cashier', all_buildings: true, permissions: TEAM_ROLE_PERMISSIONS.cashier }, 'payments'), true);
   assert.equal(teamCanCompanyWide({ is_member: true, owner_id: 'o', role: 'cashier', all_buildings: false, permissions: TEAM_ROLE_PERMISSIONS.cashier }, 'payments'), false);
 });
+
+test('late interest is a reference amount from the day after the due date, rounded down', async () => {
+  const { lateInterest } = await vite.ssrLoadModule('/src/lib/tenantNotices.ts');
+  assert.deepEqual(lateInterest(500000, '2026-11-05', '2026-11-05', 12), { days: 0, amount: 0 });
+  assert.deepEqual(lateInterest(500000, '2026-11-05', '2026-12-05', 12), { days: 30, amount: 4931 });
+  assert.deepEqual(lateInterest(500000, '2026-11-05', '2026-12-05', 0), { days: 0, amount: 0 });
+  assert.deepEqual(lateInterest(0, '2026-11-05', '2026-12-05', 12), { days: 0, amount: 0 });
+  // 2028년 2월(윤년)을 지나도 실제 날짜 차이로 센다.
+  assert.equal(lateInterest(1000000, '2028-02-27', '2028-03-01', 20).days, 3);
+});

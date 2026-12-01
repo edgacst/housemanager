@@ -15,6 +15,7 @@ import { usePaymentMonth } from '@/lib/usePaymentMonth';
 import { Button, Field, Input, Select } from '@/components/forms';
 import type { Building, Contract, Payment, RenewalStatus, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { lateInterest, useLateInterestRate } from '@/lib/tenantNotices';
 
 interface UnpaidPageProps {
   buildings: Building[];
@@ -70,6 +71,9 @@ export function UnpaidPage({ buildings, contracts, payments, units, today, reloa
     ? cumulativeArrears({ units, contracts, currentPayments: payments, previousPayments, today, buildingId })
     : null;
   const arrears = accumulated ?? monthly;
+  const interestRate = useLateInterestRate();
+  const interestTotal = arrears && interestRate > 0
+    ? arrears.rows.reduce((sum, row) => sum + lateInterest(row.remaining, row.dueDate, today, interestRate).amount, 0) : 0;
   const buildingNames = new Map(buildings.map((building) => [building.id, building.name]));
   const selectedBuilding = buildingId ? buildingNames.get(buildingId) ?? '선택한 건물' : '전체 건물';
 
@@ -119,6 +123,7 @@ export function UnpaidPage({ buildings, contracts, payments, units, today, reloa
 
   function renderRow(row: ArrearsRow, inGroup = false) {
     return <ArrearsEntry key={`${row.contract.id}-${row.month}`} row={row} location={location(row)} inGroup={inGroup} disabled={updating}
+      interest={lateInterest(row.remaining, row.dueDate, today, interestRate)} interestRate={interestRate}
       onPayment={() => setTarget({ contract: row.contract, ym: row.month })}
       onReminder={() => setReminder({ contract: row.contract, unit: row.unit ?? null, ym: row.month, remaining: row.remaining })} />;
   }
@@ -172,6 +177,7 @@ export function UnpaidPage({ buildings, contracts, payments, units, today, reloa
           </div>
           <p className="mt-1.5 text-3xl font-bold">{formatKRW(arrears.total)}</p>
           <p className="mt-1 text-sm">{cumulative ? `미납 내역 ${arrears.rows.length.toLocaleString('ko-KR')}건` : `${arrears.rows.length.toLocaleString('ko-KR')}건 미납`}</p>
+          {interestTotal > 0 && <p className="mt-1 text-sm">연체 이자(참고, 연 {interestRate}%) {formatKRW(interestTotal)}</p>}
         </div>
       )}
 
@@ -262,8 +268,10 @@ export function UnpaidPage({ buildings, contracts, payments, units, today, reloa
   );
 }
 
-function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder }: {
+function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder, interest, interestRate }: {
   row: ArrearsRow;
+  interest: { days: number; amount: number };
+  interestRate: number;
   location: string;
   inGroup: boolean;
   disabled: boolean;
@@ -286,6 +294,11 @@ function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder 
         <div>
           <p className="text-xs text-gray-600">납부액 {formatKRW(row.paid)} / 청구액 {formatKRW(row.expected)}</p>
           <p className="text-lg font-bold text-red-600">미납 {formatKRW(row.remaining)}</p>
+          {interest.amount > 0 && (
+            <p className="text-xs text-gray-600" title="납부기한 다음 날부터 오늘까지, 설정한 연 이율로 계산한 참고 금액입니다">
+              연체 이자(참고) {formatKRW(interest.amount)} · 연 {interestRate}% · {interest.days}일
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="secondary" className="!px-3 !py-2 text-xs" disabled={disabled} onClick={onReminder}>

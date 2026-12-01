@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { repairStatuses, type PortalContract } from '@/lib/tenantPortal';
 import { REPAIR_PHOTO_LIMIT, checkFiles, repairPhotos } from '@/lib/attachments';
 import { RepairPhotos } from '@/components/Attachments';
+import { fetchPortalNotices, type TenantPortalNotice } from '@/lib/tenantNotices';
 
 const paymentLabels = { paid: '완납', partial: '일부납', unpaid: '미납' };
 
@@ -116,10 +117,11 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
                 ))}
               </dl>
             </section>
-            <TenantContractFiles key={contract.id} contractId={contract.id} />
+            <TenantLandlordNotices />
+            <TenantContractFiles key={`files-${contract.id}`} contractId={contract.id} />
             <TenantFeeNotices key={`notices-${contract.id}`} contractId={contract.id} />
             <TenantPayments contract={contract} />
-            <TenantRepairs key={contract.id} contract={contract} onSaved={load} />
+            <TenantRepairs key={`repairs-${contract.id}`} contract={contract} onSaved={load} />
           </>
         )}
       </main>
@@ -192,6 +194,38 @@ function TenantContractFiles({ contractId }: { contractId: string }) {
             </Button>
           </li>)}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** 임대인이 올린 공지 (최근 30건). 처음에는 최근 3건을 펼쳐 보여 준다. */
+function TenantLandlordNotices() {
+  const [notices, setNotices] = useState<TenantPortalNotice[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetchPortalNotices().then((rows) => { if (active) setNotices(rows); }).catch(() => { if (active) setNotices([]); });
+    return () => { active = false; };
+  }, []);
+  if (!notices?.length) return null;
+  const visible = showAll ? notices : notices.slice(0, 3);
+  return (
+    <section data-tone="sky" className="tinted-card space-y-3 rounded-2xl p-5 shadow-sm" aria-labelledby="landlord-notices-title">
+      <h2 id="landlord-notices-title" className="font-bold text-gray-900">임대인 공지</h2>
+      <ul className="space-y-2">
+        {visible.map((notice) => (
+          <li key={notice.id} className="rounded-xl border border-gray-200 bg-white p-3 text-sm">
+            <p className="break-words font-semibold text-gray-900">{notice.title}</p>
+            <p className="mt-0.5 text-xs text-gray-500">{notice.company}{notice.building_name ? ` · ${notice.building_name}` : ''} · {formatDate(todayISO(new Date(notice.created_at)))}</p>
+            <p className="mt-1.5 whitespace-pre-wrap break-words text-gray-700">{notice.body}</p>
+          </li>
+        ))}
+      </ul>
+      {notices.length > 3 && (
+        <button type="button" className="text-sm font-semibold text-blue-700 hover:underline" onClick={() => setShowAll((value) => !value)}>
+          {showAll ? '접기' : `이전 공지 ${notices.length - 3}건 더 보기`}
+        </button>
       )}
     </section>
   );
