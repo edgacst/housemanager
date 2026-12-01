@@ -77,3 +77,32 @@ systemctl status housemanager          # 상태
 journalctl -u housemanager -f          # 실시간 로그
 curl -s http://127.0.0.1:8080/healthz  # 앱 서버 응답 (ok)
 ```
+
+## 예전 하우스렌트(Cloudflare D1) 자료 옮기기
+
+houserent365.com의 예전 서비스("하우스렌트1.3", Cloudflare Workers + D1) 자료를 하우스매니저로 옮기는 순서입니다. 도메인을 바꾸기 **전에** 합니다.
+
+1. **원본 내보내기** (예전 프로젝트 폴더가 있는 PC에서, Cloudflare 로그인 필요)
+   ```bash
+   cd houseRentapp
+   npx wrangler login
+   npx wrangler d1 export houserent-db --remote --output=houserent.sql
+   ```
+   원본 D1은 읽기만 하며 바뀌지 않습니다. `houserent.sql`은 회원 정보가 들어 있으니 안전하게 보관하고, 이전이 끝나면 지웁니다.
+2. **서버로 복사**: `scp houserent.sql root@서버IP:/root/` 한 뒤 서버에서 서비스 계정만 읽을 수 있게 옮깁니다: `install -o housemanager -g housemanager -m 600 /root/houserent.sql /var/lib/housemanager/houserent.sql`
+3. **미리 보기** (아무것도 바꾸지 않음)
+   ```bash
+   cd /opt/housemanager/app
+   sudo -u housemanager bash -c "set -a; . /etc/housemanager/housemanager.env; set +a; node scripts/import-houserent.mjs --source /var/lib/housemanager/houserent.sql --dry-run"
+   ```
+4. **옮기기**: 같은 명령에서 `--dry-run`을 빼고 실행합니다. 한 번의 DB 트랜잭션으로 넣고, 결과에 항목별 개수와 건너뛴 이유가 나옵니다. 다시 실행해도 이미 옮긴 항목은 다시 넣지 않습니다.
+
+옮기는 것과 옮기지 않는 것:
+
+| 옮김 | 옮기지 않음 (결과에 개수 표시) |
+|---|---|
+| 회원(대표·팀원 계정, 이메일 인증된 상태로), 건물, 호실, 세입자·계약(계약서 첨부 포함), 월세 납부 기록(납부 완료는 입금 기록 포함), 지출(영수증 포함), 수리 요청(사진 3장까지) | 별도 관리비 청구, 게시판, 세입자 PIN 포털, 건물 사진·문서 |
+
+- **예전 비밀번호는 옮길 수 없습니다.** 회원은 로그인 화면의 [비밀번호를 잊으셨나요?]로 새 비밀번호를 정합니다. 그래서 이전 전에 **메일 설정이 되어 있어야** 합니다. 회원들에게 미리 안내해 주세요.
+- 옮긴 대표 계정은 옮긴 날부터 1개월 스타터 체험으로 시작합니다. 기존 유료 회원은 운영 관리자 화면에서 요금제를 정해 주세요. 요금제 한도는 이전할 때는 검사하지 않습니다.
+- 같은 호실에 기간이 겹치는 진행 중 계약처럼 하우스매니저 규칙에 맞지 않는 항목은 건너뛰고 결과에 이유를 남깁니다. 건너뛴 항목은 화면에서 직접 입력해 주세요.
