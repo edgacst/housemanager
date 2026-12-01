@@ -10,6 +10,8 @@ const restoreStatusPath = `${restorePath}/status`;
 const reminderStatusPath = '/local/v1/reminders/status';
 const reminderPreviewPath = '/local/v1/reminders/preview';
 const reminderRunPath = '/local/v1/reminders/run';
+const teamNoticePath = '/local/v1/reminders/team-notice';
+const teamRoleLabels = { admin: '관리자', cashier: '수납 담당', accountant: '경리', viewer: '조회 전용' };
 const usernamePattern = /^[a-z0-9][a-z0-9._-]{3,31}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -202,7 +204,7 @@ export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, 
           backingUp = false;
         }
       }
-      if (reminders && [reminderStatusPath, reminderPreviewPath, reminderRunPath].includes(request.url ?? '')) {
+      if (reminders && [reminderStatusPath, reminderPreviewPath, reminderRunPath, teamNoticePath].includes(request.url ?? '')) {
         requireOrigin(request);
         if (maintenance()) throw new RequestError(503, '데이터 복원 중입니다. 완료 후 다시 시도해 주세요.');
         const owner = await getLandlord(request.headers.authorization);
@@ -226,6 +228,18 @@ export function createTenantAccountService({ authOrigin, restOrigin, appOrigin, 
             return send(response, 200, await reminders.sendPreview(owner, identity.data));
           }
           if (request.url === reminderRunPath && request.method === 'POST') return send(response, 200, await reminders.run({ owner: team.data.owner_id, respectStartHour: false }));
+          if (request.url === teamNoticePath && request.method === 'POST') {
+            // 대표가 방금 추가한(대기 중인) 이메일에만 보낸다. 아무 주소로나 메일을 보내는 통로가 되지 않게 한다.
+            if (member) throw new RequestError(403, '팀원 안내 메일은 대표 계정에서 보낼 수 있습니다.');
+            const { email } = await readJson(request);
+            const target = String(email ?? '').trim().toLowerCase();
+            const overview = await call(`${restOrigin}/rpc/owner_team`, 'POST', {}, request.headers.authorization);
+            const invite = overview.ok ? overview.data?.invites?.find((item) => item.email === target) : null;
+            if (!invite) throw new RequestError(404, '대기 중인 팀원 등록을 찾을 수 없습니다.');
+            return send(response, 200, await reminders.notifyTeamMember(owner, {
+              to: target, companyName: team.data.company_name, roleLabel: teamRoleLabels[invite.role], appUrl: appOrigin,
+            }));
+          }
         } catch (error) {
           if (error instanceof ReminderError) throw new RequestError(error.status, error.message);
           if (error instanceof RequestError) throw error;

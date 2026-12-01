@@ -31,6 +31,11 @@ export default defineConfig({
         target: 'http://127.0.0.1:45435',
         changeOrigin: true,
       },
+      // 가입 인증·비밀번호 재설정 메일의 링크는 로그인 서버의 /verify로 바로 온다(앞의 /auth/v1 없이).
+      '/verify': {
+        target: 'http://127.0.0.1:45433',
+        changeOrigin: true,
+      },
       '/auth/v1': {
         target: 'http://127.0.0.1:45433',
         changeOrigin: true,

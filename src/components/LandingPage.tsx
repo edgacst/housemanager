@@ -129,7 +129,7 @@ const audiences = [
   {
     title: '임대관리 업체와 운영팀',
     icon: UsersRound,
-    description: '직원을 팀원으로 초대해 역할과 담당 건물을 정하고, 여러 건물의 수납·수리·정산 현황을 함께 관리하세요.',
+    description: '직원 이메일을 팀원으로 등록해 역할과 담당 건물을 정하고, 여러 건물의 수납·수리·정산 현황을 함께 관리하세요.',
     link: '/features#staff-notifications',
     action: '팀원 권한 살펴보기',
   },

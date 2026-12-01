@@ -54,11 +54,13 @@ HOUSEMANAGER_SMTP_PORT=465          # 465(SSL) 또는 587(STARTTLS)
 HOUSEMANAGER_SMTP_USER=...
 HOUSEMANAGER_SMTP_PASS=...
 HOUSEMANAGER_MAIL_FROM=no-reply@houserent365.com
-HOUSEMANAGER_AUTH_AUTOCONFIRM=false # 가입 시 이메일 인증을 켬
 ```
 
+- 유료 업체 없이 **Gmail + 앱 비밀번호**로도 시작할 수 있습니다: `HOUSEMANAGER_SMTP_HOST=smtp.gmail.com`, 포트 465, 사용자·보내는 주소는 Gmail 주소, 비밀번호는 Google 계정의 앱 비밀번호(16자리). 개인 Gmail은 하루 약 500통까지 보낼 수 있습니다.
+- 메일을 설정하면 **가입 이메일 인증**과 **비밀번호 재설정 메일**이 자동으로 켜집니다.
+
 - 메일 업체 화면의 안내대로 도메인 DNS에 **SPF, DKIM, DMARC** 레코드를 추가해야 스팸함으로 가지 않습니다.
-- 메일을 설정하기 전에는 가입하면 바로 로그인되고(이메일 인증 없음), 미납 안내는 웹 푸시로만 나갑니다.
+- 메일을 설정하기 전에는 가입하면 바로 로그인되고(이메일 인증 없음), 비밀번호 재설정 메일을 보낼 수 없으며, 미납 안내는 웹 푸시로만 나갑니다. **실제 서비스를 공개하기 전에는 반드시 메일을 설정하세요.** 이메일 인증이 없으면 다른 사람이 직원 이메일로 먼저 가입해 팀원 자리를 가로챌 수 있습니다.
 - 업체가 정해지면 `src/lib/siteOperator.ts`의 `mailSender`에 업체 정보를 넣어 개인정보처리방침에도 표시합니다.
 
 ## 백업

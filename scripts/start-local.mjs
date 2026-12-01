@@ -124,12 +124,25 @@ async function main() {
 
   prepareDatabase(psql, keys.rest);
 
+  // 서비스 발송 메일 서버: 운영은 환경 변수, 개발은 .housemanager-local/mail-server.json
+  // 설정이 있으면 가입 인증·비밀번호 재설정 메일도 보내고, 가입할 때 이메일 인증을 요구한다(HOUSEMANAGER_AUTH_AUTOCONFIRM=true로 끌 수 있음).
+  const mailConfig = loadMailServerConfig(process.env, join(local, 'mail-server.json'));
+  const autoconfirm = mailConfig ? process.env.HOUSEMANAGER_AUTH_AUTOCONFIRM === 'true' : true;
   const authEnv = {
     DATABASE_URL: `${dbUrl('postgres', keys.admin)}&search_path=auth`, DB_NAMESPACE: 'auth', GOTRUE_DB_DRIVER: 'postgres',
     GOTRUE_DB_MIGRATIONS_PATH: authMigrations, API_EXTERNAL_URL: `${appUrl}/auth/v1`, GOTRUE_SITE_URL: appUrl,
-    GOTRUE_API_HOST: host, PORT: String(authPort), GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true', GOTRUE_MAILER_AUTOCONFIRM: 'true',
+    GOTRUE_API_HOST: host, PORT: String(authPort), GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true', GOTRUE_MAILER_AUTOCONFIRM: autoconfirm ? 'true' : 'false',
+    GOTRUE_URI_ALLOW_LIST: `${appUrl}/**`,
     GOTRUE_JWT_SECRET: keys.jwt, GOTRUE_JWT_AUD: 'authenticated', GOTRUE_JWT_DEFAULT_GROUP_NAME: 'authenticated',
     GOTRUE_LOG_LEVEL: 'warn',
+    ...(mailConfig ? {
+      GOTRUE_SMTP_HOST: mailConfig.host, GOTRUE_SMTP_PORT: String(mailConfig.port), GOTRUE_SMTP_USER: mailConfig.user, GOTRUE_SMTP_PASS: mailConfig.pass,
+      GOTRUE_SMTP_ADMIN_EMAIL: mailConfig.from, GOTRUE_SMTP_SENDER_NAME: '하우스매니저',
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: '[하우스매니저] 이메일 주소를 인증해 주세요',
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: '[하우스매니저] 비밀번호 재설정 안내',
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: `${appUrl}/email-templates/confirmation.html`,
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: `${appUrl}/email-templates/recovery.html`,
+    } : {}),
   };
   const restEnv = {
     PGRST_DB_URI: dbUrl('authenticator', keys.rest), PGRST_DB_SCHEMAS: 'public', PGRST_DB_ANON_ROLE: 'anon',
@@ -239,8 +252,6 @@ async function main() {
 
   await startDatabaseServices(applyMigrations);
 
-  // 서비스 발송 메일 서버: 운영은 환경 변수, 개발은 .housemanager-local/mail-server.json
-  const mailConfig = loadMailServerConfig(process.env, join(local, 'mail-server.json'));
   if (!mailConfig) console.log('Service e-mail is not configured. Arrears notices go out by web push only.');
   const reminders = createArrearsReminders({ restOrigin, serviceToken, mailConfig });
   tenantAccounts = createTenantAccountService({

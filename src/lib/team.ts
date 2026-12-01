@@ -78,10 +78,6 @@ export function teamCanCompanyWide(context: TeamContext, permission: TeamPermiss
   return !context.is_member || (context.all_buildings === true && teamCan(context, permission));
 }
 
-export function inviteLink(code: string) {
-  return `${window.location.origin}/team-invite#code=${code}`;
-}
-
 function message(error: { code?: string; message: string } | null, fallback: string) {
   return error?.code === 'P0001' || error?.code === '42501' ? error.message : fallback;
 }
@@ -98,12 +94,29 @@ export async function fetchTeam(): Promise<TeamOverview> {
   return data as TeamOverview;
 }
 
-export async function inviteTeamMember(input: { email: string; role: TeamRole; allBuildings: boolean; buildingIds: string[] }) {
-  const { data, error } = await supabase.rpc('owner_invite_team_member', {
+/** 대표가 팀원 이메일·역할·담당 건물을 등록한다. 그 이메일로 가입·인증한 계정이 로그인하면 자동으로 합류한다. */
+export async function addTeamMember(input: { email: string; role: TeamRole; allBuildings: boolean; buildingIds: string[] }) {
+  const { error } = await supabase.rpc('owner_add_team_member', {
     p_email: input.email.trim(), p_role: input.role, p_all_buildings: input.allBuildings, p_building_ids: input.allBuildings ? null : input.buildingIds,
   });
-  if (error || !data) throw new Error(message(error, '초대를 만들지 못했습니다.'));
-  return inviteLink(data as string);
+  if (error) throw new Error(message(error, '팀원을 추가하지 못했습니다.'));
+}
+
+/** 메일 설정이 있으면 팀원에게 가입·로그인 안내 메일을 보낸다. sent=false면 대표가 직접 알려야 한다. */
+export async function notifyTeamMember(email: string): Promise<{ sent: boolean }> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return { sent: false };
+  try {
+    const response = await fetch('/local/v1/reminders/team-notice', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ email }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    const body = await response.json().catch(() => null);
+    return { sent: response.ok && body?.sent === true };
+  } catch {
+    return { sent: false };
+  }
 }
 
 export async function cancelTeamInvite(id: string) {
@@ -123,25 +136,34 @@ export async function removeTeamMember(memberId: string) {
   if (error) throw new Error(message(error, '팀원을 내보내지 못했습니다.'));
 }
 
-export async function acceptTeamInvite(code: string): Promise<TeamContext> {
-  const { data, error } = await supabase.rpc('accept_team_invite', { p_code: code });
-  if (error || !data) throw new Error(message(error, '초대를 수락하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+export interface PendingTeamInvite {
+  id: string;
+  company_name: string;
+  role: TeamRole;
+  all_buildings: boolean;
+  building_count: number;
+  owns_buildings: boolean;
+}
+
+/** 로그인한 계정(이메일 인증 완료)을 팀원으로 등록해 둔 회사 목록 */
+export async function fetchPendingTeamInvites(): Promise<PendingTeamInvite[]> {
+  const { data, error } = await supabase.rpc('my_pending_team_invites');
+  if (error) throw new Error('팀원 등록 정보를 확인하지 못했습니다.');
+  return (data ?? []) as PendingTeamInvite[];
+}
+
+export async function joinTeam(inviteId: string): Promise<TeamContext> {
+  const { data, error } = await supabase.rpc('join_team', { p_invite: inviteId });
+  if (error || !data) throw new Error(message(error, '팀원으로 합류하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
   return data as TeamContext;
+}
+
+export async function declineTeam(inviteId: string) {
+  const { error } = await supabase.rpc('decline_team', { p_invite: inviteId });
+  if (error) throw new Error(message(error, '거절하지 못했습니다.'));
 }
 
 export async function leaveTeam() {
   const { error } = await supabase.rpc('leave_team');
   if (error) throw new Error('회사에서 나가지 못했습니다.');
-}
-
-/** 초대 링크로 들어온 뒤 가입·이메일 인증을 거쳐도 이어서 수락할 수 있게 코드를 잠시 보관한다. */
-const PENDING_KEY = 'housemanager.pendingTeamInvite';
-export function rememberPendingInvite(code: string) {
-  try { localStorage.setItem(PENDING_KEY, code); } catch { /* 저장소를 못 쓰면 링크로 다시 들어오면 된다 */ }
-}
-export function pendingInvite(): string | null {
-  try { return localStorage.getItem(PENDING_KEY); } catch { return null; }
-}
-export function clearPendingInvite() {
-  try { localStorage.removeItem(PENDING_KEY); } catch { /* 무시 */ }
 }

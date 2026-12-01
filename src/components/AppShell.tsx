@@ -21,7 +21,10 @@ import { todayISO } from '@/lib/format';
 import { TeamPage } from '@/components/TeamPage';
 import { TenantNoticesPage } from '@/components/TenantNoticesPage';
 import { Button } from '@/components/forms';
-import { TEAM_ROLE_LABELS, fetchTeamContext, leaveTeam, type TeamContext } from '@/lib/team';
+import {
+  TEAM_ROLE_DESCRIPTIONS, TEAM_ROLE_LABELS, declineTeam, fetchPendingTeamInvites, fetchTeamContext, joinTeam, leaveTeam,
+  type PendingTeamInvite, type TeamContext,
+} from '@/lib/team';
 import { TeamAccessContext } from '@/lib/teamAccess';
 
 type Tab = 'dashboard' | DashboardDestination;
@@ -39,10 +42,39 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
 export function AppShell({ siteAdmin }: { siteAdmin: boolean }) {
   const [team, setTeam] = useState<TeamContext | null>();
   const [attempt, setAttempt] = useState(0);
+  // 대표가 이 계정의 이메일을 팀원으로 등록해 두었으면: 한 곳이면 바로 합류하고 환영 안내를, 여러 곳이거나 합류할 수 없으면 선택 화면을 보여 준다.
+  const [pending, setPending] = useState<PendingTeamInvite[]>([]);
+  const [joined, setJoined] = useState<TeamContext | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetchTeamContext().then((context) => { if (!cancelled) setTeam(context); }).catch(() => { if (!cancelled) setTeam(null); });
+    (async () => {
+      try {
+        const context = await fetchTeamContext();
+        if (!context.is_member) {
+          const invites = await fetchPendingTeamInvites().catch(() => []);
+          if (invites.length === 1 && !invites[0].owns_buildings) {
+            try {
+              const joinedContext = await joinTeam(invites[0].id);
+              if (!cancelled) { setJoined(joinedContext); setTeam(joinedContext); }
+              return;
+            } catch {
+              // 다른 탭이나 동시에 실행된 요청이 먼저 합류시켰을 수 있다. 최신 상태로 다시 확인한다.
+              const latest = await fetchTeamContext().catch(() => null);
+              if (latest?.is_member) {
+                if (!cancelled) { setJoined(latest); setTeam(latest); }
+                return;
+              }
+              // 그래도 팀원이 아니면 선택 화면에서 이유를 보여 준다.
+            }
+          }
+          if (!cancelled) setPending(invites);
+        }
+        if (!cancelled) setTeam(context);
+      } catch {
+        if (!cancelled) setTeam(null);
+      }
+    })();
     return () => { cancelled = true; };
   }, [attempt]);
 
@@ -53,10 +85,80 @@ export function AppShell({ siteAdmin }: { siteAdmin: boolean }) {
       <Button onClick={() => { setTeam(undefined); setAttempt((value) => value + 1); }}>다시 시도</Button>
     </ShellMessage>
   );
+  if (!team.is_member && pending.length > 0) {
+    return <TeamChoice invites={pending} onDone={(context) => { setPending([]); if (context) { setJoined(context); setTeam(context); } }} />;
+  }
   return (
     <TeamAccessContext.Provider value={team}>
+      {joined && <JoinedNotice team={joined} onClose={() => setJoined(null)} />}
       <LandlordApp siteAdmin={siteAdmin} team={team} />
     </TeamAccessContext.Provider>
+  );
+}
+
+/** 방금 자동으로 합류한 팀원에게 한 번 보여 주는 안내. 원하지 않으면 바로 나갈 수 있다. */
+function JoinedNotice({ team, onClose }: { team: TeamContext; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="joined-title" className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-900/50 px-4">
+      <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
+        <h2 id="joined-title" className="text-lg font-bold text-gray-900">{team.company_name || '회사'}의 팀원이 되었습니다</h2>
+        {team.role && <p className="text-sm text-gray-700">역할은 <strong>{TEAM_ROLE_LABELS[team.role]}</strong>입니다. {TEAM_ROLE_DESCRIPTIONS[team.role]}.</p>}
+        <p className="text-sm text-gray-600">{team.all_buildings ? '회사의 모든 건물' : `회사 건물 중 ${team.building_ids?.length ?? 0}곳`}을 맡습니다. 위쪽에 소속과 역할이 표시되고, 권한이 있는 메뉴만 보입니다.</p>
+        <div className="flex flex-col gap-2 pt-1">
+          <Button type="button" disabled={busy} onClick={onClose}>시작하기</Button>
+          <button type="button" className="text-sm text-gray-500 underline" disabled={busy} onClick={async () => {
+            if (!confirm('팀원 합류를 취소할까요? 이 회사 자료에 더 이상 접근할 수 없습니다.')) return;
+            setBusy(true);
+            try { await leaveTeam(); window.location.replace('/app'); } catch { setBusy(false); }
+          }}>내가 등록한 게 아니에요 (합류 취소)</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 여러 회사가 등록했거나, 건물을 가진 계정이라 자동으로 합류할 수 없을 때 고르는 화면 */
+function TeamChoice({ invites, onDone }: { invites: PendingTeamInvite[]; onDone: (joined: TeamContext | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [list, setList] = useState(invites);
+
+  async function act(task: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try { await task(); } catch (actionError) { setError(actionError instanceof Error ? actionError.message : '처리하지 못했습니다.'); } finally { setBusy(false); }
+  }
+
+  return (
+    <ShellMessage>
+      <main className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-sm">
+        <h1 className="text-xl font-bold text-gray-900">팀원 등록 확인</h1>
+        <p className="text-sm text-gray-700">아래 회사가 이 이메일을 팀원으로 등록했습니다. 한 계정은 한 회사의 팀원만 될 수 있습니다.</p>
+        <ul className="space-y-2">
+          {list.map((invite) => (
+            <li key={invite.id} className="space-y-2 rounded-xl border border-gray-200 p-3 text-sm">
+              <p className="font-semibold text-gray-900">{invite.company_name}</p>
+              <p className="text-gray-600">{TEAM_ROLE_LABELS[invite.role]} · {invite.all_buildings ? '모든 건물' : `건물 ${invite.building_count}곳`}</p>
+              {invite.owns_buildings && <p className="text-amber-800">이 계정은 직접 건물을 등록해 쓰고 있어 팀원이 될 수 없습니다. 팀원용으로 다른 이메일로 가입해 달라고 대표에게 알려 주세요.</p>}
+              <div className="flex gap-2">
+                <Button type="button" className="!px-3 !py-2 text-xs" disabled={busy || invite.owns_buildings}
+                  onClick={() => void act(async () => onDone(await joinTeam(invite.id)))}>이 회사에 합류</Button>
+                <Button type="button" variant="ghost" className="!px-3 !py-2 text-xs" disabled={busy}
+                  onClick={() => void act(async () => {
+                    await declineTeam(invite.id);
+                    const rest = list.filter((item) => item.id !== invite.id);
+                    setList(rest);
+                    if (rest.length === 0) onDone(null);
+                  })}>거절</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+        <button type="button" className="text-sm text-gray-500 underline" disabled={busy} onClick={() => onDone(null)}>나중에 정하고 내 계정으로 계속</button>
+      </main>
+    </ShellMessage>
   );
 }
 

@@ -41,8 +41,6 @@ const config = {
   dist: env.HOUSEMANAGER_DIST || join(root, 'dist'),
   pushKeys: env.HOUSEMANAGER_PUSH_KEYS || join(root, '.housemanager-local', 'push-vapid.json'),
   backupKeepDays: Math.max(1, Number(env.HOUSEMANAGER_BACKUP_KEEP_DAYS || 14)),
-  // 메일 서버가 정해지기 전까지는 가입 즉시 로그인되게 둔다. 메일을 설정하면 false로 바꿔 이메일 인증을 켠다.
-  autoconfirm: (env.HOUSEMANAGER_AUTH_AUTOCONFIRM ?? 'true') !== 'false',
 };
 for (const key of ['httpPort', 'dbPort', 'authPort', 'restPort', 'servicePort']) {
   if (!Number.isInteger(config[key]) || config[key] < 1 || config[key] > 65535) throw new Error(`Invalid port: ${key}`);
@@ -97,6 +95,8 @@ const securityHeaders = {
 const distRoot = resolve(config.dist);
 const proxies = [
   { prefix: '/auth/v1', target: authOrigin, strip: true },
+  // 가입 인증·비밀번호 재설정 메일의 링크는 로그인 서버의 /verify로 바로 온다(앞의 /auth/v1 없이).
+  { prefix: '/verify', target: authOrigin },
   { prefix: '/rest/v1', target: restOrigin, strip: true },
   { prefix: '/local/v1/site-backup', target: serviceOrigin },
   { prefix: '/local/v1/reminders', target: serviceOrigin },
@@ -166,13 +166,15 @@ async function main() {
   prepareDatabase(psql, config.restPassword);
   const dbUrl = (user, password) => `postgres://${user}:${password}@${config.dbHost}:${config.dbPort}/postgres?sslmode=disable`;
   const smtp = loadMailServerConfig(env);
+  // 메일 서버가 없으면 가입 즉시 로그인되게 둔다. 메일을 설정하면 가입 이메일 인증이 켜진다(HOUSEMANAGER_AUTH_AUTOCONFIRM=true로 끌 수 있음).
+  const autoconfirm = smtp ? env.HOUSEMANAGER_AUTH_AUTOCONFIRM === 'true' : true;
 
   const auth = start(config.authBin, [], {
     DATABASE_URL: `${dbUrl('postgres', config.adminPassword)}&search_path=auth`, DB_NAMESPACE: 'auth', GOTRUE_DB_DRIVER: 'postgres',
     GOTRUE_DB_MIGRATIONS_PATH: config.authMigrations, API_EXTERNAL_URL: `${config.appUrl}/auth/v1`, GOTRUE_SITE_URL: config.appUrl,
     GOTRUE_URI_ALLOW_LIST: `${config.appUrl}/**`,
     GOTRUE_API_HOST: local, PORT: String(config.authPort), GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true',
-    GOTRUE_MAILER_AUTOCONFIRM: config.autoconfirm ? 'true' : 'false',
+    GOTRUE_MAILER_AUTOCONFIRM: autoconfirm ? 'true' : 'false',
     GOTRUE_JWT_SECRET: config.jwtSecret, GOTRUE_JWT_AUD: 'authenticated', GOTRUE_JWT_DEFAULT_GROUP_NAME: 'authenticated',
     GOTRUE_LOG_LEVEL: 'warn',
     // 가입 인증·비밀번호 재설정 메일 (메일 서버를 설정한 경우). 메일 본문은 화면 서버가 내보내는 한국어 양식을 쓴다.

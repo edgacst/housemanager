@@ -7,6 +7,7 @@ import nodemailer from 'nodemailer';
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const hostPattern = /^[a-z0-9.-]{1,253}$/i;
 export const PREVIEW_LIMIT_PER_DAY = 5;
+export const TEAM_NOTICE_LIMIT_PER_DAY = 30;
 
 export class ReminderError extends Error {
   constructor(status, message) {
@@ -134,6 +135,7 @@ const previewSample = (identity) => ({
 export function createArrearsReminders({ restOrigin, serviceToken, mailConfig, createTransport = transportFor, callDatabase, now = () => new Date() }) {
   let queue = Promise.resolve();
   const previews = new Map();
+  const teamNotices = new Map();
 
   async function db(name, body) {
     if (callDatabase) return callDatabase(name, body);
@@ -211,6 +213,41 @@ export function createArrearsReminders({ restOrigin, serviceToken, mailConfig, c
       }
       previews.set(owner, { day: today, count: count + 1 });
       return { sentTo: to };
+    },
+    /** 대표가 팀원을 추가하면 그 이메일로 가입·로그인 안내를 보낸다. 메일 설정이 없으면 보내지 않는다(대표가 직접 알림). */
+    async notifyTeamMember(owner, { to, companyName, roleLabel, appUrl }) {
+      if (!mailConfig) return { sent: false, reason: 'mail-off' };
+      if (!emailPattern.test(to ?? '')) throw new ReminderError(400, '팀원 이메일 주소를 확인해 주세요.');
+      const today = now().toISOString().slice(0, 10);
+      const used = teamNotices.get(owner);
+      const count = used?.day === today ? used.count : 0;
+      if (count >= TEAM_NOTICE_LIMIT_PER_DAY) throw new ReminderError(429, `팀원 안내 메일은 하루 ${TEAM_NOTICE_LIMIT_PER_DAY}통까지 보낼 수 있습니다.`);
+      const company = cleanName(companyName) || '임대 회사';
+      const role = cleanName(roleLabel);
+      const link = `${appUrl}/signup`;
+      const text = [
+        `${company}에서 하우스매니저 팀원으로 등록했습니다${role ? ` (역할: ${role})` : ''}.`,
+        '',
+        `이 이메일 주소(${to})로 하우스매니저에 회원가입하고 이메일 인증을 마친 뒤 로그인하면 바로 팀원으로 일할 수 있습니다.`,
+        '이미 이 이메일로 가입했다면 로그인만 하시면 됩니다.',
+        '',
+        `회원가입: ${link}`,
+        '',
+        `본인과 관계없는 메일이면 무시하셔도 됩니다. 문의는 ${company}에 해 주세요.`,
+      ].join('\n');
+      const html = `<div style="font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;line-height:1.6;color:#111827;max-width:520px">
+<p style="font-size:13px;color:#2563eb;font-weight:bold;margin:0 0 4px">하우스매니저</p>
+<h1 style="font-size:19px;margin:0 0 14px">${escapeHtml(company)}의 팀원으로 등록되었습니다</h1>
+<p>${role ? `역할: <strong>${escapeHtml(role)}</strong><br>` : ''}이 이메일 주소(${escapeHtml(to)})로 회원가입하고 이메일 인증을 마친 뒤 로그인하면 바로 팀원으로 일할 수 있습니다. 이미 가입했다면 로그인만 하시면 됩니다.</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:11px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">회원가입하기</a></p>
+<p style="font-size:13px;color:#6b7280">본인과 관계없는 메일이면 무시하셔도 됩니다. 문의는 ${escapeHtml(company)}에 해 주세요.</p></div>`;
+      try {
+        await send(to, '', company, { subject: `[하우스매니저] ${company} 팀원으로 등록되었습니다`, text, html });
+      } catch (error) {
+        throw new ReminderError(502, describeMailError(error));
+      }
+      teamNotices.set(owner, { day: today, count: count + 1 });
+      return { sent: true };
     },
   };
 }

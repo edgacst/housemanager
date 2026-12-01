@@ -14,19 +14,9 @@ import { SiteAdminDashboard } from '@/components/SiteAdminDashboard';
 import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/forms';
 import { TenantPortal } from '@/components/TenantPortal';
-import { TeamInviteAccept } from '@/components/TeamInviteAccept';
-import { pendingInvite, rememberPendingInvite } from '@/lib/team';
-
-const TEAM_INVITE_PATH = '/team-invite';
-
-/** 초대 링크(/team-invite#code=…)의 코드를 보관하고 주소창에서는 지운다. 가입·이메일 인증 뒤에도 이어서 수락한다. */
-function captureTeamInvite() {
-  if (pathFor(window.location.pathname) !== TEAM_INVITE_PATH) return;
-  const code = new URLSearchParams(window.location.hash.slice(1)).get('code')?.trim().toLowerCase();
-  if (code && /^[0-9a-f]{64}$/.test(code)) rememberPendingInvite(code);
-  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
-}
-captureTeamInvite();
+import { ResetPasswordPage } from '@/components/ResetPasswordPage';
+/** 예전 초대 링크 주소. 이제 팀원은 대표가 등록한 이메일로 가입·로그인하면 자동으로 합류하므로 관리 화면으로 보낸다. */
+const LEGACY_TEAM_INVITE_PATH = '/team-invite';
 
 const marketingPages: Partial<Record<string, MarketingPage>> = {
   '/': 'home',
@@ -49,23 +39,13 @@ function Gate() {
   const path = pathFor(window.location.pathname);
   if (marketingPages[path]) return <MarketingSite signedIn={Boolean(session)} />;
   if (path === '/admin') return session ? <SiteAdminDashboard key={session.user.id} /> : <AuthScreen role="landlord" admin />;
-  if (path === LEGACY_STAFF_PATH) {
+  if (path === '/reset-password') return <ResetPasswordPage signedIn={Boolean(session)} />;
+  if (path === LEGACY_STAFF_PATH || path === LEGACY_TEAM_INVITE_PATH) {
     window.location.replace(portalPaths.landlord);
     return <PortalLoading />;
   }
   const entry: PortalRole = path === portalPaths.tenant ? 'tenant' : 'landlord';
-  const inviteCode = pendingInvite();
-  if (!session) {
-    if (path === TEAM_INVITE_PATH || (inviteCode && entry === 'landlord')) return <AuthScreen role="landlord" initialMode="signup" teamInvite />;
-    return <AuthScreen role={entry} initialMode={path === '/signup' ? 'signup' : 'signin'} />;
-  }
-  if (inviteCode && session.user.app_metadata.managed_tenant !== true) {
-    return <TeamInviteAccept key={session.user.id} code={inviteCode} email={session.user.email ?? ''} />;
-  }
-  if (path === TEAM_INVITE_PATH) {
-    window.location.replace(portalPaths.landlord);
-    return <PortalLoading />;
-  }
+  if (!session) return <AuthScreen role={entry} initialMode={path === '/signup' ? 'signup' : 'signin'} />;
   return <SignedInPortal key={session.user.id} entry={entry}
     managed={session.user.app_metadata.managed_tenant === true} path={path} />;
 }

@@ -128,3 +128,23 @@ test('a preview goes only to the owner\'s own reply address, in the company\'s n
   await service.sendPreview('owner-1', identity);
   assert.equal(sent.length, 6);
 });
+
+test('team member notice mail names the company and role, links to sign-up, and is limited per day', async () => {
+  const sent = [];
+  const reminders = createArrearsReminders({
+    restOrigin: 'http://unused', serviceToken: () => 'x',
+    mailConfig: { host: 'smtp.example.com', port: 465, user: 'u', pass: 'p', from: 'notice@houserent365.com' },
+    createTransport: () => ({ sendMail: async (mail) => { sent.push(mail); } }),
+  });
+  const result = await reminders.notifyTeamMember('owner-1', { to: 'staff@example.com', companyName: '(주)테스트', roleLabel: '수납 담당', appUrl: 'https://houserent365.com' });
+  assert.deepEqual(result, { sent: true });
+  assert.equal(sent[0].to, 'staff@example.com');
+  assert.equal(sent[0].from.name, '(주)테스트');
+  assert.match(sent[0].subject, /\(주\)테스트 팀원으로 등록되었습니다/);
+  assert.match(sent[0].text, /역할: 수납 담당/);
+  assert.match(sent[0].text, /https:\/\/houserent365\.com\/signup/);
+  for (let i = 1; i < 30; i += 1) await reminders.notifyTeamMember('owner-1', { to: 'staff@example.com', companyName: 'A', roleLabel: '', appUrl: 'https://x' });
+  await assert.rejects(reminders.notifyTeamMember('owner-1', { to: 'staff@example.com', companyName: 'A', roleLabel: '', appUrl: 'https://x' }), /하루 30통/);
+  const off = createArrearsReminders({ restOrigin: 'http://unused', serviceToken: () => 'x', mailConfig: null });
+  assert.deepEqual(await off.notifyTeamMember('owner-1', { to: 'staff@example.com', companyName: 'A', roleLabel: '', appUrl: 'https://x' }), { sent: false, reason: 'mail-off' });
+});
