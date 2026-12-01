@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -10,6 +10,19 @@ interface ModalProps {
 
 export function Modal({ open, title, onClose, children }: ModalProps) {
   const titleId = useId();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // Esc 키로 닫는다. 저장 중에는 각 화면이 넘겨준 onClose가 닫기를 막는다.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
