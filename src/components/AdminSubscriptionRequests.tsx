@@ -104,7 +104,7 @@ function ApplyPlanForm({ row, onCancel, onDone }: { row: SubscriptionRequestRow;
     setBusy(true);
     setError('');
     try {
-      await saveAccountPlan({ ownerId: row.owner_id, plan: row.plan, endsAt, maxBuildings: '', maxUnits: '', maxMembers: '', note, trial: false });
+      await saveAccountPlan({ ownerId: row.owner_id, plan: row.plan, endsAt, maxBuildings: '', maxUnits: '', maxMembers: '', maxStorageGb: '', note, trial: false });
       await closeSubscriptionRequest(row.id, 'done');
       await onDone();
     } catch (applyError) {

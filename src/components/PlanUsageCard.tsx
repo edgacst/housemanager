@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { BadgeCheck } from 'lucide-react';
-import { PLAN_LABELS, daysLeft, fetchOwnerPlanUsage, usageRatio, usageText, type PlanUsage } from '@/lib/accountPlan';
+import { PLAN_LABELS, daysLeft, fetchOwnerPlanUsage, storageText, usageRatio, usageText, type PlanUsage } from '@/lib/accountPlan';
 import { formatDate } from '@/lib/format';
 
-function UsageBar({ label, used, limit, unit }: { label: string; used: number; limit: number | null; unit: string }) {
+function UsageBar({ label, used, limit, unit, text }: { label: string; used: number; limit: number | null; unit: string; text?: string }) {
   const ratio = usageRatio(used, limit);
   const full = limit !== null && used >= limit;
   const tone = full ? 'bg-red-500' : ratio !== null && ratio >= 0.9 ? 'bg-amber-500' : 'bg-blue-600';
@@ -11,7 +11,7 @@ function UsageBar({ label, used, limit, unit }: { label: string; used: number; l
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="text-gray-600">{label}</span>
-        <span className={`font-semibold tabular-nums ${full ? 'text-red-700' : 'text-gray-900'}`}>{limit === 0 ? '사용 불가' : usageText(used, limit, unit)}</span>
+        <span className={`font-semibold tabular-nums ${full ? 'text-red-700' : 'text-gray-900'}`}>{limit === 0 ? '사용 불가' : text ?? usageText(used, limit, unit)}</span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
         <div className={`h-full rounded-full ${tone}`} style={{ width: `${ratio === null ? (limit === null ? 100 : 0) : Math.max(ratio * 100, used > 0 ? 4 : 0)}%`, opacity: limit === null ? 0.25 : 1 }} />
@@ -47,10 +47,12 @@ export function PlanUsageCard({ today }: { today: string }) {
             : info.ends_at ? <>{info.trial ? '무료 체험' : '이용 기간'} {formatDate(info.ends_at)}까지{left !== null && left <= 14 && <span className="ml-1 font-semibold text-amber-700">({left}일 남음)</span>}</> : '이용 기간 제한 없음'}
         </p>
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <UsageBar label="건물" used={usage.buildings} limit={limits.buildings} unit="동" />
         <UsageBar label="호실" used={usage.units} limit={limits.units} unit="개" />
         <UsageBar label="팀원(부계정)" used={usage.members} limit={limits.members} unit="명" />
+        <UsageBar label="저장 공간 (계약서·사진·증빙)" used={usage.storage_bytes ?? 0} unit=""
+          limit={limits.storage_gb == null ? null : limits.storage_gb * 1024 ** 3} text={storageText(usage.storage_bytes ?? 0, limits.storage_gb ?? null)} />
       </div>
       {info.request && (
         <p className="mt-3 rounded-lg bg-blue-50 p-2 text-sm text-blue-900">

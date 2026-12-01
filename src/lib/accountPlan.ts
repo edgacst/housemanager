@@ -5,7 +5,7 @@ export type PlanId = 'starter' | 'pro' | 'enterprise';
 export const PLAN_LABELS: Record<PlanId, string> = { starter: '스타터', pro: '프로', enterprise: '엔터프라이즈' };
 
 /** null = 제한 없음 */
-export interface PlanLimits { buildings: number | null; units: number | null; members: number | null }
+export interface PlanLimits { buildings: number | null; units: number | null; members: number | null; storage_gb: number | null }
 
 export interface AccountPlan {
   plan: PlanId;
@@ -23,7 +23,8 @@ export interface AccountPlan {
 }
 
 export interface PlanUsage extends AccountPlan {
-  usage: { buildings: number; units: number; members: number };
+  /** storage_bytes: 계약서·수리 사진·지출 증빙 파일이 차지하는 공간 */
+  usage: { buildings: number; units: number; members: number; storage_bytes: number };
   /** 처리 전인 구독 신청 */
   request: { plan: 'starter' | 'pro'; created_at: string } | null;
 }
@@ -37,6 +38,12 @@ export async function fetchOwnerPlanUsage(): Promise<PlanUsage> {
 /** 사용량 표시: "4 / 10" 또는 "4 / 제한 없음" */
 export function usageText(used: number, limit: number | null, unit: string) {
   return limit === null ? `${used.toLocaleString('ko-KR')}${unit} / 제한 없음` : `${used.toLocaleString('ko-KR')} / ${limit.toLocaleString('ko-KR')}${unit}`;
+}
+
+/** 저장 공간 표시: "312.4MB / 1GB" */
+export function storageText(bytes: number, limitGb: number | null) {
+  const used = bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)}GB` : `${(bytes / 1024 ** 2).toFixed(bytes ? 1 : 0)}MB`;
+  return limitGb === null ? `${used} / 제한 없음` : `${used} / ${limitGb.toLocaleString('ko-KR')}GB`;
 }
 
 /** 한도 대비 사용 비율(0~1). 제한이 없거나 한도가 0이면 null */
@@ -57,6 +64,7 @@ export interface AdminPlanInput {
   maxBuildings: string;
   maxUnits: string;
   maxMembers: string;
+  maxStorageGb: string;
   note: string;
   trial: boolean;
 }
@@ -75,6 +83,7 @@ export async function saveAccountPlan(input: AdminPlanInput): Promise<AccountPla
     p_max_buildings: enterprise ? optionalCount(input.maxBuildings, '건물 수', 1) : null,
     p_max_units: enterprise ? optionalCount(input.maxUnits, '호실 수', 1) : null,
     p_max_members: enterprise ? optionalCount(input.maxMembers, '팀원 수', 0) : null,
+    p_max_storage_gb: enterprise ? optionalCount(input.maxStorageGb, '저장 공간', 1) : null,
     p_note: input.note, p_trial: input.plan === 'starter' && input.trial,
   });
   if (error || !data) throw new Error(error?.message ?? '요금제를 저장하지 못했습니다.');

@@ -538,15 +538,15 @@ test('plan limits shown on the pricing pages match the limits the database enfor
     if (/FUNCTION public\.account_plan\(/.test(text)) sql = text;
   }
   for (const plan of subscriptionPlans.filter((item) => item.capacity)) {
-    const match = sql.match(new RegExp(String.raw`WHEN '${plan.id}' THEN jsonb_build_object\('buildings', (\d+), 'units', (\d+), 'members', (\d+)\)`));
+    const match = sql.match(new RegExp(String.raw`WHEN '${plan.id}' THEN jsonb_build_object\('buildings', (\d+), 'units', (\d+), 'members', (\d+), 'storage_gb', (\d+)\)`));
     assert.ok(match, `${plan.id} limits are defined in the database`);
-    assert.deepEqual(plan.capacity, { buildings: Number(match[1]), units: Number(match[2]), members: Number(match[3]) });
+    assert.deepEqual(plan.capacity, { buildings: Number(match[1]), units: Number(match[2]), members: Number(match[3]), storageGb: Number(match[4]) });
   }
-  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'starter').capacity, { buildings: 10, units: 100, members: 5 });
-  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'pro').capacity, { buildings: 20, units: 400, members: 10 });
-  assert.equal(formatPlanCapacity({ buildings: 20, units: 400, members: 10 }), '건물 20동 · 호실 400개 · 팀원 10명');
-  assert.equal(formatPlanCapacity({ buildings: 1, units: 3, members: 0 }), '건물 1동 · 호실 3개');
-  assert.equal(formatPlanCapacity(null), '건물·호실·팀원 규모 협의');
+  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'starter').capacity, { buildings: 10, units: 100, members: 5, storageGb: 1 });
+  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'pro').capacity, { buildings: 20, units: 400, members: 10, storageGb: 10 });
+  assert.equal(formatPlanCapacity({ buildings: 20, units: 400, members: 10, storageGb: 10 }), '건물 20동 · 호실 400개 · 팀원 10명 · 저장 공간 10GB');
+  assert.equal(formatPlanCapacity({ buildings: 1, units: 3, members: 0, storageGb: 1 }), '건물 1동 · 호실 3개 · 저장 공간 1GB');
+  assert.equal(formatPlanCapacity(null), '건물·호실·팀원·저장 공간 협의');
 });
 
 test('plan usage reads as used over limit, and unlimited plans show no ratio', () => {

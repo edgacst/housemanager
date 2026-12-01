@@ -17,7 +17,7 @@ interface Member {
   is_site_admin: boolean;
   created_at: string | null;
   plan: AccountPlan;
-  subscription: { max_buildings: number | null; max_units: number | null; max_members: number | null; note: string } | null;
+  subscription: { max_buildings: number | null; max_units: number | null; max_members: number | null; max_storage_gb: number | null; note: string } | null;
   usage: { buildings: number; units: number };
 }
 
@@ -156,6 +156,7 @@ function PlanEditor({ member, onCancel, onSaved }: { member: Member; onCancel: (
   const [maxBuildings, setMaxBuildings] = useState(member.subscription?.max_buildings?.toString() ?? '');
   const [maxUnits, setMaxUnits] = useState(member.subscription?.max_units?.toString() ?? '');
   const [maxMembers, setMaxMembers] = useState(member.subscription?.max_members?.toString() ?? '');
+  const [maxStorageGb, setMaxStorageGb] = useState(member.subscription?.max_storage_gb?.toString() ?? '');
   const [note, setNote] = useState(member.subscription?.note ?? '');
   const [trial, setTrial] = useState(member.plan.trial);
   const [busy, setBusy] = useState(false);
@@ -166,7 +167,7 @@ function PlanEditor({ member, onCancel, onSaved }: { member: Member; onCancel: (
     setBusy(true);
     setError('');
     try {
-      onSaved(await saveAccountPlan({ ownerId: member.id, plan, endsAt, maxBuildings, maxUnits, maxMembers, note, trial }));
+      onSaved(await saveAccountPlan({ ownerId: member.id, plan, endsAt, maxBuildings, maxUnits, maxMembers, maxStorageGb, note, trial }));
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : '저장하지 못했습니다.');
       setBusy(false);
@@ -177,7 +178,7 @@ function PlanEditor({ member, onCancel, onSaved }: { member: Member; onCancel: (
     <form onSubmit={save} className="grid gap-3 sm:grid-cols-3" aria-label={`${member.display_name ?? member.login ?? '회원'} 요금제 변경`}>
       <Field label="요금제">
         <Select value={plan} disabled={busy} onChange={(event) => setPlan(event.target.value as PlanId)}
-          hint="스타터 10동·100실·팀원 5명 / 프로 20동·400실·팀원 10명 / 엔터프라이즈는 아래에서 한도를 정합니다">
+          hint="스타터 10동·100실·팀원 5명·1GB / 프로 20동·400실·팀원 10명·10GB / 엔터프라이즈는 아래에서 한도를 정합니다">
           {Object.entries(PLAN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
       </Field>
@@ -201,6 +202,10 @@ function PlanEditor({ member, onCancel, onSaved }: { member: Member; onCancel: (
         <Field label="팀원 한도">
           <Input inputMode="numeric" suffix="명" value={maxMembers} disabled={busy} onChange={(event) => setMaxMembers(event.target.value)} placeholder="제한 없음"
             hint="협의한 팀원(부계정) 수를 입력하세요. 비우면 제한이 없습니다" />
+        </Field>
+        <Field label="저장 공간 한도">
+          <Input inputMode="numeric" suffix="GB" value={maxStorageGb} disabled={busy} onChange={(event) => setMaxStorageGb(event.target.value)} placeholder="제한 없음"
+            hint="계약서·사진·증빙 파일 공간입니다. 비우면 제한이 없습니다" />
         </Field>
       </>}
       {plan === 'starter' && (

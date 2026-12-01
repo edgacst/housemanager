@@ -11,6 +11,16 @@ const starterBenefits = [
   '내 임대 자료 ZIP 백업·복원',
 ] as const;
 
+/** 엔터프라이즈: 회사가 원하는 기능을 협의해 추가한다. */
+export const enterpriseBenefits = [
+  '회사 업무에 맞춘 전용 기능 개발 (화면·보고서·고지서 양식)',
+  '회사 로고와 도메인을 쓰는 전용 화면',
+  '회계 프로그램·은행 입금 내역·전자계약 등 외부 연동',
+  '엑셀·기존 프로그램 자료 이전 대행',
+  '건물·호실·팀원·저장 공간 한도 협의',
+  '도입 교육과 전담 담당자 지원',
+] as const;
+
 /** 프로에만 있는 자동화·세무 기능. DB의 plan_has_pro_features()와 같은 범위여야 한다. */
 export const proOnlyBenefits = [
   '미납 자동 안내 (1·2차·최종, 회사 이름 이메일·알림)',
@@ -26,7 +36,7 @@ export const subscriptionPlans = [
     tone: 'sky',
     icon: Building2,
     audience: '계약과 수납을 직접 챙기는 개인 임대인',
-    capacity: { buildings: 10, units: 100, members: 5 },
+    capacity: { buildings: 10, units: 100, members: 5, storageGb: 1 },
     price: '월 22,000원',
     priceDetail: '부가세 포함',
     /** 회원가입하면 1개월 무료로 시작한다 */
@@ -41,7 +51,7 @@ export const subscriptionPlans = [
     tone: 'teal',
     icon: ChartNoAxesCombined,
     audience: '안내와 세무 자료까지 자동화하려는 임대사업자',
-    capacity: { buildings: 20, units: 400, members: 10 },
+    capacity: { buildings: 20, units: 400, members: 10, storageGb: 10 },
     price: '월 55,000원',
     priceDetail: '부가세 포함',
     includes: '전체 기능 + 미납·납부일 자동 안내, 부가세 자료',
@@ -56,11 +66,8 @@ export const subscriptionPlans = [
     audience: '여러 건물과 담당자를 운영하는 임대관리 업체',
     capacity: null,
     price: '별도 협의',
-    includes: '하우스매니저 전체 기능',
-    benefits: [
-      '업체 요구에 맞춘 맞춤 시스템 개발',
-      '관리 규모와 담당자 구성에 맞춘 도입 상담',
-    ],
+    includes: '프로 전체 기능 + 회사 맞춤 기능 개발',
+    benefits: enterpriseBenefits,
     contactLabel: '도입 문의하기',
   },
 ] as const;
@@ -69,7 +76,7 @@ export type PaidSubscriptionPlan = Extract<(typeof subscriptionPlans)[number], {
 
 /** 요금제별 한도. DB의 account_plan()과 같은 값이어야 한다. */
 export function formatPlanCapacity(capacity: (typeof subscriptionPlans)[number]['capacity']) {
-  if (!capacity) return '건물·호실·팀원 규모 협의';
+  if (!capacity) return '건물·호실·팀원·저장 공간 협의';
   const members = capacity.members > 0 ? ` · 팀원 ${capacity.members}명` : '';
-  return `건물 ${capacity.buildings.toLocaleString('ko-KR')}동 · 호실 ${capacity.units.toLocaleString('ko-KR')}개${members}`;
+  return `건물 ${capacity.buildings.toLocaleString('ko-KR')}동 · 호실 ${capacity.units.toLocaleString('ko-KR')}개${members} · 저장 공간 ${capacity.storageGb}GB`;
 }

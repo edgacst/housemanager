@@ -42,7 +42,11 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
   {
     title: '기업 맞춤',
     rows: [
-      { label: '업체 요구사항에 맞춘 시스템 개발', availability: 'custom' },
+      { label: '회사 업무에 맞춘 전용 기능 개발', availability: 'custom' },
+      { label: '회사 로고·도메인 전용 화면', availability: 'custom' },
+      { label: '회계·은행·전자계약 외부 연동', availability: 'custom' },
+      { label: '기존 자료 이전 대행', availability: 'custom' },
+      { label: '도입 교육과 전담 담당자', availability: 'custom' },
     ],
   },
 ];
@@ -51,6 +55,7 @@ const capacityRows = [
   { key: 'buildings', label: '관리 건물', unit: '동' },
   { key: 'units', label: '관리 호실', unit: '개' },
   { key: 'members', label: '팀원(부계정)', unit: '명' },
+  { key: 'storageGb', label: '저장 공간 (계약서·사진·증빙)', unit: 'GB' },
 ] as const;
 
 const cell = 'border-b border-[#263b4e] px-3 py-3 text-center text-sm';
