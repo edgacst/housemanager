@@ -663,3 +663,53 @@ test('housing rental income report sums residential rent and fees, and estimates
   assert.equal(estimateHousingTax(6000000, { registered: true }).tax, 0);
   assert.equal(estimateHousingTax(25000000, { registered: false }).kind, 'comprehensive');
 });
+
+test('excel import reads other services\' columns and Korean money, dates and rooms', async () => {
+  const m = await vite.ssrLoadModule('/src/lib/importExcel.ts');
+  // 열 이름이 달라도 같은 뜻이면 짝짓는다.
+  const headers = ['No', '건물명', '호수', '임차인', '휴대폰', '보증금(만원)', '월차임', '관리비', '입주일', '만기일', '결제일', '비고'];
+  assert.deepEqual(m.autoMap(headers), ['', 'building', 'room', 'tenant_name', 'tenant_phone', 'deposit', 'monthly_rent', 'maintenance_fee', 'start_date', 'end_date', 'payment_day', 'memo']);
+  assert.equal(m.findHeaderRow([['임대 현황'], ['2026.12.01 기준'], headers, ['1', '가온', '101']]), 2);
+  // 금액
+  assert.equal(m.parseMoney('1,000만원'), 10000000);
+  assert.equal(m.parseMoney('1억2천만'), 120000000);
+  assert.equal(m.parseMoney('1억 2천'), 120000000);
+  assert.equal(m.parseMoney('55만'), 550000);
+  assert.equal(m.parseMoney('500,000원'), 500000);
+  assert.equal(m.parseMoney(1000, '보증금(만원)'), 10000000);
+  assert.equal(m.parseMoney('협의'), null);
+  // 날짜
+  assert.equal(m.parseDate('2024.3.1'), '2024-03-01');
+  assert.equal(m.parseDate('24-03-01'), '2024-03-01');
+  assert.equal(m.parseDate('2024년 3월 1일'), '2024-03-01');
+  assert.equal(m.parseDate(20240301), '2024-03-01');
+  assert.equal(m.parseDate(45352), '2024-03-01');
+  assert.equal(m.parseDate('2024.2.30'), null);
+  assert.deepEqual(m.parsePeriod('2024.03.01 ~ 2026.02.28'), ['2024-03-01', '2026-02-28']);
+  // 호실·층, 전화, 납부일, 부가세, 면적
+  assert.deepEqual(m.parseRoom('302호'), { room: '302', floor: 3 });
+  assert.deepEqual(m.parseRoom('B101'), { room: 'B101', floor: -1 });
+  assert.equal(m.parsePhone('01012345678'), '010-1234-5678');
+  assert.equal(m.parsePaymentDay('매월 5일'), 5);
+  assert.equal(m.parsePaymentDay('말일'), 28);
+  assert.equal(m.parseVat('부가세 별도'), 'taxable');
+  assert.equal(m.parseVat('면세'), 'exempt');
+  assert.equal(m.parseArea('10평', '면적'), 33.06);
+  // CSV (따옴표 안 쉼표)
+  assert.deepEqual(m.parseCsv('건물,호수,보증금\r\n가온,101,"10,000,000"\r\n'), [['건물', '호수', '보증금'], ['가온', '101', '10,000,000']]);
+  // 줄 만들기와 검사: 파일 안 중복, 날짜 오류, 세입자 없는 줄은 호실만
+  const sheet = [headers,
+    ['1', '가온', '101호', '김하나', '01011112222', 1000, '50만', '5만', '2025.03.01', '2027.02.28', '매월 5일', ''],
+    ['2', '가온', '101', '박둘', '', 500, '40만', '', '2026.01.01', '2026.12.31', '', ''],
+    ['3', '가온', '102', '', '', '', '', '', '', '', '', '공실'],
+    ['4', '가온', '103', '최셋', '', 500, '40만', '', '2026.05.01', '2026.01.01', '', '']];
+  const rows = m.buildRows(sheet, 0, m.autoMap(headers), { defaultBuilding: '' });
+  assert.equal(rows[0].deposit, 10000000);
+  assert.equal(rows[0].monthly_rent, 500000);
+  assert.equal(rows[0].tenant_phone, '010-1111-2222');
+  assert.equal(rows[0].floor, 1);
+  const checked = m.checkRows(rows, 0, { buildings: [], units: [], contracts: [] });
+  assert.deepEqual(checked.map((row) => row.errors.length > 0), [false, true, false, true]);
+  assert.match(checked[1].errors[0], /2번째 줄과 같은 호실/);
+  assert.equal(checked[2].data.tenant_name, '');
+});
