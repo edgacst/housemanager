@@ -16,7 +16,7 @@ export interface FieldDef { key: FieldKey; label: string; group: '건물·호실
 export const IMPORT_FIELDS: FieldDef[] = [
   { key: 'building', label: '건물 이름', group: '건물·호실', synonyms: ['건물명', '건물', '건물이름', '단지명', '빌딩명', '물건명', '현장명', '주택명', 'building'] },
   { key: 'address', label: '주소', group: '건물·호실', synonyms: ['주소', '소재지', '건물주소', '도로명주소', '지번주소', 'address'] },
-  { key: 'building_type', label: '건물 유형', group: '건물·호실', synonyms: ['건물유형', '건물종류', '주택유형', '건물구분', '유형'] },
+  { key: 'building_type', label: '건물 유형', group: '건물·호실', synonyms: ['건물유형', '건물종류', '주택유형', '건물구분', '유형', '구분', '용도구분', '주택종류'] },
   { key: 'room', label: '호실', group: '건물·호실', synonyms: ['호실', '호수', '호', '방번호', '동호수', '호실명', '세대', 'room', 'unit'] },
   { key: 'floor', label: '층', group: '건물·호실', synonyms: ['층', '층수', '해당층', 'floor'] },
   { key: 'exclusive_area', label: '전용면적', group: '건물·호실', synonyms: ['전용면적', '면적', '전용', '평수', '실면적', 'area'], hint: '제목에 "평"이 있으면 ㎡로 바꿉니다' },
