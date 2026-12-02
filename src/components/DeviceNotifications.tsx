@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/forms';
 import { Modal } from '@/components/Modal';
 import { useAuth } from '@/lib/auth';
 import {
   deviceNoticeLabels, devicePushStatus, disableDevicePush, enableDevicePush, fetchDeviceNotices,
-  markDeviceNoticesRead, syncDeviceAppBadge, testDevicePush, type DeviceNoticeSnapshot, type DevicePushStatus,
+  markDeviceNoticeRead, markDeviceNoticesRead, syncDeviceAppBadge, testDevicePush, type DeviceNoticeKind, type DeviceNoticeSnapshot, type DevicePushStatus,
 } from '@/lib/devicePush';
 
 const descriptions: Record<DevicePushStatus, string> = {
@@ -18,12 +18,18 @@ const descriptions: Record<DevicePushStatus, string> = {
 
 const noticeDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' });
 
-export function DeviceNotifications() {
+/**
+ * onOpen: 알림 내역의 한 줄을 누르면 그 알림 종류에 맞는 화면으로 이동한다.
+ * opensSomewhere: 이동할 화면이 있는 알림 종류인지 (없으면 누를 수 없는 줄로 보인다)
+ */
+interface NoticeLinks { onOpen?: (kind: DeviceNoticeKind) => void; opensSomewhere?: (kind: DeviceNoticeKind) => boolean }
+
+export function DeviceNotifications({ onOpen, opensSomewhere }: NoticeLinks = {}) {
   const account = useAuth().session?.user.id;
-  return account ? <AccountNotifications key={account} account={account} /> : null;
+  return account ? <AccountNotifications key={account} account={account} onOpen={onOpen} opensSomewhere={opensSomewhere} /> : null;
 }
 
-function AccountNotifications({ account }: { account: string }) {
+function AccountNotifications({ account, onOpen, opensSomewhere }: { account: string } & NoticeLinks) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<DevicePushStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -104,6 +110,13 @@ function AccountNotifications({ account }: { account: string }) {
     }
   }
 
+  async function openItem(item: DeviceNoticeSnapshot['items'][number]) {
+    if (!item.read_at) await markDeviceNoticeRead(item.id).catch(() => undefined);
+    setOpen(false);
+    onOpen?.(item.kind);
+    void loadInbox();
+  }
+
   async function markAllRead() {
     if (busy) return;
     setBusy(true);
@@ -148,11 +161,24 @@ function AccountNotifications({ account }: { account: string }) {
             {!inbox && !inboxError && <p role="status" className="text-sm text-gray-600">알림 내역을 불러오는 중입니다.</p>}
             {inbox?.items.length === 0 && <p className="text-sm text-gray-600">받은 알림이 없습니다.</p>}
             {!!inbox?.items.length && <ul className="overflow-hidden rounded-lg border border-gray-100">
-              {inbox.items.map((item) => <li key={item.id} className={`border-b border-gray-100 px-3 py-2 text-sm last:border-b-0 ${item.read_at ? 'text-gray-700' : 'bg-blue-50 font-semibold text-gray-900'}`}>
-                {deviceNoticeLabels[item.kind]}
-                {!item.read_at && <span className="sr-only"> · 읽지 않음</span>}
-                <time dateTime={item.created_at} className="block text-xs font-normal text-gray-600">{noticeDate.format(new Date(item.created_at))}</time>
-              </li>)}
+              {inbox.items.map((item) => {
+                const linked = Boolean(onOpen && opensSomewhere?.(item.kind));
+                const body = <>
+                  <span className="min-w-0">
+                    {deviceNoticeLabels[item.kind]}
+                    {!item.read_at && <span className="sr-only"> · 읽지 않음</span>}
+                    <time dateTime={item.created_at} className="block text-xs font-normal text-gray-600">{noticeDate.format(new Date(item.created_at))}</time>
+                  </span>
+                  {linked && <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-gray-400" />}
+                </>;
+                const tone = item.read_at ? 'text-gray-700' : 'bg-blue-50 font-semibold text-gray-900';
+                return <li key={item.id} className="border-b border-gray-100 last:border-b-0">
+                  {linked ? (
+                    <button type="button" onClick={() => void openItem(item)} aria-label={`${deviceNoticeLabels[item.kind]} 자세히 보기`}
+                      className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-blue-100/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${tone}`}>{body}</button>
+                  ) : <div className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${tone}`}>{body}</div>}
+                </li>;
+              })}
             </ul>}
           </section>
         </div>

@@ -15,6 +15,20 @@ import { repairStatuses, type PortalContract } from '@/lib/tenantPortal';
 import { REPAIR_PHOTO_LIMIT, checkFiles, repairPhotos } from '@/lib/attachments';
 import { RepairPhotos } from '@/components/Attachments';
 import { ChatBox } from '@/components/ChatBox';
+import type { DeviceNoticeKind } from '@/lib/devicePush';
+
+/** 세입자 포털의 알림 → 이동할 칸 (제목의 id). 문의 답장은 계약마다 있으므로 첫 대화창으로 간다. */
+const tenantNoticeTarget: Partial<Record<DeviceNoticeKind, string>> = {
+  invoice: 'tenant-fee-notices', arrears: 'tenant-payments', payment: 'tenant-payments', repair_updated: 'tenant-repairs',
+  notice: 'landlord-notices-title', owner_message: 'ask-',
+};
+
+function scrollToNotice(kind: DeviceNoticeKind) {
+  const id = tenantNoticeTarget[kind];
+  if (!id) return;
+  const element = id.endsWith('-') ? document.querySelector<HTMLElement>(`[id^="${id}"]`) : document.getElementById(id);
+  window.setTimeout(() => element?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
 import { fetchPortalNotices, type TenantPortalNotice } from '@/lib/tenantNotices';
 
 const paymentLabels = { paid: '완납', partial: '일부납', unpaid: '미납' };
@@ -80,7 +94,7 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
           <div className="flex flex-wrap items-center gap-2">
             {showLandlordLink && <a href={portalPaths.landlord} className="text-sm font-medium text-blue-700 hover:underline">임대인 화면</a>}
             <a href="/notices" className="text-sm font-medium text-blue-700 hover:underline">공지사항</a>
-            <DeviceNotifications />
+            <DeviceNotifications onOpen={scrollToNotice} opensSomewhere={(kind) => Boolean(tenantNoticeTarget[kind])} />
             <Button variant="ghost" onClick={signOutWithDevicePush}><LogOut className="h-4 w-4" /> 로그아웃</Button>
           </div>
         </div>
@@ -297,7 +311,7 @@ function TenantPayments({ contract }: { contract: PortalContract }) {
 
   return (
     <section data-tone="sky" className="tinted-card rounded-2xl p-5 shadow-sm">
-      <h2 className="font-bold text-gray-900">월세 납부 내역</h2>
+      <h2 id="tenant-payments" className="scroll-mt-20 font-bold text-gray-900">월세 납부 내역</h2>
       {(thisMonth || payment?.invoice_issued_at) && <p className="my-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">이번 달 납부일 {formatDate(dueDate)} · {remaining === 0 ? '납부할 잔액 없음' : `${dueDate < today ? '미납' : '남은 금액'} ${formatKRW(remaining)}`}</p>}
       {invoices.length > 0 && (
         <details className="my-3 rounded-xl border border-blue-100 p-3 text-sm">
@@ -369,7 +383,7 @@ function TenantRepairs({ contract, onSaved }: { contract: PortalContract; onSave
 
   return (
     <section data-tone="orange" className="tinted-card space-y-3 rounded-2xl p-5 shadow-sm">
-      <h2 className="font-bold text-gray-900">수리 요청</h2>
+      <h2 id="tenant-repairs" className="scroll-mt-20 font-bold text-gray-900">수리 요청</h2>
       {contract.can_request_repair && (
         <form onSubmit={submit} className="space-y-3">
           <Field label="제목" required><Input required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></Field>

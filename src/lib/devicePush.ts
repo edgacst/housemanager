@@ -30,6 +30,14 @@ export async function fetchDeviceNotices(signal?: AbortSignal): Promise<DeviceNo
   return data as DeviceNoticeSnapshot;
 }
 
+export type DeviceNoticeKind = keyof typeof deviceNoticeLabels;
+
+/** 알림 하나를 읽음으로 표시한다 (알림 내역에서 눌렀을 때). */
+export async function markDeviceNoticeRead(id: string) {
+  const { error } = await supabase.rpc('mark_device_notice_read', { p_id: id });
+  if (error) throw error;
+}
+
 export async function markDeviceNoticesRead() {
   const { error } = await supabase.rpc('mark_device_notices_read');
   if (error) throw error;

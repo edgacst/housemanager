@@ -33,6 +33,12 @@ import { useTeamAccess } from '@/lib/teamAccess';
 import { DonutChart, type DonutSegment } from '@/components/DonutChart';
 import { DONUT_COLORS } from '@/lib/chartColors';
 import { fetchUnreadMessages } from '@/lib/messages';
+import type { DeviceNoticeKind } from '@/lib/devicePush';
+
+/** 대표·팀원 화면의 알림 → 이동할 화면 */
+const ownerNoticeTarget: Partial<Record<DeviceNoticeKind, DashboardDestination>> = {
+  repair_submitted: 'repairs', tenant_message: 'messages', payment: 'receipts', invoice: 'fee-notices',
+};
 import { formatKRW, formatDate, daysUntil, formatKRWShort } from '@/lib/format';
 import { EXPIRY_REMINDER_DAYS, summarizePortfolio, useDashboardData } from '@/lib/dashboard';
 import { missingPaymentContracts } from '@/lib/billing';
@@ -151,7 +157,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         <div className="flex flex-wrap gap-2">
           {siteAdmin && <a href="/admin" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700"><ShieldCheck size={16} aria-hidden="true" /> 사이트 운영 관리자</a>}
           <a href="/notices" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Megaphone size={16} aria-hidden="true" /> 공지사항</a>
-          <DeviceNotifications />
+          <DeviceNotifications onOpen={(kind) => { const target = ownerNoticeTarget[kind]; if (target) onNavigate(target); }} opensSomewhere={(kind) => Boolean(ownerNoticeTarget[kind])} />
           <Button type="button" variant="secondary" onClick={() => onNavigate('reminders')}><Send aria-hidden="true" className="h-4 w-4" /> 미납 자동 안내</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('messages')}>
