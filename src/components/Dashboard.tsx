@@ -27,7 +27,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTeamAccess } from '@/lib/teamAccess';
-import { DonutChart, type DonutSegment } from '@/components/DonutChart';
+import { DONUT_COLORS, DonutChart, type DonutSegment } from '@/components/DonutChart';
 import { formatKRW, formatDate, daysUntil, formatKRWShort } from '@/lib/format';
 import { EXPIRY_REMINDER_DAYS, summarizePortfolio, useDashboardData } from '@/lib/dashboard';
 import { missingPaymentContracts } from '@/lib/billing';
@@ -107,6 +107,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
     { label: '미납 (기한 지남)', color: '#f43f5e', value: stats.due.reduce((sum, row) => sum + (row.overdue ? row.remaining : 0), 0) },
   ];
 
+  const monthlyRentTotal = monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).monthly_rent, 0);
+  const monthlyFeeTotal = monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).maintenance_fee, 0);
+  const formerContracts = portfolio.contractsByPhase.expired + portfolio.contractsByPhase.terminated;
+
   const unitById = new Map(units.map((u) => [u.id, u]));
   const rateColor =
     stats.rate >= 90 ? 'text-green-800' : stats.rate >= 60 ? 'text-amber-800' : 'text-red-700';
@@ -142,6 +146,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={Building2}
           tone="blue"
           onClick={() => onNavigate('buildings')}
+          chart={{ center: percentText(portfolio.occupiedUnits, units.length), centerLabel: '임대율', segments: [
+            { row: '임대 중', value: portfolio.occupiedUnits, text: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실` },
+            { row: '공실', value: portfolio.vacantUnits, text: `${portfolio.vacantUnits.toLocaleString('ko-KR')}실` },
+          ] }}
           rows={[
             { label: '전체 호실', value: `${units.length.toLocaleString('ko-KR')}실` },
             { label: '임대 중', value: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실`, tone: 'text-emerald-700' },
@@ -154,6 +162,11 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={UsersRound}
           tone="mint"
           onClick={() => onNavigate('tenants')}
+          chart={{ center: percentText(portfolio.tenantsByPhase.current, portfolio.tenantCount), centerLabel: '입주 중', segments: [
+            { row: '입주 중', value: portfolio.tenantsByPhase.current, text: `${portfolio.tenantsByPhase.current.toLocaleString('ko-KR')}명` },
+            { row: '입주 예정', value: portfolio.tenantsByPhase.scheduled, text: `${portfolio.tenantsByPhase.scheduled.toLocaleString('ko-KR')}명` },
+            { row: '이전 임차인', value: portfolio.tenantsByPhase.previous, text: `${portfolio.tenantsByPhase.previous.toLocaleString('ko-KR')}명` },
+          ] }}
           rows={[
             { label: '입주 중', value: `${portfolio.tenantsByPhase.current.toLocaleString('ko-KR')}명`, tone: 'text-emerald-700' },
             { label: '입주 예정', value: `${portfolio.tenantsByPhase.scheduled.toLocaleString('ko-KR')}명`, tone: 'text-blue-700' },
@@ -167,6 +180,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={KeyRound}
           tone="violet"
           onClick={() => onNavigate('monthly-tenants')}
+          chart={{ center: formatKRWShort(monthlyRentTotal + monthlyFeeTotal), centerLabel: '월 청구', segments: [
+            { row: '월세 합계', value: monthlyRentTotal, text: formatKRWShort(monthlyRentTotal) },
+            { row: '관리비 합계', value: monthlyFeeTotal, text: formatKRWShort(monthlyFeeTotal) },
+          ] }}
           rows={[
             { label: '월세 계약', value: `${monthlyLeases.length.toLocaleString('ko-KR')}건` },
             { label: '월세 합계', value: formatKRW(monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).monthly_rent, 0)) },
@@ -180,6 +197,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={Landmark}
           tone="gold"
           onClick={() => onNavigate('jeonse-tenants')}
+          chart={{ center: percentText(jeonseLeases.length, jeonseLeases.length + monthlyLeases.length), centerLabel: '전세 비중', segments: [
+            { row: '전세 계약', value: jeonseLeases.length, text: `${jeonseLeases.length.toLocaleString('ko-KR')}건` },
+            { label: '월세 계약', value: monthlyLeases.length, text: `${monthlyLeases.length.toLocaleString('ko-KR')}건` },
+          ] }}
           rows={[
             { label: '전세 계약', value: `${jeonseLeases.length.toLocaleString('ko-KR')}건` },
             { label: '보증금 합계', value: formatKRW(jeonseLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).deposit, 0)) },
@@ -193,6 +214,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={Banknote}
           tone="sky"
           onClick={() => onNavigate('receipts')}
+          chart={{ center: `${((paidBills ?? 0) + (partialBills ?? 0)).toLocaleString('ko-KR')}건`, centerLabel: '청구', segments: [
+            { row: '완납 청구', value: paidBills ?? 0, text: `${(paidBills ?? 0).toLocaleString('ko-KR')}건` },
+            { row: '일부 납부 청구', value: partialBills ?? 0, text: `${(partialBills ?? 0).toLocaleString('ko-KR')}건` },
+          ] }}
           rows={[
             { label: '입금 합계', value: receiptTotal === undefined ? (receipts === null ? '조회 실패' : '불러오는 중') : formatKRW(receiptTotal), tone: 'text-cyan-800' },
             { label: '완납 청구', value: paidBills == null ? '—' : `${paidBills.toLocaleString('ko-KR')}건` },
@@ -206,6 +231,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={AlertTriangle}
           tone="red"
           onClick={() => onNavigate('unpaid')}
+          chart={{ center: formatKRWShort(stats.unpaidAmount), centerLabel: '미납액', segments: [
+            { row: '전액 미납', value: stats.unpaidCount - stats.partialUnpaidCount, text: `${(stats.unpaidCount - stats.partialUnpaidCount).toLocaleString('ko-KR')}건` },
+            { row: '일부 납부', value: stats.partialUnpaidCount, text: `${stats.partialUnpaidCount.toLocaleString('ko-KR')}건` },
+          ] }}
           rows={[
             { label: '미납 금액', value: formatKRW(stats.unpaidAmount), tone: 'text-red-700' },
             { label: '전액 미납', value: `${(stats.unpaidCount - stats.partialUnpaidCount).toLocaleString('ko-KR')}건` },
@@ -218,6 +247,11 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={FileText}
           tone="indigo"
           onClick={() => onNavigate('contracts')}
+          chart={{ center: percentText(portfolio.contractsByPhase.current, contracts.length), centerLabel: '계약 중', segments: [
+            { row: '계약 중', value: portfolio.contractsByPhase.current, text: `${portfolio.contractsByPhase.current.toLocaleString('ko-KR')}건` },
+            { row: '계약 예정', value: portfolio.contractsByPhase.scheduled, text: `${portfolio.contractsByPhase.scheduled.toLocaleString('ko-KR')}건` },
+            { row: '만료·종료', value: formerContracts, text: `${formerContracts.toLocaleString('ko-KR')}건` },
+          ] }}
           rows={[
             { label: '계약 중', value: `${portfolio.contractsByPhase.current.toLocaleString('ko-KR')}건`, tone: 'text-emerald-700' },
             { label: '계약 예정', value: `${portfolio.contractsByPhase.scheduled.toLocaleString('ko-KR')}건`, tone: 'text-blue-700' },
@@ -232,6 +266,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={Calculator}
           tone="teal"
           onClick={() => onNavigate('settlements')}
+          chart={{ center: percentText(Math.max(net ?? 0, 0), stats.paidTotal), centerLabel: '수익률', segments: [
+            { row: '지출 합계', value: Math.min(totalExpenses ?? 0, stats.paidTotal || (totalExpenses ?? 0)), text: formatKRWShort(totalExpenses ?? 0) },
+            { label: '남은 수익', value: Math.max(net ?? 0, 0), text: formatKRWShort(Math.max(net ?? 0, 0)) },
+          ] }}
           rows={[
             { label: '당월분 수납', value: formatKRW(stats.paidTotal) },
             { label: '지출 합계', value: totalExpenses === null ? (expenses === null ? '조회 실패' : '불러오는 중') : formatKRW(totalExpenses) },
@@ -245,6 +283,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={ReceiptText}
           tone="pink"
           onClick={() => onNavigate('expenses')}
+          chart={{ center: formatKRWShort(totalExpenses ?? 0), centerLabel: '지출', segments: [
+            { row: '수리비', value: repairExpenses ?? 0, text: formatKRWShort(repairExpenses ?? 0) },
+            { row: '그 밖의 지출', value: Math.max((totalExpenses ?? 0) - (repairExpenses ?? 0), 0), text: formatKRWShort(Math.max((totalExpenses ?? 0) - (repairExpenses ?? 0), 0)) },
+          ] }}
           rows={[
             { label: '지출 기록', value: formatCount(expenses?.length) },
             { label: '수리비', value: repairExpenses === undefined ? '—' : formatKRW(repairExpenses) },
@@ -258,6 +300,11 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={Wrench}
           tone="orange"
           onClick={() => onNavigate('repairs')}
+          chart={{ center: `${((repairCounts?.submitted ?? 0) + (repairCounts?.in_progress ?? 0) + (repairCounts?.completed ?? 0)).toLocaleString('ko-KR')}건`, centerLabel: '전체', segments: [
+            { row: '접수', value: repairCounts?.submitted ?? 0, text: formatCount(repairCounts?.submitted) },
+            { row: '처리 중', value: repairCounts?.in_progress ?? 0, text: formatCount(repairCounts?.in_progress) },
+            { row: '누적 완료', value: repairCounts?.completed ?? 0, text: formatCount(repairCounts?.completed) },
+          ] }}
           rows={[
             { label: '접수', value: formatCount(repairCounts?.submitted), tone: 'text-orange-800' },
             { label: '처리 중', value: formatCount(repairCounts?.in_progress), tone: 'text-blue-700' },
@@ -478,14 +525,28 @@ interface SummaryCardProps {
   icon: LucideIcon;
   tone: 'blue' | 'mint' | 'violet' | 'gold' | 'sky' | 'red' | 'indigo' | 'teal' | 'pink' | 'orange';
   rows: { label: string; value: string; tone?: string }[];
+  /** 원형 그래프: 조각은 DONUT_COLORS 순서로 칠한다. row = 같은 색 점을 붙일 목록 줄 이름 */
+  chart?: { center: string; centerLabel: string; segments: { row?: string; label?: string; value: number; text: string }[] };
   onClick: () => void;
+}
+
+/** 비율 표시: 분모가 0이면 0% */
+function percentText(part: number, whole: number) {
+  return whole > 0 ? `${Math.round((part / whole) * 100)}%` : '0%';
 }
 
 function formatCount(count: number | undefined) {
   return count === undefined ? '—' : `${count.toLocaleString('ko-KR')}건`;
 }
 
-function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', icon: Icon, tone, rows, onClick }: SummaryCardProps) {
+function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', icon: Icon, tone, rows, chart, onClick }: SummaryCardProps) {
+  // 목록 줄과 연결된 조각만 색을 칠하고(DONUT_COLORS 순서), 목록에 없는 '나머지' 조각은 회색으로 둔다.
+  let colorIndex = 0;
+  const segments: DonutSegment[] = (chart?.segments ?? []).map((segment) => ({
+    label: segment.row ?? segment.label ?? '', value: Math.max(segment.value, 0), text: segment.text,
+    color: segment.row ? DONUT_COLORS[colorIndex++ % DONUT_COLORS.length] : '#cbd5e1',
+  }));
+  const colorOf = new Map(segments.map((segment) => [segment.label, segment.color]));
   return (
     <button
       type="button"
@@ -493,18 +554,26 @@ function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', ic
       data-tone={tone}
       className="tinted-card group flex min-w-0 flex-col rounded-2xl p-3 text-left shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:p-4"
     >
-      <span className="flex w-full items-center justify-between">
-        <span className="tint-icon flex h-9 w-9 items-center justify-center rounded-xl"><Icon aria-hidden="true" className="h-5 w-5" /></span>
-        <ChevronRight aria-hidden="true" className="tint-accent h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+      <span className="flex w-full items-start justify-between gap-2">
+        <span className="tint-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+        {chart ? (
+          <DonutChart size={66} thickness={15} segments={segments}
+            label={`${title} ${chart.centerLabel} ${chart.center}. ${segments.map((segment) => `${segment.label} ${segment.text}`).join(', ')}`}
+            center={<><span className="text-[0.7rem] font-bold leading-tight tabular-nums text-gray-900">{chart.center}</span><span className="text-[0.55rem] leading-tight text-gray-500">{chart.centerLabel}</span></>} />
+        ) : <ChevronRight aria-hidden="true" className="tint-accent h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
       </span>
-      <span className="mt-2.5 flex w-full flex-wrap items-baseline justify-between gap-x-1.5 text-sm font-medium text-gray-600">
-        {title}{valueLabel && <span className="text-xs text-gray-600">{valueLabel}</span>}
+      <span className="mt-1.5 flex w-full flex-wrap items-baseline justify-between gap-x-1.5 text-sm font-medium text-gray-600">
+        <span className="inline-flex items-center gap-0.5">{title}{chart && <ChevronRight aria-hidden="true" className="tint-accent h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />}</span>
+        {valueLabel && <span className="text-xs text-gray-600">{valueLabel}</span>}
       </span>
       <span className={`mt-0.5 break-all text-2xl font-bold tracking-tight tabular-nums ${valueTone}`}>{value}</span>
       <span className="tint-divider mt-3 flex w-full flex-1 flex-col gap-1.5 border-t pt-2.5 text-xs">
         {rows.map((row) => (
           <span key={row.label} className="flex items-baseline justify-between gap-1.5">
-            <span className="shrink-0 text-gray-600">{row.label}</span>
+            <span className="flex shrink-0 items-center gap-1.5 text-gray-600">
+              {colorOf.has(row.label) && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: colorOf.get(row.label) }} />}
+              {row.label}
+            </span>
             <span className={`min-w-0 break-all text-right font-semibold tabular-nums ${row.tone ?? 'text-gray-900'}`}>{row.value}</span>
           </span>
         ))}
