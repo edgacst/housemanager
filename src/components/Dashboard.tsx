@@ -101,13 +101,27 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
 
   // 수납률 원형 그래프: 예상 수납액을 완납 / 일부 납부(입금분) / 납부 예정 / 미납(기한 지남)으로 나눈다. 수납률과 같은 기준.
   const collectionSegments: DonutSegment[] = [
-    { label: '완납', color: '#10b981', value: stats.due.reduce((sum, row) => sum + (row.remaining === 0 ? row.expected : 0), 0) },
-    { label: '일부 납부 (입금분)', color: '#f59e0b', value: stats.due.reduce((sum, row) => sum + (row.remaining > 0 ? row.expected - row.remaining : 0), 0) },
-    { label: '납부 예정', color: '#38bdf8', value: stats.due.reduce((sum, row) => sum + (row.overdue ? 0 : row.remaining), 0) },
-    { label: '미납 (기한 지남)', color: '#f43f5e', value: stats.due.reduce((sum, row) => sum + (row.overdue ? row.remaining : 0), 0) },
+    { label: '완납', color: DONUT_COLORS[0], value: stats.due.reduce((sum, row) => sum + (row.remaining === 0 ? row.expected : 0), 0) },
+    { label: '일부 납부 (입금분)', color: DONUT_COLORS[1], value: stats.due.reduce((sum, row) => sum + (row.remaining > 0 ? row.expected - row.remaining : 0), 0) },
+    { label: '납부 예정', color: DONUT_COLORS[2], value: stats.due.reduce((sum, row) => sum + (row.overdue ? 0 : row.remaining), 0) },
+    { label: '미납 (기한 지남)', color: '#ec4647', value: stats.due.reduce((sum, row) => sum + (row.overdue ? row.remaining : 0), 0) },
   ];
 
-  const monthlyRentTotal = monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).monthly_rent, 0);
+  // 예상 수납액 카드: 청구 건을 납부 상태별로 센다.
+  const fullyPaidBills = stats.due.filter((row) => row.remaining === 0).length;
+  const partlyPaidBills = stats.due.filter((row) => row.remaining > 0 && row.remaining < row.expected).length;
+  const unpaidBills = stats.due.length - fullyPaidBills - partlyPaidBills;
+  const billSegments: DonutSegment[] = [
+    { label: '완납', value: fullyPaidBills, color: DONUT_COLORS[0], text: `${fullyPaidBills.toLocaleString('ko-KR')}건` },
+    { label: '일부 납부', value: partlyPaidBills, color: DONUT_COLORS[1], text: `${partlyPaidBills.toLocaleString('ko-KR')}건` },
+    { label: '아직 안 냄', value: unpaidBills, color: DONUT_COLORS[2], text: `${unpaidBills.toLocaleString('ko-KR')}건` },
+  ];
+  // 실제 수납액 카드: 예상 수납액 중 받은 금액과 남은 금액 (남은 금액은 회색)
+  const receivedSegments: DonutSegment[] = [
+    { label: '받은 금액', value: Math.max(stats.expectedTotal - stats.remainingTotal, 0), color: DONUT_COLORS[0], text: formatKRWShort(stats.paidTotal) },
+    { label: '남은 금액', value: stats.remainingTotal, color: '#cbd5e1', text: formatKRWShort(stats.remainingTotal) },
+  ];
+  const monthlyRentTotal =monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).monthly_rent, 0);
   const monthlyFeeTotal = monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).maintenance_fee, 0);
   const formerContracts = portfolio.contractsByPhase.expired + portfolio.contractsByPhase.terminated;
 
@@ -342,21 +356,37 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
               실제 {formatKRWShort(stats.paidTotal)} / 예상 {formatKRWShort(stats.expectedTotal)}
             </p>
           </div>
-          <div data-tone="violet" className="tinted-card min-w-0 rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center gap-2 text-gray-600">
-              <Wallet className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium">예상 수납액</span>
+          <div data-tone="violet" className="tinted-card col-span-2 min-w-0 rounded-2xl p-4 shadow-sm md:col-span-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-gray-600">
+                  <Wallet className="h-4 w-4 shrink-0" />
+                  <span className="text-xs font-medium">예상 수납액</span>
+                </div>
+                <p className="mt-2 break-all text-xl font-bold text-gray-900">{formatKRW(stats.expectedTotal)}</p>
+                <p className="mt-1 text-xs text-gray-500">납부 현황 {stats.due.length}건</p>
+              </div>
+              <DonutChart segments={billSegments} size={84} thickness={15}
+                label={`청구 ${stats.due.length}건. ${billSegments.map((segment) => `${segment.label} ${segment.text}`).join(', ')}`}
+                center={<><span className="text-sm font-bold tabular-nums text-gray-900">{stats.due.length}건</span><span className="text-[0.6rem] text-gray-500">청구</span></>} />
             </div>
-            <p className="mt-2 break-all text-xl font-bold text-gray-900">{formatKRW(stats.expectedTotal)}</p>
-            <p className="mt-1 text-xs text-gray-500">납부 현황 {stats.due.length}건</p>
+            <DonutLegend segments={billSegments} />
           </div>
-          <div data-tone="mint" className="tinted-card min-w-0 rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center gap-2 text-gray-600">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium">실제 수납액</span>
+          <div data-tone="mint" className="tinted-card col-span-2 min-w-0 rounded-2xl p-4 shadow-sm md:col-span-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-gray-600">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span className="text-xs font-medium">실제 수납액</span>
+                </div>
+                <p className={`mt-2 break-all text-xl font-bold ${rateColor}`}>{formatKRW(stats.paidTotal)}</p>
+                <p className="mt-1 text-xs text-gray-500">남은 수납액 {formatKRWShort(stats.remainingTotal)}</p>
+              </div>
+              <DonutChart segments={receivedSegments} size={84} thickness={15}
+                label={`예상 수납액 중 받은 금액 ${formatKRW(stats.paidTotal)}, 남은 금액 ${formatKRW(stats.remainingTotal)}`}
+                center={<><span className="text-sm font-bold tabular-nums text-gray-900">{formatKRWShort(stats.paidTotal)}</span><span className="text-[0.6rem] text-gray-500">받은 금액</span></>} />
             </div>
-            <p className={`mt-2 break-all text-xl font-bold ${rateColor}`}>{formatKRW(stats.paidTotal)}</p>
-            <p className="mt-1 text-xs text-gray-500">남은 수납액 {formatKRWShort(stats.remainingTotal)}</p>
+            <DonutLegend segments={receivedSegments} />
           </div>
         </div>
       </section>
@@ -528,6 +558,21 @@ interface SummaryCardProps {
   /** 원형 그래프: 조각은 DONUT_COLORS 순서로 칠한다. row = 같은 색 점을 붙일 목록 줄 이름 */
   chart?: { center: string; centerLabel: string; segments: { row?: string; label?: string; value: number; text: string }[] };
   onClick: () => void;
+}
+
+/** 원형 그래프 아래 범례: 색 점 + 항목 이름 + 값 (색만으로 구분하지 않게 글자를 함께 보여 준다) */
+function DonutLegend({ segments }: { segments: DonutSegment[] }) {
+  return (
+    <ul className="tint-divider mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs">
+      {segments.map((segment) => (
+        <li key={segment.label} className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: segment.color }} />
+          <span className="text-gray-600">{segment.label}</span>
+          <span className="font-semibold tabular-nums text-gray-900">{segment.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** 비율 표시: 분모가 0이면 0% */
