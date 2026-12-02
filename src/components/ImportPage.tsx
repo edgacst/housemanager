@@ -4,12 +4,13 @@ import writeXlsxFile, { type SheetData } from 'write-excel-file/browser';
 import { Button, Field, Input, Select } from '@/components/forms';
 import { formatDate, formatKRW, todayISO } from '@/lib/format';
 import {
-  IMPORT_FIELDS, applyPreset, autoMap, buildRows, checkRows, findHeaderRow, loadPresets, readImportFile, savePreset, toServerRow,
-  type CellValue, type CheckedRow, type ColumnMapping, type FieldKey, type ImportPreset, type SheetRows,
+  IMPORT_FIELDS, autoMap, buildRows, checkRows, findHeaderRow, readImportFile, toServerRow,
+  type CellValue, type CheckedRow, type ColumnMapping, type FieldKey, type SheetRows,
 } from '@/lib/importExcel';
 import { fetchImportBatches, importPortfolio, undoImport, type ImportBatch, type ImportResult } from '@/lib/importPortfolio';
 import { useTeamAccess } from '@/lib/teamAccess';
 import { PaymentImport } from '@/components/PaymentImport';
+import { PresetTools } from '@/components/PresetTools';
 import type { Building, Contract, Unit } from '@/lib/types';
 
 const cellText = (value: CellValue) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
@@ -29,8 +30,6 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
   const [headerIndex, setHeaderIndex] = useState(0);
   const [mapping, setMapping] = useState<ColumnMapping>([]);
   const [defaultBuilding, setDefaultBuilding] = useState('');
-  const [presets, setPresets] = useState<ImportPreset[]>(() => loadPresets());
-  const [presetName, setPresetName] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -170,14 +169,6 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
                 {rows.slice(0, 15).map((row, index) => <option key={index} value={index}>{index + 1}번째 줄{index === findHeaderRow(rows) ? ' (자동)' : ''}</option>)}
               </Select></Field>
             </div>
-            {presets.length > 0 && (
-              <div className="w-56">
-                <Field label="저장한 짝짓기 적용"><Select value="" onChange={(event) => { const preset = presets.find((item) => item.name === event.target.value); if (preset) setMapping(applyPreset(preset, headers)); }}>
-                  <option value="">고르세요</option>
-                  {presets.map((preset) => <option key={preset.name} value={preset.name}>{preset.name}</option>)}
-                </Select></Field>
-              </div>
-            )}
             {!mapped.has('building') && (
               <div className="w-60">
                 <Field label="모든 줄의 건물 이름" required><Input value={defaultBuilding} maxLength={100} placeholder="예: 가온빌딩" onChange={(event) => setDefaultBuilding(event.target.value)}
@@ -185,6 +176,7 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
               </div>
             )}
           </div>
+          <PresetTools kind="portfolio" headers={headers} mapping={mapping} onApply={setMapping} />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead><tr className="border-b text-left text-gray-600"><th className="py-2 pr-3 font-medium">엑셀 열</th><th className="py-2 pr-3 font-medium">예시 값</th><th className="py-2 pr-3 font-medium">하우스매니저 항목</th></tr></thead>
@@ -210,11 +202,6 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
                 ))}
               </tbody>
             </table>
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="w-56"><Field label="이 짝짓기 저장"><Input value={presetName} maxLength={30} placeholder="예: 홈버튼 양식" onChange={(event) => setPresetName(event.target.value)}
-              hint="다음에 같은 양식을 올릴 때 바로 적용합니다 (이 브라우저에 저장)" /></Field></div>
-            <Button type="button" variant="secondary" disabled={!presetName.trim()} onClick={() => { setPresets(savePreset(presetName.trim(), headers, mapping)); setPresetName(''); }}>저장</Button>
           </div>
           {missing.length > 0 && <p role="alert" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">{missing.join('과 ')} 열을 골라 주세요. (건물 열이 없으면 위에 건물 이름을 적으세요)</p>}
         </section>

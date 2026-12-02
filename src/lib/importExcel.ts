@@ -360,25 +360,52 @@ export function toServerRow(row: ImportRow) {
   return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null && value !== ''));
 }
 
-/* ───────── 저장한 짝짓기 (이 브라우저에만) ───────── */
+/* ───────── 짝짓기 양식: 내가 저장한 양식(이 브라우저)과 공식 양식(모든 사용자) ───────── */
 
-const PRESET_KEY = 'housemanager.import-presets';
-export interface ImportPreset { name: string; columns: Record<string, FieldKey> }
+export type ImportKind = 'portfolio' | 'payments';
+/** 양식은 열 제목(비교용으로 정리한 글자) → 항목 이름 */
+export interface ImportPreset { id?: string; name: string; source?: string; columns: Record<string, string> }
 
-export function loadPresets(): ImportPreset[] {
-  try { return JSON.parse(localStorage.getItem(PRESET_KEY) ?? '[]') as ImportPreset[]; } catch { return []; }
+/** 열 제목을 비교용으로 정리한다 (소문자, 공백·기호 제거). 공식 양식도 이 모양으로 저장한다. */
+export const headerKey = (header: unknown) => squash(header);
+
+const presetKey = (kind: ImportKind) => (kind === 'portfolio' ? 'housemanager.import-presets' : 'housemanager.import-presets.payments');
+
+export function loadPresets(kind: ImportKind = 'portfolio'): ImportPreset[] {
+  try { return JSON.parse(localStorage.getItem(presetKey(kind)) ?? '[]') as ImportPreset[]; } catch { return []; }
 }
 
-export function savePreset(name: string, headers: CellValue[], mapping: ColumnMapping) {
-  const columns: Record<string, FieldKey> = {};
-  headers.forEach((header, index) => { const key = mapping[index]; if (key) columns[squash(header)] = key; });
-  const presets = [...loadPresets().filter((preset) => preset.name !== name), { name, columns }].slice(-20);
-  try { localStorage.setItem(PRESET_KEY, JSON.stringify(presets)); } catch { /* 저장 공간을 쓸 수 없으면 건너뜀 */ }
+export function presetColumns(headers: CellValue[], mapping: string[]) {
+  const columns: Record<string, string> = {};
+  headers.forEach((header, index) => { const key = mapping[index]; if (key && headerKey(header)) columns[headerKey(header)] = key; });
+  return columns;
+}
+
+export function savePreset(name: string, headers: CellValue[], mapping: string[], kind: ImportKind = 'portfolio') {
+  const presets = [...loadPresets(kind).filter((preset) => preset.name !== name), { name, columns: presetColumns(headers, mapping) }].slice(-20);
+  try { localStorage.setItem(presetKey(kind), JSON.stringify(presets)); } catch { /* 저장 공간을 쓸 수 없으면 건너뜀 */ }
   return presets;
 }
 
-export function applyPreset(preset: ImportPreset, headers: CellValue[]): ColumnMapping {
-  return headers.map((header) => preset.columns[squash(header)] ?? '');
+export function applyPreset<K extends string>(preset: ImportPreset, headers: CellValue[]): (K | '')[] {
+  return headers.map((header) => (preset.columns[headerKey(header)] as K | undefined) ?? '');
+}
+
+/**
+ * 올린 파일의 열 제목이 양식과 얼마나 맞는지: 맞는 열 수 ÷ (양식 열 수와 파일 열 수 중 작은 쪽).
+ * 파일이 양식의 일부 열만 쓰더라도 알아보도록 작은 쪽으로 나눈다. 70% 이상이고 3개 이상(양식 열이 그보다 적으면 전부) 맞는 양식 중 가장 잘 맞는 것을 고른다.
+ */
+export function detectPreset(headers: CellValue[], presets: ImportPreset[]) {
+  const present = new Set(headers.map(headerKey).filter(Boolean));
+  let best: { preset: ImportPreset; score: number; matched: number } | null = null;
+  for (const preset of presets) {
+    const keys = Object.keys(preset.columns);
+    if (!keys.length) continue;
+    const matched = keys.filter((key) => present.has(key)).length;
+    const score = matched / Math.min(keys.length, present.size);
+    if (matched >= Math.min(3, keys.length) && score >= 0.7 && (!best || score > best.score || (score === best.score && matched > best.matched))) best = { preset, score, matched };
+  }
+  return best;
 }
 
 /* ───────── 2차: 수납 내역 (월별 입금 기록) ───────── */

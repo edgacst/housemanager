@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, FileText, Megaphone, Plus, ShieldCheck, UsersRound } from 'lucide-react';
 import { DonutChart, type DonutSegment } from '@/components/DonutChart';
+import { AdminImportPresets } from '@/components/AdminImportPresets';
 import { DONUT_COLORS } from '@/lib/chartColors';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { Modal } from '@/components/Modal';
@@ -56,6 +57,7 @@ export function SiteAdminDashboard() {
               <a href={portalPaths.landlord} className="hover:underline">임대 관리</a>
               <a href="#admin-inquiries" className="hover:underline">문의 접수</a>
               <a href="#admin-members" className="hover:underline">회원 목록</a>
+              <a href="#admin-import-presets" className="hover:underline">가져오기 양식</a>
             </>}
             <button type="button" disabled={signingOut} onClick={() => void signOut()} className="rounded-md border border-white/25 px-3 py-1.5 hover:bg-white/10 disabled:opacity-60">로그아웃</button>
           </nav>
@@ -76,6 +78,7 @@ export function SiteAdminDashboard() {
           <AdminSubscriptionRequests />
           <AdminInquiries />
           <AdminMembers />
+          <AdminImportPresets />
           {import.meta.env.VITE_LOCAL_BACKUP_ENABLED === '1' && <LocalBackupPanel />}
           <AdminNotices onChanged={() => setRefresh((value) => value + 1)} />
         </>}

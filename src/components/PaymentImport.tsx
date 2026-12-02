@@ -8,6 +8,7 @@ import {
   type CellValue, type CheckedPayment, type PaymentFieldKey, type SheetRows,
 } from '@/lib/importExcel';
 import { importPayments, type PaymentImportCheck, type PaymentImportResult } from '@/lib/importPortfolio';
+import { PresetTools } from '@/components/PresetTools';
 import type { Building, Contract, Unit } from '@/lib/types';
 
 const cellText = (value: CellValue) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
@@ -162,6 +163,7 @@ export function PaymentImport({ buildings, units, contracts, onDone }: {
             {!mapped.has('building') && <div className="w-56"><Field label="모든 줄의 건물 이름"><Input value={defaultBuilding} maxLength={100} placeholder="예: 가온빌딩" onChange={(event) => setDefaultBuilding(event.target.value)} /></Field></div>}
           </div>
           {wide && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-900">월별 열 양식으로 읽었습니다: {wideColumns[0].month.replace('-', '년 ')}월 ~ {wideColumns[wideColumns.length - 1].month.replace('-', '년 ')}월 ({wideColumns.length}개 열). 칸마다 금액이 있는 달을 입금 한 건으로 넣고, 입금일은 계약의 납부일로 넣습니다.</p>}
+          <PresetTools kind="payments" headers={headers} mapping={mapping} onApply={setMapping} />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-sm">
               <thead><tr className="border-b text-left text-gray-600"><th className="py-2 pr-3 font-medium">엑셀 열</th><th className="py-2 pr-3 font-medium">예시 값</th><th className="py-2 pr-3 font-medium">항목</th></tr></thead>

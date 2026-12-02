@@ -743,3 +743,18 @@ test('payment import reads months, wide month columns and matches the right cont
   assert.deepEqual(wideChecked.map((row) => [row.data.month, row.data.paid_at, row.data.amount]), [['2026-01', '2026-01-05', 550000], ['2026-03', '2026-03-05', 550000]]);
   assert.match(wideChecked[0].warnings[0], /납부일로 넣습니다/);
 });
+
+test('import formats are recognized by their column titles', async () => {
+  const m = await vite.ssrLoadModule('/src/lib/importExcel.ts');
+  const homebutton = { name: '임대 현황', source: '홈버튼', columns: { 세대번호: 'room', 계약자명: 'tenant_name', 임대보증금원: 'deposit', 월임대료원: 'monthly_rent' } };
+  const ours = { name: '표준 양식', columns: { 건물이름: 'building', 호실: 'room', 세입자이름: 'tenant_name' } };
+  const headers = ['No', '세대 번호', '계약자명', '임대보증금(원)', '월 임대료(원)', '비고'];
+  const found = m.detectPreset(headers, [ours, homebutton]);
+  assert.equal(found.preset.source, '홈버튼');
+  assert.equal(found.score, 1);
+  assert.deepEqual(m.applyPreset(found.preset, headers), ['', 'room', 'tenant_name', 'deposit', 'monthly_rent', '']);
+  // 3/4만 맞아도(75%) 인식, 절반이면 인식하지 않는다.
+  assert.ok(m.detectPreset(['세대번호', '계약자명', '임대보증금(원)'], [homebutton]));
+  assert.equal(m.detectPreset(['세대번호', '계약자명'], [homebutton]), null);
+  assert.deepEqual(m.presetColumns(['세대 번호', '메모 '], ['room', '']), { 세대번호: 'room' });
+});
