@@ -9,6 +9,7 @@ import { FeatureDetailsPage } from '@/components/FeatureDetailsPage';
 import { PricingPage } from '@/components/PricingPage';
 import { GuidePage } from '@/components/GuidePage';
 import { RoomListingPage } from '@/components/RoomListingPage';
+import { ScrollTopButton } from '@/components/ScrollTopButton';
 import { NoticesPage } from '@/components/NoticesPage';
 import { LegalPage } from '@/components/LegalPage';
 import { MarketingLayout, type MarketingPage } from '@/components/MarketingLayout';
@@ -169,6 +170,7 @@ export default function App() {
   return (
     <AuthProvider>
       <Gate />
+      <ScrollTopButton />
     </AuthProvider>
   );
 }
