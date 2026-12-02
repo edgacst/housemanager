@@ -3,10 +3,10 @@ import { Field, Input } from '@/components/forms';
 import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import { formatBuildingRoom, formatDate, formatKRW, formatPhone } from '@/lib/format';
 import { currentJeonseLeases, currentMonthlyLeases, groupTenants, type TenantPhase } from '@/lib/tenants';
+import { contractPhaseKey, statusBadge } from '@/lib/statusTones';
 import type { Building, Contract, Unit } from '@/lib/types';
 
 const phaseLabels = { current: '입주 중', scheduled: '입주 예정', previous: '이전 임차인' } as const;
-const phaseColors = { current: 'bg-emerald-50 text-emerald-700', scheduled: 'bg-blue-50 text-blue-700', previous: 'bg-slate-100 text-slate-700' };
 const phaseOrder: TenantPhase[] = ['current', 'scheduled', 'previous'];
 const leasePhaseLabels = { current: '입주 중', scheduled: '입주 예정', expired: '만료', terminated: '종료' };
 const tenantViews = {
@@ -81,7 +81,7 @@ export function TenantsPage({ buildings, units, contracts, today, view, backActi
                   <p className="mt-0.5 text-sm text-gray-600">{tenant.phone ? formatPhone(tenant.phone) : '연락처 미등록'}</p>
                   {tenant.email && <p className="text-sm text-gray-600 [overflow-wrap:anywhere]">{tenant.email}</p>}
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${phaseColors[tenant.phase]}`}>{phaseLabels[tenant.phase]}</span>
+                <span className={statusBadge(contractPhaseKey(tenant.phase))}>{phaseLabels[tenant.phase]}</span>
               </div>
               <ul className="tint-divider mt-3 divide-y divide-slate-200/70 border-t">
                 {tenant.contracts.map((contract) => {

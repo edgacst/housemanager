@@ -55,6 +55,7 @@ import { PaymentModal } from '@/components/PaymentModal';
 import { DeviceNotifications } from '@/components/DeviceNotifications';
 import { Button } from '@/components/forms';
 import type { TenantView } from '@/components/TenantsPage';
+import { STATUS_HEX, STATUS_TONES, statusText, type StatusKey } from '@/lib/statusTones';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
@@ -118,10 +119,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
 
   // 수납률 원형 그래프: 예상 수납액을 완납 / 일부 납부(입금분) / 납부 예정 / 미납(기한 지남)으로 나눈다. 수납률과 같은 기준.
   const collectionSegments: DonutSegment[] = [
-    { label: '완납', color: DONUT_COLORS[0], value: stats.due.reduce((sum, row) => sum + (row.remaining === 0 ? row.expected : 0), 0) },
-    { label: '일부 납부 (입금분)', color: DONUT_COLORS[1], value: stats.due.reduce((sum, row) => sum + (row.remaining > 0 ? row.expected - row.remaining : 0), 0) },
-    { label: '납부 예정', color: DONUT_COLORS[2], value: stats.due.reduce((sum, row) => sum + (row.overdue ? 0 : row.remaining), 0) },
-    { label: '미납 (기한 지남)', color: '#ec4647', value: stats.due.reduce((sum, row) => sum + (row.overdue ? row.remaining : 0), 0) },
+    { label: '완납', color: STATUS_HEX.paid, value: stats.due.reduce((sum, row) => sum + (row.remaining === 0 ? row.expected : 0), 0) },
+    { label: '일부 납부 (입금분)', color: STATUS_HEX.partial, value: stats.due.reduce((sum, row) => sum + (row.remaining > 0 ? row.expected - row.remaining : 0), 0) },
+    { label: '납부 예정', color: STATUS_HEX.due, value: stats.due.reduce((sum, row) => sum + (row.overdue ? 0 : row.remaining), 0) },
+    { label: '미납 (기한 지남)', color: STATUS_HEX.unpaid, value: stats.due.reduce((sum, row) => sum + (row.overdue ? row.remaining : 0), 0) },
   ];
 
   // 예상 수납액 카드: 청구 건을 납부 상태별로 센다.
@@ -129,13 +130,13 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   const partlyPaidBills = stats.due.filter((row) => row.remaining > 0 && row.remaining < row.expected).length;
   const unpaidBills = stats.due.length - fullyPaidBills - partlyPaidBills;
   const billSegments: DonutSegment[] = [
-    { label: '완납', value: fullyPaidBills, color: DONUT_COLORS[0], text: `${fullyPaidBills.toLocaleString('ko-KR')}건` },
-    { label: '일부 납부', value: partlyPaidBills, color: DONUT_COLORS[1], text: `${partlyPaidBills.toLocaleString('ko-KR')}건` },
-    { label: '아직 안 냄', value: unpaidBills, color: DONUT_COLORS[2], text: `${unpaidBills.toLocaleString('ko-KR')}건` },
+    { label: '완납', value: fullyPaidBills, color: STATUS_HEX.paid, text: `${fullyPaidBills.toLocaleString('ko-KR')}건` },
+    { label: '일부 납부', value: partlyPaidBills, color: STATUS_HEX.partial, text: `${partlyPaidBills.toLocaleString('ko-KR')}건` },
+    { label: '아직 안 냄', value: unpaidBills, color: STATUS_HEX.due, text: `${unpaidBills.toLocaleString('ko-KR')}건` },
   ];
   // 실제 수납액 카드: 예상 수납액 중 받은 금액과 남은 금액 (남은 금액은 회색)
   const receivedSegments: DonutSegment[] = [
-    { label: '받은 금액', value: Math.max(stats.expectedTotal - stats.remainingTotal, 0), color: DONUT_COLORS[0], text: formatKRWShort(stats.paidTotal) },
+    { label: '받은 금액', value: Math.max(stats.expectedTotal - stats.remainingTotal, 0), color: STATUS_HEX.paid, text: formatKRWShort(stats.paidTotal) },
     { label: '남은 금액', value: stats.remainingTotal, color: '#cbd5e1', text: formatKRWShort(stats.remainingTotal) },
   ];
   const monthlyRentTotal =monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).monthly_rent, 0);
@@ -184,13 +185,13 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           tone="blue"
           onClick={() => onNavigate('buildings')}
           chart={{ center: percentText(portfolio.occupiedUnits, units.length), centerLabel: '임대율', segments: [
-            { row: '임대 중', value: portfolio.occupiedUnits, text: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실` },
-            { row: '공실', value: portfolio.vacantUnits, text: `${portfolio.vacantUnits.toLocaleString('ko-KR')}실` },
+            { row: '임대 중', status: 'active', value: portfolio.occupiedUnits, text: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실` },
+            { row: '공실', status: 'vacant', value: portfolio.vacantUnits, text: `${portfolio.vacantUnits.toLocaleString('ko-KR')}실` },
           ] }}
           rows={[
             { label: '전체 호실', value: `${units.length.toLocaleString('ko-KR')}실` },
-            { label: '임대 중', value: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실`, tone: 'text-emerald-700' },
-            { label: '공실', value: `${portfolio.vacantUnits.toLocaleString('ko-KR')}실`, tone: 'text-amber-800' },
+            { label: '임대 중', value: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실`, tone: statusText('active') },
+            { label: '공실', value: `${portfolio.vacantUnits.toLocaleString('ko-KR')}실`, tone: statusText('vacant') },
           ]}
         />
         <SummaryCard
@@ -200,14 +201,14 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           tone="mint"
           onClick={() => onNavigate('tenants')}
           chart={{ center: percentText(portfolio.tenantsByPhase.current, portfolio.tenantCount), centerLabel: '입주 중', segments: [
-            { row: '입주 중', value: portfolio.tenantsByPhase.current, text: `${portfolio.tenantsByPhase.current.toLocaleString('ko-KR')}명` },
-            { row: '입주 예정', value: portfolio.tenantsByPhase.scheduled, text: `${portfolio.tenantsByPhase.scheduled.toLocaleString('ko-KR')}명` },
-            { row: '이전 임차인', value: portfolio.tenantsByPhase.previous, text: `${portfolio.tenantsByPhase.previous.toLocaleString('ko-KR')}명` },
+            { row: '입주 중', status: 'active', value: portfolio.tenantsByPhase.current, text: `${portfolio.tenantsByPhase.current.toLocaleString('ko-KR')}명` },
+            { row: '입주 예정', status: 'scheduled', value: portfolio.tenantsByPhase.scheduled, text: `${portfolio.tenantsByPhase.scheduled.toLocaleString('ko-KR')}명` },
+            { row: '이전 임차인', status: 'ended', value: portfolio.tenantsByPhase.previous, text: `${portfolio.tenantsByPhase.previous.toLocaleString('ko-KR')}명` },
           ] }}
           rows={[
-            { label: '입주 중', value: `${portfolio.tenantsByPhase.current.toLocaleString('ko-KR')}명`, tone: 'text-emerald-700' },
-            { label: '입주 예정', value: `${portfolio.tenantsByPhase.scheduled.toLocaleString('ko-KR')}명`, tone: 'text-blue-700' },
-            { label: '이전 임차인', value: `${portfolio.tenantsByPhase.previous.toLocaleString('ko-KR')}명` },
+            { label: '입주 중', value: `${portfolio.tenantsByPhase.current.toLocaleString('ko-KR')}명`, tone: statusText('active') },
+            { label: '입주 예정', value: `${portfolio.tenantsByPhase.scheduled.toLocaleString('ko-KR')}명`, tone: statusText('scheduled') },
+            { label: '이전 임차인', value: `${portfolio.tenantsByPhase.previous.toLocaleString('ko-KR')}명`, tone: statusText('ended') },
           ]}
         />
         <SummaryCard
@@ -252,8 +253,8 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           tone="sky"
           onClick={() => onNavigate('receipts')}
           chart={{ center: `${((paidBills ?? 0) + (partialBills ?? 0)).toLocaleString('ko-KR')}건`, centerLabel: '청구', segments: [
-            { row: '완납 청구', value: paidBills ?? 0, text: `${(paidBills ?? 0).toLocaleString('ko-KR')}건` },
-            { row: '일부 납부 청구', value: partialBills ?? 0, text: `${(partialBills ?? 0).toLocaleString('ko-KR')}건` },
+            { row: '완납 청구', status: 'paid', value: paidBills ?? 0, text: `${(paidBills ?? 0).toLocaleString('ko-KR')}건` },
+            { row: '일부 납부 청구', status: 'partial', value: partialBills ?? 0, text: `${(partialBills ?? 0).toLocaleString('ko-KR')}건` },
           ] }}
           rows={[
             { label: '입금 합계', value: receiptTotal === undefined ? (receipts === null ? '조회 실패' : '불러오는 중') : formatKRW(receiptTotal), tone: 'text-cyan-800' },
@@ -269,13 +270,13 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           tone="red"
           onClick={() => onNavigate('unpaid')}
           chart={{ center: formatKRWShort(stats.unpaidAmount), centerLabel: '미납액', segments: [
-            { row: '전액 미납', value: stats.unpaidCount - stats.partialUnpaidCount, text: `${(stats.unpaidCount - stats.partialUnpaidCount).toLocaleString('ko-KR')}건` },
-            { row: '일부 납부', value: stats.partialUnpaidCount, text: `${stats.partialUnpaidCount.toLocaleString('ko-KR')}건` },
+            { row: '전액 미납', status: 'unpaid', value: stats.unpaidCount - stats.partialUnpaidCount, text: `${(stats.unpaidCount - stats.partialUnpaidCount).toLocaleString('ko-KR')}건` },
+            { row: '일부 납부', status: 'partial', value: stats.partialUnpaidCount, text: `${stats.partialUnpaidCount.toLocaleString('ko-KR')}건` },
           ] }}
           rows={[
-            { label: '미납 금액', value: formatKRW(stats.unpaidAmount), tone: 'text-red-700' },
-            { label: '전액 미납', value: `${(stats.unpaidCount - stats.partialUnpaidCount).toLocaleString('ko-KR')}건` },
-            { label: '일부 납부', value: `${stats.partialUnpaidCount.toLocaleString('ko-KR')}건` },
+            { label: '미납 금액', value: formatKRW(stats.unpaidAmount), tone: statusText('unpaid') },
+            { label: '전액 미납', value: `${(stats.unpaidCount - stats.partialUnpaidCount).toLocaleString('ko-KR')}건`, tone: statusText('unpaid') },
+            { label: '일부 납부', value: `${stats.partialUnpaidCount.toLocaleString('ko-KR')}건`, tone: statusText('partial') },
           ]}
         />
         <SummaryCard
@@ -285,14 +286,14 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           tone="indigo"
           onClick={() => onNavigate('contracts')}
           chart={{ center: percentText(portfolio.contractsByPhase.current, contracts.length), centerLabel: '계약 중', segments: [
-            { row: '계약 중', value: portfolio.contractsByPhase.current, text: `${portfolio.contractsByPhase.current.toLocaleString('ko-KR')}건` },
-            { row: '계약 예정', value: portfolio.contractsByPhase.scheduled, text: `${portfolio.contractsByPhase.scheduled.toLocaleString('ko-KR')}건` },
-            { row: '만료·종료', value: formerContracts, text: `${formerContracts.toLocaleString('ko-KR')}건` },
+            { row: '계약 중', status: 'active', value: portfolio.contractsByPhase.current, text: `${portfolio.contractsByPhase.current.toLocaleString('ko-KR')}건` },
+            { row: '계약 예정', status: 'scheduled', value: portfolio.contractsByPhase.scheduled, text: `${portfolio.contractsByPhase.scheduled.toLocaleString('ko-KR')}건` },
+            { row: '만료·종료', status: 'ended', value: formerContracts, text: `${formerContracts.toLocaleString('ko-KR')}건` },
           ] }}
           rows={[
-            { label: '계약 중', value: `${portfolio.contractsByPhase.current.toLocaleString('ko-KR')}건`, tone: 'text-emerald-700' },
-            { label: '계약 예정', value: `${portfolio.contractsByPhase.scheduled.toLocaleString('ko-KR')}건`, tone: 'text-blue-700' },
-            { label: '만료·종료', value: `${(portfolio.contractsByPhase.expired + portfolio.contractsByPhase.terminated).toLocaleString('ko-KR')}건` },
+            { label: '계약 중', value: `${portfolio.contractsByPhase.current.toLocaleString('ko-KR')}건`, tone: statusText('active') },
+            { label: '계약 예정', value: `${portfolio.contractsByPhase.scheduled.toLocaleString('ko-KR')}건`, tone: statusText('scheduled') },
+            { label: '만료·종료', value: `${(portfolio.contractsByPhase.expired + portfolio.contractsByPhase.terminated).toLocaleString('ko-KR')}건`, tone: statusText('ended') },
           ]}
         />
         <SummaryCard
@@ -338,14 +339,14 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           tone="orange"
           onClick={() => onNavigate('repairs')}
           chart={{ center: `${((repairCounts?.submitted ?? 0) + (repairCounts?.in_progress ?? 0) + (repairCounts?.completed ?? 0)).toLocaleString('ko-KR')}건`, centerLabel: '전체', segments: [
-            { row: '접수', value: repairCounts?.submitted ?? 0, text: formatCount(repairCounts?.submitted) },
-            { row: '처리 중', value: repairCounts?.in_progress ?? 0, text: formatCount(repairCounts?.in_progress) },
-            { row: '누적 완료', value: repairCounts?.completed ?? 0, text: formatCount(repairCounts?.completed) },
+            { row: '접수', status: 'repair_submitted', value: repairCounts?.submitted ?? 0, text: formatCount(repairCounts?.submitted) },
+            { row: '처리 중', status: 'repair_in_progress', value: repairCounts?.in_progress ?? 0, text: formatCount(repairCounts?.in_progress) },
+            { row: '누적 완료', status: 'repair_completed', value: repairCounts?.completed ?? 0, text: formatCount(repairCounts?.completed) },
           ] }}
           rows={[
-            { label: '접수', value: formatCount(repairCounts?.submitted), tone: 'text-orange-800' },
-            { label: '처리 중', value: formatCount(repairCounts?.in_progress), tone: 'text-blue-700' },
-            { label: '누적 완료', value: formatCount(repairCounts?.completed) },
+            { label: '접수', value: formatCount(repairCounts?.submitted), tone: statusText('repair_submitted') },
+            { label: '처리 중', value: formatCount(repairCounts?.in_progress), tone: statusText('repair_in_progress') },
+            { label: '누적 완료', value: formatCount(repairCounts?.completed), tone: statusText('repair_completed') },
           ]}
         />
       </section>
@@ -469,16 +470,17 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             {stats.due.map(({ contract, payment, expected, paid, remaining, dueDate, overdue }) => {
               const unit = unitById.get(contract.unit_id);
               const settled = remaining === 0;
-              const paidLabel = payment?.status === 'partial' ? '일부납' : '완납';
+              const paidLabel = payment?.status === 'partial' ? '일부 납부' : '완납';
+              const state = settled ? 'paid' : paid > 0 ? 'partial' : overdue ? 'unpaid' : 'due';
               return (
                 <li key={contract.id} className="px-4 py-3 flex items-center gap-3">
-                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${settled ? 'bg-green-50' : overdue ? 'bg-red-50' : 'bg-amber-50'}`}>
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${STATUS_TONES[state].soft}`}>
                     {settled ? (
-                      <CheckCircle2 className="h-5 w-5 text-green-500" />
+                      <CheckCircle2 className={`h-5 w-5 ${statusText('paid')}`} />
                     ) : overdue ? (
-                      <AlertTriangle className="h-5 w-5 text-red-400" />
+                      <AlertTriangle className={`h-5 w-5 ${statusText(state)}`} />
                     ) : (
-                      <Clock className="h-5 w-5 text-amber-500" />
+                      <Clock className={`h-5 w-5 ${statusText(state)}`} />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -490,10 +492,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
                     </p>
                     <p className="text-xs text-gray-600">
                       {settled
-                        ? payment?.paid_at ? `${paidLabel} · ${formatDate(payment.paid_at)}` : '남은 수납액 없음'
+                        ? payment?.paid_at ? <><span className={`font-semibold ${statusText('paid')}`}>{paidLabel}</span> · {formatDate(payment.paid_at)}</> : '남은 수납액 없음'
                         : paid > 0
-                          ? `일부납 ${formatKRW(paid)} / ${formatKRW(expected)}`
-                          : `${overdue ? '미납' : '납부 예정'} · ${formatDate(dueDate)} · ${formatKRW(expected)}`}
+                          ? <><span className={`font-semibold ${statusText('partial')}`}>일부 납부</span> {formatKRW(paid)} / {formatKRW(expected)}</>
+                          : <><span className={`font-semibold ${statusText(state)}`}>{overdue ? '미납' : '납부 예정'}</span> · {formatDate(dueDate)} · {formatKRW(expected)}</>}
                     </p>
                   </div>
                   {(!settled || paid > 0) && (
@@ -579,7 +581,7 @@ interface SummaryCardProps {
   tone: 'blue' | 'mint' | 'violet' | 'gold' | 'sky' | 'red' | 'indigo' | 'teal' | 'pink' | 'orange';
   rows: { label: string; value: string; tone?: string }[];
   /** 원형 그래프: 조각은 DONUT_COLORS 순서로 칠한다. row = 같은 색 점을 붙일 목록 줄 이름 */
-  chart?: { center: string; centerLabel: string; segments: { row?: string; label?: string; value: number; text: string }[] };
+  chart?: { center: string; centerLabel: string; segments: { row?: string; label?: string; status?: StatusKey; value: number; text: string }[] };
   onClick: () => void;
 }
 
@@ -612,7 +614,7 @@ function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', ic
   let colorIndex = 0;
   const segments: DonutSegment[] = (chart?.segments ?? []).map((segment) => ({
     label: segment.row ?? segment.label ?? '', value: Math.max(segment.value, 0), text: segment.text,
-    color: segment.row ? DONUT_COLORS[colorIndex++ % DONUT_COLORS.length] : '#cbd5e1',
+    color: segment.status ? STATUS_HEX[segment.status] : segment.row ? DONUT_COLORS[colorIndex++ % DONUT_COLORS.length] : '#cbd5e1',
   }));
   const colorOf = new Map(segments.map((segment) => [segment.label, segment.color]));
   return (

@@ -13,6 +13,7 @@ import { uploadContractFile } from '@/lib/contractFiles';
 import { supabase } from '@/lib/supabase';
 import type { Building, Contract, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { contractPhaseKey, statusBadge } from '@/lib/statusTones';
 import { splitVat } from '@/lib/vatReport';
 
 interface ContractsPageProps {
@@ -24,7 +25,7 @@ interface ContractsPageProps {
 }
 
 const phaseLabels = {
-  current: '계약중',
+  current: '계약 중',
   scheduled: '계약 예정',
   expired: '만료',
   terminated: '종료 처리됨',
@@ -160,16 +161,16 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
                   </p>
                   {phase === 'current' ? (
                     d <= 30 ? (
-                      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-600">
+                      <span className={statusBadge('expiring')}>
                         만료 D-{d}
                       </span>
                     ) : (
-                      <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-                        계약중
+                      <span className={statusBadge('active')}>
+                        계약 중
                       </span>
                     )
                   ) : (
-                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500">
+                    <span className={statusBadge(contractPhaseKey(phase))}>
                       {phaseLabels[phase]}
                     </span>
                   )}

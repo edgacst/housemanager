@@ -15,6 +15,7 @@ import { usePaymentMonth } from '@/lib/usePaymentMonth';
 import { Button, Field, Input, Select } from '@/components/forms';
 import type { Building, Contract, Payment, RenewalStatus, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { statusBadge } from '@/lib/statusTones';
 import { lateInterest, useLateInterestRate } from '@/lib/tenantNotices';
 
 interface UnpaidPageProps {
@@ -286,7 +287,7 @@ function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder,
           <p className="font-bold text-gray-900">{inGroup ? monthLabel(row.month) : row.contract.tenant_name}</p>
           <p className="mt-0.5 text-sm text-gray-600">{!inGroup && `${location} · `}납부 기한 {formatDate(row.dueDate)}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${row.paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`}>
+        <span className={statusBadge(row.paid > 0 ? 'partial' : 'unpaid')}>
           {row.paid > 0 ? '일부 납부' : '전액 미납'}
         </span>
       </div>
@@ -375,7 +376,7 @@ export function ExpiringPage({ contracts, units, today, reload }: ExpiringPagePr
                     <p className="font-bold text-gray-900">{c.tenant_name}</p>
                     <p className="text-xs text-gray-400">{unit ? `${unit.room_number}호` : ''} · {c.tenant_phone}</p>
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${d <= 7 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+                  <span className={statusBadge('expiring')}>
                     {d === 0 ? '오늘 만료' : `D-${d}`}
                   </span>
                 </div>

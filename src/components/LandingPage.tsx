@@ -8,6 +8,7 @@ import { LandingWorkflow } from '@/components/LandingWorkflow';
 import { formatKRW } from '@/lib/format';
 import { publicFeatures } from '@/lib/publicFeatures';
 import { formatPlanCapacity, subscriptionPlans } from '@/lib/subscriptionPlans';
+import { statusBadge, statusText } from '@/lib/statusTones';
 import './landingMotion.css';
 
 const container = 'mx-auto w-full max-w-[78rem] px-5 sm:px-8';
@@ -241,11 +242,11 @@ function DashboardPreview() {
             <ul className="divide-y divide-slate-100 text-xs sm:text-sm">
               <li className="flex items-center justify-between gap-2 py-2">
                 <span className="break-keep font-medium">가온빌딩 301호</span>
-                <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">완납</span>
+                <span className={statusBadge('paid')}>완납</span>
               </li>
               <li className="flex items-center justify-between gap-2 pt-2">
                 <span className="break-keep font-medium">누리타워 802호</span>
-                <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">일부 납부</span>
+                <span className={statusBadge('partial')}>일부 납부</span>
               </li>
             </ul>
           </div>
@@ -533,8 +534,8 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               <p className="mt-2 break-keep text-sm leading-relaxed text-slate-600">세입자는 휴대폰으로 납부 내역과 고지서, 공지를 보고 사진을 붙여 수리를 요청합니다.</p>
               <div className="mx-auto mt-5 max-w-[15rem] rounded-[1.6rem] border-[5px] border-[#10233a] bg-white p-3 shadow-xl">
                 <div className="rounded-xl bg-[#f1f7ff] px-3 py-2 text-xs"><p className="font-bold text-[#1d4f91]">임대인 공지</p><p className="mt-0.5 text-slate-600">12월 10일 오전 단수 안내</p></div>
-                <div className="mt-2 rounded-xl border border-slate-100 px-3 py-2 text-xs"><p className="font-bold">12월분 납부</p><p className="mt-0.5 flex justify-between text-slate-600"><span>550,000원</span><span className="font-semibold text-emerald-700">완납</span></p></div>
-                <div className="mt-2 rounded-xl border border-slate-100 px-3 py-2 text-xs"><p className="flex items-center gap-1 font-bold"><Wrench size={12} aria-hidden="true" /> 수리 요청 · 사진 2장</p><p className="mt-0.5 text-amber-700">처리 중</p></div>
+                <div className="mt-2 rounded-xl border border-slate-100 px-3 py-2 text-xs"><p className="font-bold">12월분 납부</p><p className="mt-0.5 flex justify-between text-slate-600"><span>550,000원</span><span className={`font-semibold ${statusText('paid')}`}>완납</span></p></div>
+                <div className="mt-2 rounded-xl border border-slate-100 px-3 py-2 text-xs"><p className="flex items-center gap-1 font-bold"><Wrench size={12} aria-hidden="true" /> 수리 요청 · 사진 2장</p><p className={`mt-0.5 font-semibold ${statusText('repair_in_progress')}`}>처리 중</p></div>
               </div>
             </article>
             <article data-reveal style={{ '--reveal-delay': '160ms' } as CSSProperties} className="landing-bento rounded-3xl border border-[#d9e7e1] bg-white p-6">

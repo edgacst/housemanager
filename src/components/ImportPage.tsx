@@ -11,6 +11,7 @@ import { fetchImportBatches, importPortfolio, undoImport, type ImportBatch, type
 import { useTeamAccess } from '@/lib/teamAccess';
 import { PaymentImport } from '@/components/PaymentImport';
 import { PresetTools } from '@/components/PresetTools';
+import { statusText } from '@/lib/statusTones';
 import type { Building, Contract, Unit } from '@/lib/types';
 
 const cellText = (value: CellValue) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
@@ -235,7 +236,7 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
                     <td className="px-2 py-1.5 tabular-nums text-gray-500">{row.line}</td>
                     <td className="px-2 py-1.5">{row.data.building}</td>
                     <td className="px-2 py-1.5">{row.data.room}{row.data.floor !== null ? <span className="text-xs text-gray-400"> · {row.data.floor}층</span> : null}</td>
-                    <td className="px-2 py-1.5">{row.data.tenant_name || <span className="text-gray-400">공실</span>}</td>
+                    <td className="px-2 py-1.5">{row.data.tenant_name || <span className={statusText('vacant')}>공실</span>}</td>
                     <td className="px-2 py-1.5 tabular-nums">{row.data.tenant_name ? `${formatKRW(row.data.deposit ?? 0)} / ${formatKRW(row.data.monthly_rent ?? 0)}` : ''}</td>
                     <td className="px-2 py-1.5 tabular-nums">{row.data.start_date ? `${formatDate(row.data.start_date)} ~ ${row.data.end_date ? formatDate(row.data.end_date) : '?'}` : ''}</td>
                     <td className="px-2 py-1.5 text-xs">

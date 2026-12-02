@@ -7,6 +7,7 @@ import {
   type MeterItem, type MeterSheet, type MeterUnit,
 } from '@/lib/meterReadings';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { statusText } from '@/lib/statusTones';
 import type { Building } from '@/lib/types';
 
 const number = (value: number | null | undefined) => (value === null || value === undefined ? '' : value.toLocaleString('ko-KR', { maximumFractionDigits: 2 }));
@@ -183,7 +184,7 @@ function MeterRow({ unit, item, month, index, canEdit, onSaved }: {
       <div className="flex items-start justify-between gap-2">
         <label htmlFor={inputId} className="min-w-0">
           <span className="block text-lg font-extrabold text-gray-900">{unit.room_number}호</span>
-          <span className="block truncate text-xs text-gray-500">{unit.tenant_name ?? '공실'}{reading.previous !== null && ` · 지난 검침 ${number(reading.previous)}${item.unit} (${reading.previous_month})`}</span>
+          <span className="block truncate text-xs text-gray-500">{unit.tenant_name ?? <span className={statusText('vacant')}>공실</span>}{reading.previous !== null && ` · 지난 검침 ${number(reading.previous)}${item.unit} (${reading.previous_month})`}</span>
         </label>
         {state.kind === 'saved' && reading.read_at && (
           <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={14} aria-hidden="true" /> {time(reading.read_at)} 저장</span>

@@ -12,6 +12,7 @@ import { LocalBackupPanel } from '@/components/LocalBackupPanel';
 import { signOutWithDevicePush } from '@/lib/devicePush';
 import { portalPaths } from '@/lib/portalEntry';
 import { noticeDateFormat, noticeListNumber, noticePageSize, noticeStatuses, type NoticeStatus, type SiteAdminOverview, type SiteNotice } from '@/lib/siteNotices';
+import { STATUS_HEX, type StatusKey } from '@/lib/statusTones';
 import { supabase } from '@/lib/supabase';
 
 const numberFormat = new Intl.NumberFormat('ko-KR');
@@ -92,8 +93,8 @@ const ADMIN_COLORS = [...DONUT_COLORS, '#f2a600'];
 
 function OverviewCards({ overview }: { overview: SiteAdminOverview }) {
   const n = (value: number | undefined) => value ?? 0;
-  const slices = (items: [string, number, string][]): DonutSegment[] =>
-    items.map(([label, value, unit], index) => ({ label, value, text: `${numberFormat.format(value)}${unit}`, color: ADMIN_COLORS[index] }));
+  const slices = (items: [string, number, string, StatusKey?][]): DonutSegment[] =>
+    items.map(([label, value, unit, status], index) => ({ label, value, text: `${numberFormat.format(value)}${unit}`, color: status ? STATUS_HEX[status] : ADMIN_COLORS[index] }));
   const percent = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '0%');
   const cards = [
     { title: '전체 계정', tone: 'mint', value: overview.accounts, unit: '개', icon: UsersRound,
@@ -102,10 +103,10 @@ function OverviewCards({ overview }: { overview: SiteAdminOverview }) {
         ['팀원(직원)', n(overview.staff_accounts), '개'], ['세입자', n(overview.tenant_accounts), '개']]) },
     { title: '등록 건물', tone: 'blue', value: overview.buildings, unit: '동', icon: Building2,
       center: percent(n(overview.occupied_units), overview.units), centerLabel: '임대율',
-      segments: slices([['임대 중 호실', n(overview.occupied_units), '실'], ['공실', Math.max(overview.units - n(overview.occupied_units), 0), '실']]) },
+      segments: slices([['임대 중 호실', n(overview.occupied_units), '실', 'active'], ['공실', Math.max(overview.units - n(overview.occupied_units), 0), '실', 'vacant']]) },
     { title: '등록 계약', tone: 'indigo', value: overview.contracts, unit: '건', icon: FileText,
       center: percent(n(overview.active_contracts), overview.contracts), centerLabel: '진행 중',
-      segments: slices([['진행 중', n(overview.active_contracts), '건'], ['만료·종료', Math.max(overview.contracts - n(overview.active_contracts), 0), '건']]) },
+      segments: slices([['진행 중', n(overview.active_contracts), '건', 'active'], ['만료·종료', Math.max(overview.contracts - n(overview.active_contracts), 0), '건', 'ended']]) },
     { title: '게시 공지', tone: 'gold', value: overview.published_notices, unit: '건', icon: Megaphone,
       center: `${numberFormat.format(overview.published_notices + overview.draft_notices + overview.archived_notices)}`, centerLabel: '전체',
       segments: slices([['게시', overview.published_notices, '건'], ['임시저장', overview.draft_notices, '건'], ['보관', overview.archived_notices, '건']]) },

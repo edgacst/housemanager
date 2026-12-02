@@ -4,6 +4,7 @@ import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { Modal } from '@/components/Modal';
 import { useAuth } from '@/lib/auth';
 import { formatBuildingRoom, formatDate } from '@/lib/format';
+import { statusBadge } from '@/lib/statusTones';
 import {
   LISTING_PHOTO_LIMIT, addListingPhoto, deleteListing, deleteListingPhoto, fetchListingUnits, listingUrl, ownerListingPhotoUrl, saveListing, shortWon,
   type ListingDraft, type ListingUnit,
@@ -70,7 +71,7 @@ export function VacancyListingsPage({ backAction }: { backAction: ReactNode }) {
                     {[unit.floor != null ? `${unit.floor}층` : '', unit.exclusive_area ? `${unit.exclusive_area}㎡` : '', unit.rooms ? `방 ${unit.rooms}` : ''].filter(Boolean).join(' · ') || '호실 정보 없음'}
                   </p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${unit.vacant ? 'bg-amber-50 text-amber-800' : 'bg-gray-100 text-gray-600'}`}>{unit.vacant ? '공실' : '임대 중'}</span>
+                <span className={statusBadge(unit.vacant ? 'vacant' : 'active')}>{unit.vacant ? '공실' : '임대 중'}</span>
               </div>
               {listing ? (
                 <div className="mt-3 flex-1 rounded-xl bg-gray-50 p-3 text-sm">

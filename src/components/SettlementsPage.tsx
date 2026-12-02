@@ -15,6 +15,7 @@ import { fetchBillingMonthReceipts, type CashReceipt } from '@/lib/renterQueries
 import { monthlySettlement } from '@/lib/settlement';
 import { useMonthlyExpenses } from '@/lib/useMonthlyExpenses';
 import { usePaymentMonth } from '@/lib/usePaymentMonth';
+import { STATUS_TONES } from '@/lib/statusTones';
 import type { RenterData } from '@/lib/useRenterData';
 
 interface SettlementsPageProps extends RenterData {
@@ -22,10 +23,10 @@ interface SettlementsPageProps extends RenterData {
 }
 
 const paymentLabels = {
-  paid: ['완납', 'bg-green-50 text-green-700'],
-  partial: ['일부납', 'bg-amber-50 text-amber-700'],
-  unpaid: ['미납', 'bg-red-50 text-red-700'],
-  scheduled: ['납부 예정', 'bg-blue-50 text-blue-700'],
+  paid: ['완납', `${STATUS_TONES.paid.badge} ring-1 ring-inset`],
+  partial: ['일부 납부', `${STATUS_TONES.partial.badge} ring-1 ring-inset`],
+  unpaid: ['미납', `${STATUS_TONES.unpaid.badge} ring-1 ring-inset`],
+  scheduled: ['납부 예정', `${STATUS_TONES.due.badge} ring-1 ring-inset`],
   'no-charge': ['납부액 없음', 'bg-gray-100 text-gray-600'],
 };
 

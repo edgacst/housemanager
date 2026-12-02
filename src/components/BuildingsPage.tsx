@@ -8,6 +8,7 @@ import { formatDate, formatKRW, todayISO } from '@/lib/format';
 import { BUILDING_STRUCTURES, UNIT_USAGES, formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, structureLabel, toPyeong, unitSummary } from '@/lib/buildings';
 import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { statusBadge, statusText } from '@/lib/statusTones';
 import type { Contract } from '@/lib/types';
 
 interface BuildingsPageProps {
@@ -227,7 +228,7 @@ function BuildingDetail({
             const contract = activeContractByUnit.get(u.id);
             return (
               <li key={u.id} className="flex items-center gap-3 rounded-xl border border-gray-100 p-3">
-                <DoorOpen className={`h-5 w-5 ${contract ? 'text-green-500' : 'text-gray-300'}`} />
+                <DoorOpen className={`h-5 w-5 ${contract ? statusText('active') : statusText('vacant')}`} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-gray-900">{u.room_number}호</p>
                   <p className="text-xs text-gray-400">
@@ -237,8 +238,8 @@ function BuildingDetail({
                   </p>
                   {unitSummary(u) && <p className="text-xs text-gray-500">{unitSummary(u)}</p>}
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${contract ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-500'}`}>
-                  {contract ? '임대중' : '공실'}
+                <span className={statusBadge(contract ? 'active' : 'vacant')}>
+                  {contract ? '임대 중' : '공실'}
                 </span>
                 {canManage && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs" aria-label={`${u.room_number}호 정보 수정`} onClick={() => onEditUnit(u)}>
                   수정

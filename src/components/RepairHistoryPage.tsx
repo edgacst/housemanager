@@ -6,6 +6,7 @@ import { repairStatuses, updateOwnerRepairStatus, type RepairRequest } from '@/l
 import { useRepairHistory, type RepairHistoryStatus } from '@/lib/useRepairHistory';
 import type { Building } from '@/lib/types';
 import { RepairPhotos } from '@/components/Attachments';
+import { repairStatusKey, statusText } from '@/lib/statusTones';
 import { useTeamAccess } from '@/lib/teamAccess';
 
 const statusOptions = Object.entries(repairStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>);
@@ -95,7 +96,7 @@ export function RepairHistoryPage({ buildings, backAction, onViewExpenses }: {
                         {formatBuildingRoom(repair.building_name, repair.room_number)} · 접수 {formatDate(todayISO(new Date(repair.created_at)))}
                       </p>
                     </div>
-                    <Select aria-label={`${repair.title} 처리 상태`} className="!w-auto !py-1.5 !pl-2.5 !pr-1 !text-sm ![appearance:auto]"
+                    <Select aria-label={`${repair.title} 처리 상태`} className={`!w-auto !py-1.5 !pl-2.5 !pr-1 !text-sm ![appearance:auto] font-semibold ${statusText(repairStatusKey(repair.status))}`}
                       value={repair.status} disabled={saving || loading || !canManage} onChange={(event) => void changeStatus(repair, event.target.value as RepairRequest['status'])}>
                       {statusOptions}
                     </Select>

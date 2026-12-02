@@ -29,9 +29,10 @@ function scrollToNotice(kind: DeviceNoticeKind) {
   const element = id.endsWith('-') ? document.querySelector<HTMLElement>(`[id^="${id}"]`) : document.getElementById(id);
   window.setTimeout(() => element?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 }
+import { paymentStatusKey, repairStatusKey, statusBadge } from '@/lib/statusTones';
 import { fetchPortalNotices, type TenantPortalNotice } from '@/lib/tenantNotices';
 
-const paymentLabels = { paid: '완납', partial: '일부납', unpaid: '미납' };
+const paymentLabels = { paid: '완납', partial: '일부 납부', unpaid: '미납' };
 
 export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
   showLandlordLink: boolean;
@@ -330,7 +331,7 @@ function TenantPayments({ contract }: { contract: PortalContract }) {
         <table className="mt-3 w-full text-left text-sm">
           <thead className="border-b text-gray-600"><tr><th className="py-2">납부 월</th><th>상태</th><th>납부액</th><th>최근 입금일</th></tr></thead>
           <tbody className="divide-y divide-gray-100">
-            {contract.payments.map((item) => <tr key={item.period_ym}><td className="py-2">{item.period_ym}</td><td>{paymentLabels[item.status]}</td><td>{formatKRW(receivedAmount(item))}</td><td>{item.paid_at ? formatDate(item.paid_at) : '–'}</td></tr>)}
+            {contract.payments.map((item) => <tr key={item.period_ym}><td className="py-2">{item.period_ym}</td><td><span className={statusBadge(paymentStatusKey(item.status))}>{paymentLabels[item.status]}</span></td><td>{formatKRW(receivedAmount(item))}</td><td>{item.paid_at ? formatDate(item.paid_at) : '–'}</td></tr>)}
           </tbody>
         </table>
       )}
@@ -402,7 +403,7 @@ function TenantRepairs({ contract, onSaved }: { contract: PortalContract; onSave
         <ul className="space-y-2">
           {contract.repairs.map((repair) => (
             <li key={repair.id} className="rounded-xl border border-gray-200 p-3 text-sm">
-              <p className="flex items-start justify-between gap-2 font-semibold"><span className="break-all">{repair.title}</span><span className="shrink-0 rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-800">{repairStatuses[repair.status]}</span></p>
+              <p className="flex items-start justify-between gap-2 font-semibold"><span className="break-all">{repair.title}</span><span className={statusBadge(repairStatusKey(repair.status))}>{repairStatuses[repair.status]}</span></p>
               <p className="mt-1 whitespace-pre-wrap break-words text-gray-600">{repair.description}</p>
               <p className="mt-1 text-xs text-gray-500">{formatDate(todayISO(new Date(repair.created_at)))}</p>
               <div className="mt-1"><RepairPhotos repairId={repair.id} /></div>

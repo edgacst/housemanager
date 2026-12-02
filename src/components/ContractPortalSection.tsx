@@ -4,6 +4,7 @@ import { ManagedTenantAccount } from '@/components/ManagedTenantAccount';
 import { RepairPhotos } from '@/components/Attachments';
 import { formatDate, todayISO } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { repairStatusKey, statusText } from '@/lib/statusTones';
 import { repairStatuses, updateOwnerRepairStatus, type OwnerPortalOverview, type RepairRequest } from '@/lib/tenantPortal';
 
 type ContractPortalSectionProps = { contractId: string; readOnly?: boolean } & (
@@ -126,7 +127,7 @@ export function ContractPortalSection(props: ContractPortalSectionProps) {
                 <p className="whitespace-pre-wrap break-words text-gray-700">{repair.description}</p>
                 <p className="text-xs text-gray-500">{formatDate(todayISO(new Date(repair.created_at)))}</p>
                 <RepairPhotos repairId={repair.id} />
-                <Select aria-label={`${repair.title} 처리 상태`} disabled={busy || readOnly} value={repair.status} onChange={(event) => updateRepair(repair.id, event.target.value as RepairRequest['status'])}>
+                <Select aria-label={`${repair.title} 처리 상태`} className={`font-semibold ${statusText(repairStatusKey(repair.status))}`} disabled={busy || readOnly} value={repair.status} onChange={(event) => updateRepair(repair.id, event.target.value as RepairRequest['status'])}>
                   {Object.entries(repairStatuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
                 </Select>
               </li>

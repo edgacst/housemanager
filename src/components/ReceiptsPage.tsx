@@ -4,6 +4,7 @@ import { PaymentModal } from '@/components/PaymentModal';
 import { ReceiptPrintButton } from '@/components/ReceiptPrintButton';
 import { formatBuildingRoom, formatDate, formatKRW } from '@/lib/format';
 import { useMonthlyReceipts } from '@/lib/useMonthlyReceipts';
+import { statusText } from '@/lib/statusTones';
 import type { Building, Contract, Unit } from '@/lib/types';
 
 interface ReceiptsPageProps {
@@ -83,7 +84,7 @@ export function ReceiptsPage({ buildings, units, contracts, today, backAction, r
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-bold tabular-nums text-gray-900">{formatKRW(receipt.amount_paid)}</p>
-                  <p className={`mt-0.5 text-xs font-medium ${receipt.status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  <p className={`mt-0.5 text-xs font-semibold ${statusText(receipt.status === 'paid' ? 'paid' : 'partial')}`}>
                     청구 {receipt.status === 'paid' ? '완납' : '일부 납부'}
                   </p>
                   {contract && <Button type="button" variant="secondary" className="mt-2 !px-2.5 !py-1 text-xs"

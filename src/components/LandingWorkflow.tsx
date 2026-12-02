@@ -1,4 +1,11 @@
 import { useState, type KeyboardEvent } from 'react';
+import { statusBadge, type StatusKey } from '@/lib/statusTones';
+
+/** 예시 화면의 상태도 앱과 같은 색 규칙을 쓴다. 금액 같은 값은 기본 모양 */
+const stateKey: Record<string, StatusKey> = {
+  '임대 중': 'active', '공실': 'vacant', '갱신 예정': 'expiring', '완납': 'paid', '일부 납부': 'partial', '미납': 'unpaid',
+  '접수': 'repair_submitted', '처리 중': 'repair_in_progress', '완료': 'repair_completed',
+};
 import { ArrowRight, Building2, ChartNoAxesCombined, CircleCheck, Wallet, Wrench } from 'lucide-react';
 
 const workflows = [
@@ -105,7 +112,7 @@ export function LandingWorkflow() {
                         <p className="break-keep text-sm font-bold">{title}</p>
                         <p className="mt-0.5 break-keep text-xs text-slate-600">{detail}</p>
                       </div>
-                      <span className="shrink-0 rounded-md bg-[#e5f2eb] px-2 py-1 text-xs font-bold tabular-nums text-[#1c6356]">{state}</span>
+                      <span className={stateKey[state] ? statusBadge(stateKey[state]) : "shrink-0 rounded-md bg-[#e5f2eb] px-2 py-1 text-xs font-bold tabular-nums text-[#1c6356]"}>{state}</span>
                     </li>
                   ))}
                 </ul>
