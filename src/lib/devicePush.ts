@@ -12,6 +12,8 @@ export const deviceNoticeLabels = {
   repair_updated: '수리 요청 처리 상태 변경',
   staff_assigned: '담당 건물 권한 변경',
   notice: '임대인 공지',
+  tenant_message: '새 세입자 문의',
+  owner_message: '임대인 답장',
   test: 'PC 테스트 알림',
 };
 

@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { repairStatuses, type PortalContract } from '@/lib/tenantPortal';
 import { REPAIR_PHOTO_LIMIT, checkFiles, repairPhotos } from '@/lib/attachments';
 import { RepairPhotos } from '@/components/Attachments';
+import { ChatBox } from '@/components/ChatBox';
 import { fetchPortalNotices, type TenantPortalNotice } from '@/lib/tenantNotices';
 
 const paymentLabels = { paid: '완납', partial: '일부납', unpaid: '미납' };
@@ -122,6 +123,11 @@ export function TenantPortal({ showLandlordLink, managed, onContractLinked }: {
             <TenantFeeNotices key={`notices-${contract.id}`} contractId={contract.id} />
             <TenantPayments contract={contract} />
             <TenantRepairs key={`repairs-${contract.id}`} contract={contract} onSaved={load} />
+            <section data-tone="sky" className="tinted-card space-y-2 rounded-2xl p-4 shadow-sm" aria-labelledby={`ask-${contract.id}`}>
+              <h2 id={`ask-${contract.id}`} className="font-bold text-gray-900">임대인에게 문의</h2>
+              <p className="text-xs text-gray-600">계약·납부·생활 관련 궁금한 점을 남기면 임대인이 답해 드립니다. 고장 수리는 위의 수리 요청을 이용해 주세요.</p>
+              <ChatBox key={`chat-${contract.id}`} contractId={contract.id} as="tenant" canSend otherName="임대인" />
+            </section>
           </>
         )}
       </main>

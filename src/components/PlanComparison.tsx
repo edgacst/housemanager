@@ -14,6 +14,8 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
       { label: '계약서 첨부와 버전 관리', availability: 'paid' },
       { label: '입주·퇴거 체크리스트', availability: 'paid' },
       { label: '세입자 포털과 수리 요청', availability: 'paid' },
+      { label: '세입자 1:1 문의', availability: 'paid' },
+      { label: '공실 홍보 페이지 (사진·링크 공유)', availability: 'paid' },
     ],
   },
   {
@@ -24,10 +26,12 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
       { label: '관리비 고지서 (항목표, 면적·사용량 배분)', availability: 'paid' },
       { label: '미납 자동 안내 (회사 명의 이메일·알림)', availability: 'pro' },
       { label: '납부일 전 안내 메일', availability: 'pro' },
+      { label: '계약 만료 안내 메일 (갱신 의사 확인)', availability: 'pro' },
       { label: '지출 기록과 보증금 정산', availability: 'paid' },
       { label: '일·월·연 보고서와 엑셀 내보내기', availability: 'paid' },
       { label: '건물별 공실·수납·지출 통계', availability: 'paid' },
       { label: '상가 부가세·간주임대료 분기·반기 자료', availability: 'pro' },
+      { label: '주택 임대소득(종합소득세) 자료', availability: 'pro' },
     ],
   },
   {

@@ -4,7 +4,8 @@ import { Building2, ChartNoAxesCombined, Network } from 'lucide-react';
 const starterBenefits = [
   '건물·호실, 임차인·계약, 계약서 관리',
   '계약 만료·갱신과 입주·퇴거 관리',
-  '세입자 포털·공지와 수리 요청 관리',
+  '세입자 포털·공지·1:1 문의와 수리 요청 관리',
+  '공실 홍보 페이지 (사진·조건 링크 공유)',
   '자동 청구, 관리비 고지서, 수납·미납 관리',
   '보증금 정산, 보고서·엑셀, 건물별 운영 통계',
   '팀원(부계정) 역할 권한, PC 알림',
@@ -25,8 +26,8 @@ export const enterpriseBenefits = [
 /** 프로에만 있는 자동화·세무 기능. DB의 plan_has_pro_features()와 같은 범위여야 한다. */
 export const proOnlyBenefits = [
   '미납 자동 안내 (1·2차·최종, 회사 이름 이메일·알림)',
-  '납부일 전 안내 메일',
-  '상가 부가세·간주임대료 분기·반기 자료',
+  '납부일 전 안내·계약 만료 안내 메일',
+  '상가 부가세·간주임대료 자료, 주택 임대소득 자료',
   '팀원별 담당 건물 지정',
 ] as const;
 

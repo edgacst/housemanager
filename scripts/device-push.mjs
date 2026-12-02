@@ -10,6 +10,8 @@ const notices = {
   repair_updated: { body: '수리 요청의 처리 상태가 변경됐습니다.', path: '/tenant' },
   staff_assigned: { body: '담당 건물 권한이 변경됐습니다.', path: '/app' },
   notice: { body: '임대인 공지사항이 도착했습니다.', path: '/tenant' },
+  tenant_message: { body: '세입자 문의가 도착했습니다.', path: '/app' },
+  owner_message: { body: '임대인이 문의에 답장했습니다.', path: '/tenant' },
   test: { body: '이 기기의 하우스매니저 테스트 알림입니다.' },
 };
 

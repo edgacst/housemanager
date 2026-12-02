@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, FileText, Megaphone, Plus, ShieldCheck, UsersRound } from 'lucide-react';
-import { DONUT_COLORS, DonutChart, type DonutSegment } from '@/components/DonutChart';
+import { DonutChart, type DonutSegment } from '@/components/DonutChart';
+import { DONUT_COLORS } from '@/lib/chartColors';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { Modal } from '@/components/Modal';
 import { AdminInquiries } from '@/components/AdminInquiries';

@@ -3,11 +3,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 /** text: 말풍선에 보일 값 (예: "14실", "120만원"). 없으면 숫자를 그대로 쓴다. */
 export interface DonutSegment { label: string; value: number; color: string; text?: string }
 
-/**
- * 원형 차트에 쓰는 기본 색 순서 (파랑·주황·청록). 색약 구분과 일반 시력 구분 검증을 통과한 조합이며,
- * 카드마다 같은 순서로 쓴다. 주황·청록은 흰 바탕 대비가 3:1보다 낮으므로 항목 이름과 값을 항상 글자로 함께 보여 준다.
- */
-export const DONUT_COLORS = ['#257de0', '#f47230', '#00b894'] as const;
 
 /**
  * 컬러 원형(도넛) 그래프. 처음 보일 때 조각이 0에서부터 그려진다 (동작 줄이기 설정이면 바로 표시).

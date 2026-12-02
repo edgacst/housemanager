@@ -8,6 +8,7 @@ import { LandingPage } from '@/components/LandingPage';
 import { FeatureDetailsPage } from '@/components/FeatureDetailsPage';
 import { PricingPage } from '@/components/PricingPage';
 import { GuidePage } from '@/components/GuidePage';
+import { RoomListingPage } from '@/components/RoomListingPage';
 import { NoticesPage } from '@/components/NoticesPage';
 import { LegalPage } from '@/components/LegalPage';
 import { MarketingLayout, type MarketingPage } from '@/components/MarketingLayout';
@@ -39,6 +40,9 @@ function Gate() {
   if (loading) return <PortalLoading />;
 
   const path = pathFor(window.location.pathname);
+  // 공실 홍보 공개 페이지: 로그인 여부와 상관없이 누구나 본다.
+  const room = /^\/rooms\/([0-9a-f]{16})$/.exec(path);
+  if (room) return <RoomListingPage publicId={room[1]} />;
   if (marketingPages[path]) return <MarketingSite signedIn={Boolean(session)} />;
   if (path === '/admin') return session ? <SiteAdminDashboard key={session.user.id} /> : <AuthScreen role="landlord" admin />;
   if (path === '/reset-password') return <ResetPasswordPage signedIn={Boolean(session)} />;

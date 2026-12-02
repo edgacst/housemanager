@@ -16,6 +16,8 @@ import {
   Receipt,
   ReceiptText,
   Gauge,
+  MessagesSquare,
+  Store,
   Send,
   Settings2,
   ShieldCheck,
@@ -27,7 +29,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTeamAccess } from '@/lib/teamAccess';
-import { DONUT_COLORS, DonutChart, type DonutSegment } from '@/components/DonutChart';
+import { DonutChart, type DonutSegment } from '@/components/DonutChart';
+import { DONUT_COLORS } from '@/lib/chartColors';
+import { fetchUnreadMessages } from '@/lib/messages';
 import { formatKRW, formatDate, daysUntil, formatKRWShort } from '@/lib/format';
 import { EXPIRY_REMINDER_DAYS, summarizePortfolio, useDashboardData } from '@/lib/dashboard';
 import { missingPaymentContracts } from '@/lib/billing';
@@ -47,7 +51,7 @@ import type { TenantView } from '@/components/TenantsPage';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
-  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team' | 'tenant-notices' | 'meters';
+  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team' | 'tenant-notices' | 'meters' | 'listings' | 'messages';
 
 interface DashboardProps {
   buildings: Building[];
@@ -71,6 +75,12 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   const [payTarget, setPayTarget] = useState<{ contract: Contract; ym: string } | null>(null);
   const [generating, setGenerating] = useState(false);
   const [genMessage, setGenMessage] = useState<string | null>(null);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  useEffect(() => {
+    let active = true;
+    fetchUnreadMessages().then((count) => { if (active) setUnreadMessages(count); });
+    return () => { active = false; };
+  }, []);
 
   const { ym } = stats;
   const { expenses } = useMonthlyExpenses(ym);
@@ -143,6 +153,11 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           <DeviceNotifications />
           <Button type="button" variant="secondary" onClick={() => onNavigate('reminders')}><Send aria-hidden="true" className="h-4 w-4" /> 미납 자동 안내</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
+          <Button type="button" variant="secondary" onClick={() => onNavigate('messages')}>
+            <MessagesSquare aria-hidden="true" className="h-4 w-4" /> 세입자 문의
+            {unreadMessages > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-white" aria-label={`안 읽은 문의 ${unreadMessages}건`}>{unreadMessages}</span>}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => onNavigate('listings')}><Store aria-hidden="true" className="h-4 w-4" /> 공실 홍보</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('meters')}><Gauge aria-hidden="true" className="h-4 w-4" /> 휴대폰 검침</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('tenant-notices')}><Megaphone aria-hidden="true" className="h-4 w-4" /> 세입자 공지</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
