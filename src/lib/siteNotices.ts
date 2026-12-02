@@ -14,6 +14,13 @@ export interface SiteNotice {
 export interface SiteAdminOverview {
   accounts: number;
   business_accounts: number;
+  /** 계정 나눔 (예전 서버에는 없을 수 있다) */
+  tenant_accounts?: number;
+  staff_accounts?: number;
+  business_members?: number;
+  personal_members?: number;
+  occupied_units?: number;
+  active_contracts?: number;
   buildings: number;
   units: number;
   contracts: number;

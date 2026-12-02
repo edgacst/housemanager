@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, FileText, Megaphone, Plus, ShieldCheck, UsersRound } from 'lucide-react';
+import { DONUT_COLORS, DonutChart, type DonutSegment } from '@/components/DonutChart';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { Modal } from '@/components/Modal';
 import { AdminInquiries } from '@/components/AdminInquiries';
@@ -82,24 +83,57 @@ export function SiteAdminDashboard() {
   );
 }
 
+/** 운영 현황 원형 그래프 색: 검증한 기본 순서 (파랑·주황·청록·노랑) */
+const ADMIN_COLORS = [...DONUT_COLORS, '#f2a600'];
+
 function OverviewCards({ overview }: { overview: SiteAdminOverview }) {
+  const n = (value: number | undefined) => value ?? 0;
+  const slices = (items: [string, number, string][]): DonutSegment[] =>
+    items.map(([label, value, unit], index) => ({ label, value, text: `${numberFormat.format(value)}${unit}`, color: ADMIN_COLORS[index] }));
+  const percent = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '0%');
   const cards = [
-    { title: '전체 계정', tone: 'mint', value: overview.accounts, icon: UsersRound, detail: `사업자 회원 ${numberFormat.format(overview.business_accounts)}개` },
-    { title: '등록 건물', tone: 'blue', value: overview.buildings, icon: Building2, detail: `전체 호실 ${numberFormat.format(overview.units)}실` },
-    { title: '등록 계약', tone: 'indigo', value: overview.contracts, icon: FileText },
-    { title: '게시 공지', tone: 'gold', value: overview.published_notices, icon: Megaphone,
-      detail: `임시저장 ${numberFormat.format(overview.draft_notices)}건 · 보관 ${numberFormat.format(overview.archived_notices)}건` },
+    { title: '전체 계정', tone: 'mint', value: overview.accounts, unit: '개', icon: UsersRound,
+      center: `${numberFormat.format(overview.accounts)}`, centerLabel: '계정',
+      segments: slices([['사업자 회원', n(overview.business_members), '개'], ['개인 회원', n(overview.personal_members), '개'],
+        ['팀원(직원)', n(overview.staff_accounts), '개'], ['세입자', n(overview.tenant_accounts), '개']]) },
+    { title: '등록 건물', tone: 'blue', value: overview.buildings, unit: '동', icon: Building2,
+      center: percent(n(overview.occupied_units), overview.units), centerLabel: '임대율',
+      segments: slices([['임대 중 호실', n(overview.occupied_units), '실'], ['공실', Math.max(overview.units - n(overview.occupied_units), 0), '실']]) },
+    { title: '등록 계약', tone: 'indigo', value: overview.contracts, unit: '건', icon: FileText,
+      center: percent(n(overview.active_contracts), overview.contracts), centerLabel: '진행 중',
+      segments: slices([['진행 중', n(overview.active_contracts), '건'], ['만료·종료', Math.max(overview.contracts - n(overview.active_contracts), 0), '건']]) },
+    { title: '게시 공지', tone: 'gold', value: overview.published_notices, unit: '건', icon: Megaphone,
+      center: `${numberFormat.format(overview.published_notices + overview.draft_notices + overview.archived_notices)}`, centerLabel: '전체',
+      segments: slices([['게시', overview.published_notices, '건'], ['임시저장', overview.draft_notices, '건'], ['보관', overview.archived_notices, '건']]) },
   ];
 
   return (
     <dl aria-label="사이트 운영 현황" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {cards.map(({ title, tone, value, icon: Icon, detail }) => (
-        <div key={title} data-tone={tone} className="tinted-card rounded-2xl p-4 sm:p-5">
-          <dt className="flex flex-wrap items-center gap-2 break-keep text-sm font-semibold text-slate-700">
-            <span className="tint-icon grid size-8 place-items-center rounded-lg"><Icon size={17} aria-hidden="true" /></span>{title}
-          </dt>
-          <dd className="mt-2 text-2xl font-extrabold tabular-nums">{numberFormat.format(value)}</dd>
-          {detail && <dd className="mt-1 break-keep text-xs text-slate-600">{detail}</dd>}
+      {cards.map(({ title, tone, value, unit, icon: Icon, center, centerLabel, segments }) => (
+        <div key={title} data-tone={tone} className="tinted-card flex flex-col rounded-2xl p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-2">
+            <span className="tint-icon grid size-9 shrink-0 place-items-center rounded-xl" aria-hidden="true"><Icon size={18} /></span>
+            <dd>
+              <DonutChart segments={segments} size={72} thickness={15}
+                label={`${title} ${centerLabel} ${center}. ${segments.map((segment) => `${segment.label} ${segment.text}`).join(', ')}`}
+                center={<><span className="text-xs font-bold tabular-nums text-slate-900">{center}</span><span className="text-[0.55rem] text-slate-500">{centerLabel}</span></>} />
+            </dd>
+          </div>
+          <dt className="mt-1 whitespace-nowrap text-sm font-semibold text-slate-700">{title}</dt>
+          <dd className="mt-0.5 text-2xl font-extrabold tabular-nums">{numberFormat.format(value)}<span className="ml-0.5 text-base font-bold text-slate-500">{unit}</span></dd>
+          <dd className="tint-divider mt-3 flex-1 border-t pt-2.5">
+            <ul className="space-y-1 text-xs">
+              {segments.map((segment) => (
+                <li key={segment.label} className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-slate-600">
+                    <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: segment.color }} />
+                    <span className="truncate">{segment.label}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-slate-900">{segment.text}</span>
+                </li>
+              ))}
+            </ul>
+          </dd>
         </div>
       ))}
     </dl>
