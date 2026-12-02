@@ -9,6 +9,7 @@ import {
 } from '@/lib/importExcel';
 import { fetchImportBatches, importPortfolio, undoImport, type ImportBatch, type ImportResult } from '@/lib/importPortfolio';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { PaymentImport } from '@/components/PaymentImport';
 import type { Building, Contract, Unit } from '@/lib/types';
 
 const cellText = (value: CellValue) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? ''));
@@ -19,6 +20,9 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
   buildings: Building[]; units: Unit[]; contracts: Contract[]; reload: () => Promise<void> | void; backAction: ReactNode;
 }) {
   const { canCompanyWide } = useTeamAccess();
+  const canPortfolio = canCompanyWide('manage');
+  const canPayments = canCompanyWide('payments');
+  const [mode, setMode] = useState<'portfolio' | 'payments'>(canPortfolio ? 'portfolio' : 'payments');
   const [fileName, setFileName] = useState('');
   const [sheets, setSheets] = useState<SheetRows[]>([]);
   const [sheetIndex, setSheetIndex] = useState(0);
@@ -91,12 +95,12 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
   }
 
   async function undo(batch: ImportBatch) {
-    if (!confirm('이 가져오기로 만든 건물·호실·계약을 모두 지울까요? 그 뒤에 직접 추가한 기록이 있는 호실과 건물은 남겨 둡니다.')) return;
+    if (!confirm(batch.kind === 'payments' ? '이 가져오기로 넣은 입금 기록을 모두 지울까요? 납부 상태도 다시 계산됩니다.' : '이 가져오기로 만든 건물·호실·계약을 모두 지울까요? 그 뒤에 직접 추가한 기록이 있는 호실과 건물은 남겨 둡니다.')) return;
     setBusy(true);
     setError('');
     try {
-      const done = await undoImport(batch.id);
-      alert(`되돌렸습니다. 계약 ${done.contracts}건, 호실 ${done.units}개, 건물 ${done.buildings}동을 지웠습니다.`);
+      const done = await undoImport(batch.id) as { contracts: number; units: number; buildings: number; receipts?: number };
+      alert(batch.kind === 'payments' ? `되돌렸습니다. 입금 기록 ${done.receipts ?? 0}건을 지웠습니다.` : `되돌렸습니다. 계약 ${done.contracts}건, 호실 ${done.units}개, 건물 ${done.buildings}동을 지웠습니다.`);
       setResult(null);
       await Promise.all([reload(), loadBatches()]);
     } catch (undoError) { setError(undoError instanceof Error ? undoError.message : '되돌리지 못했습니다.'); }
@@ -114,8 +118,8 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
       .toFile('하우스매니저_가져오기_양식.xlsx');
   }
 
-  if (!canCompanyWide('manage')) {
-    return <div className="space-y-5">{backAction}<p className="rounded-2xl bg-white p-5 text-sm text-gray-600 shadow-sm">엑셀 가져오기는 대표나 모든 건물을 맡은 관리자만 할 수 있습니다.</p></div>;
+  if (!canPortfolio && !canPayments) {
+    return <div className="space-y-5">{backAction}<p className="rounded-2xl bg-white p-5 text-sm text-gray-600 shadow-sm">엑셀 가져오기는 대표나 모든 건물을 맡은 관리자·수납 담당만 할 수 있습니다.</p></div>;
   }
 
   return (
@@ -129,6 +133,13 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
         </p>
       </div>
 
+      <div role="tablist" aria-label="가져올 자료" className="flex flex-wrap gap-1.5 rounded-xl bg-gray-100 p-1">
+        {([['portfolio', '1. 건물·호실·계약', canPortfolio], ['payments', '2. 수납 내역 (입금 기록)', canPayments]] as const).map(([value, label, allowed]) => allowed && (
+          <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => { setMode(value); setError(''); }}
+            className={`rounded-lg px-4 py-2 text-sm font-bold ${mode === value ? 'bg-white text-blue-700 shadow' : 'text-gray-600 hover:text-gray-900'}`}>{label}</button>
+        ))}
+      </div>
+      {mode === 'payments' ? <PaymentImport buildings={buildings} units={units} contracts={contracts} onDone={async () => { await Promise.all([reload(), loadBatches()]); }} /> : <>
       <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm" aria-labelledby="import-step1">
         <h2 id="import-step1" className="font-bold text-gray-900">1. 파일 올리기</h2>
         <div className="flex flex-wrap items-center gap-3">
@@ -259,7 +270,8 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
       )}
 
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      {result && (
+      </>}
+      {result && mode === 'portfolio' && (
         <section role="status" className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-900 shadow-sm">
           <CheckCircle2 size={22} aria-hidden="true" />
           <p className="flex-1 text-sm"><strong>가져왔습니다.</strong> 새 건물 {result.buildings}동 · 새 호실 {result.units}개 · 계약 {result.contracts}건{result.reused_buildings ? ` (기존 건물 ${result.reused_buildings}동에 추가)` : ''}</p>
@@ -274,7 +286,9 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
               <li key={batch.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-gray-900">{batch.label || '엑셀 가져오기'}</span>
-                  <span className="text-xs text-gray-500">{formatDate(todayISO(new Date(batch.created_at)))} · 건물 {batch.summary.buildings ?? 0}동 · 호실 {batch.summary.units ?? 0}개 · 계약 {batch.summary.contracts ?? 0}건{batch.undone_at ? ' · 되돌림' : ''}</span>
+                  <span className="text-xs text-gray-500">{formatDate(todayISO(new Date(batch.created_at)))} · {batch.kind === 'payments'
+                    ? `입금 ${batch.summary.receipts ?? 0}건 · ${formatKRW(batch.summary.total ?? 0)}`
+                    : `건물 ${batch.summary.buildings ?? 0}동 · 호실 ${batch.summary.units ?? 0}개 · 계약 ${batch.summary.contracts ?? 0}건`}{batch.undone_at ? ' · 되돌림' : ''}</span>
                 </span>
                 {batch.can_undo && <Button type="button" variant="ghost" className="!px-3 !py-1.5 text-sm" disabled={busy} onClick={() => void undo(batch)}><RotateCcw size={15} aria-hidden="true" /> 되돌리기</Button>}
               </li>

@@ -85,7 +85,7 @@ export async function readImportFile(file: File): Promise<SheetRows[]> {
 
 const squash = (text: unknown) => String(text ?? '').toLowerCase().replace(/[\s()[\]{}·.,:/_\-*※#]/g, '');
 
-function fieldScore(header: string, field: FieldDef) {
+function fieldScore(header: string, field: { synonyms: string[] }) {
   const value = squash(header);
   if (!value) return 0;
   let best = 0;
@@ -97,11 +97,11 @@ function fieldScore(header: string, field: FieldDef) {
 }
 
 /** 위쪽 15줄 중에서 아는 항목 이름이 가장 많은 줄을 제목 줄로 본다. */
-export function findHeaderRow(rows: CellValue[][]) {
+export function findHeaderRow(rows: CellValue[][], fields: { synonyms: string[] }[] = IMPORT_FIELDS) {
   let bestIndex = 0;
   let bestCount = 0;
   rows.slice(0, 15).forEach((row, index) => {
-    const count = row.filter((cell) => typeof cell === 'string' && IMPORT_FIELDS.some((field) => fieldScore(cell, field) >= 60)).length;
+    const count = row.filter((cell) => typeof cell === 'string' && fields.some((field) => fieldScore(cell, field) >= 60)).length;
     if (count > bestCount) { bestCount = count; bestIndex = index; }
   });
   return bestIndex;
@@ -111,16 +111,21 @@ export type ColumnMapping = (FieldKey | '')[];
 
 /** 열마다 가장 잘 맞는 항목을 고른다. 한 항목은 한 열에만 짝짓는다(점수가 높은 열 우선). */
 export function autoMap(headers: CellValue[]): ColumnMapping {
-  const candidates: { column: number; key: FieldKey; score: number }[] = [];
+  return autoMapWith(headers, IMPORT_FIELDS) as ColumnMapping;
+}
+
+/** 열마다 가장 잘 맞는 항목 (항목 목록을 받는 일반형) */
+export function autoMapWith<K extends string>(headers: CellValue[], fields: { key: K; synonyms: string[] }[]): (K | '')[] {
+  const candidates: { column: number; key: K; score: number }[] = [];
   headers.forEach((header, column) => {
-    for (const field of IMPORT_FIELDS) {
+    for (const field of fields) {
       const score = fieldScore(String(header ?? ''), field);
       if (score >= 60) candidates.push({ column, key: field.key, score });
     }
   });
   candidates.sort((a, b) => b.score - a.score);
-  const mapping: ColumnMapping = headers.map(() => '');
-  const used = new Set<FieldKey>();
+  const mapping: (K | '')[] = headers.map(() => '');
+  const used = new Set<K>();
   for (const { column, key } of candidates) {
     if (mapping[column] || used.has(key)) continue;
     mapping[column] = key;
@@ -374,4 +379,131 @@ export function savePreset(name: string, headers: CellValue[], mapping: ColumnMa
 
 export function applyPreset(preset: ImportPreset, headers: CellValue[]): ColumnMapping {
   return headers.map((header) => preset.columns[squash(header)] ?? '');
+}
+
+/* ───────── 2차: 수납 내역 (월별 입금 기록) ───────── */
+
+export type PaymentFieldKey = 'building' | 'room' | 'tenant_name' | 'month' | 'paid_at' | 'amount' | 'memo';
+export interface PaymentFieldDef { key: PaymentFieldKey; label: string; synonyms: string[] }
+
+const synonymsOf = (key: FieldKey) => IMPORT_FIELDS.find((field) => field.key === key)?.synonyms ?? [];
+
+export const PAYMENT_FIELDS: PaymentFieldDef[] = [
+  { key: 'building', label: '건물 이름', synonyms: synonymsOf('building') },
+  { key: 'room', label: '호실', synonyms: synonymsOf('room') },
+  { key: 'tenant_name', label: '세입자 이름', synonyms: synonymsOf('tenant_name') },
+  { key: 'month', label: '납부 월 (몇 월분)', synonyms: ['납부월', '귀속월', '청구월', '해당월', '월분', '대상월', '부과월', '기준월', '년월', '연월', 'month'] },
+  { key: 'paid_at', label: '입금일', synonyms: ['입금일', '입금일자', '납부일자', '수납일', '수납일자', '납입일자', '거래일', '거래일자', '결제일자', '입금날짜'] },
+  { key: 'amount', label: '입금액', synonyms: ['입금액', '입금금액', '수납액', '수납금액', '납부액', '납부금액', '납입액', '받은금액', '금액', '입금'] },
+  { key: 'memo', label: '메모', synonyms: synonymsOf('memo') },
+];
+
+/** "2026-01", "2026.1", "2026년 1월", "26.01", 날짜 칸 → YYYY-MM. "1월"처럼 연도가 없으면 fallbackYear를 쓴다. */
+export function parseMonth(value: CellValue, fallbackYear?: number): string | null {
+  if (value === null || value === '') return null;
+  if (value instanceof Date) return `${value.getUTCFullYear()}-${pad(value.getUTCMonth() + 1)}`;
+  if (typeof value === 'number') {
+    if (value >= 190001 && value <= 210012) return parseMonth(String(value));
+    const date = parseDate(value);
+    return date ? date.slice(0, 7) : null;
+  }
+  const raw = String(value).trim().replace(/\s*분$/, '');
+  let match = /^(\d{4})(\d{2})$/.exec(raw);
+  if (match && Number(match[2]) >= 1 && Number(match[2]) <= 12) return `${match[1]}-${match[2]}`;
+  match = /^(\d{2,4})\s*[.\-/년]\s*(\d{1,2})\s*월?(?:\s*[.\-/]\s*\d{1,2}\s*일?)?\.?$/.exec(raw);
+  if (match) {
+    const year = Number(match[1]) < 100 ? 2000 + Number(match[1]) : Number(match[1]);
+    const month = Number(match[2]);
+    return month >= 1 && month <= 12 ? `${year}-${pad(month)}` : null;
+  }
+  match = /^(\d{1,2})\s*월$/.exec(raw);
+  if (match && fallbackYear && Number(match[1]) >= 1 && Number(match[1]) <= 12) return `${fallbackYear}-${pad(Number(match[1]))}`;
+  return null;
+}
+
+/** 월별 열 양식: 제목 칸 중 납부 월로 읽히는 열 (예: "2026-01", "1월") */
+export function monthColumns(headers: CellValue[], fallbackYear: number) {
+  return headers.flatMap((header, column) => {
+    const month = typeof header === 'number' && header < 13 ? null : parseMonth(header, fallbackYear);
+    return month ? [{ column, month }] : [];
+  });
+}
+
+export interface PaymentRow { building: string; room: string; tenant_name: string; month: string | null; paid_at: string | null; amount: number | null; memo: string; dateGuessed: boolean }
+export interface CheckedPayment { line: number; data: PaymentRow; contractId: string | null; errors: string[]; warnings: string[] }
+
+/** 납부일(1~28)로 그 달의 날짜를 만든다. 오늘보다 늦으면 오늘. */
+function dueDateOf(month: string, paymentDay: number, today: string) {
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const date = `${month}-${pad(Math.min(paymentDay, last))}`;
+  return date > today ? today : date;
+}
+
+/**
+ * 표를 입금 줄로 바꾼다.
+ * - 한 줄 한 입금: 납부 월·입금일·입금액 열
+ * - 월별 열 양식: 월 열마다 입금액. 입금일이 없으므로 계약의 납부일로 넣는다(계약을 찾은 다음).
+ */
+export function buildPaymentRows(sheet: CellValue[][], headerIndex: number, mapping: (PaymentFieldKey | '')[], options: { defaultBuilding: string; wideYear: number | null }) {
+  const headers = sheet[headerIndex] ?? [];
+  const columnOf = (key: PaymentFieldKey) => mapping.indexOf(key);
+  const cell = (row: CellValue[], key: PaymentFieldKey) => { const index = columnOf(key); return index < 0 ? null : row[index] ?? null; };
+  const head = (key: PaymentFieldKey) => { const index = columnOf(key); return index < 0 ? '' : String(headers[index] ?? ''); };
+  const wide = options.wideYear ? monthColumns(headers, options.wideYear) : [];
+  const out: { line: number; data: PaymentRow }[] = [];
+  sheet.slice(headerIndex + 1).forEach((row, index) => {
+    const line = headerIndex + index + 2;
+    const base = {
+      building: text(cell(row, 'building')) || options.defaultBuilding.trim(),
+      room: parseRoom(cell(row, 'room')).room,
+      tenant_name: text(cell(row, 'tenant_name')),
+      memo: text(cell(row, 'memo')).slice(0, 200),
+    };
+    if (wide.length) {
+      for (const { column, month } of wide) {
+        const amount = parseMoney(row[column] ?? null, String(headers[column] ?? ''));
+        if (amount && amount > 0) out.push({ line, data: { ...base, month, paid_at: null, amount, dateGuessed: true } });
+      }
+      return;
+    }
+    const paidAt = parseDate(cell(row, 'paid_at'));
+    const month = parseMonth(cell(row, 'month')) ?? (paidAt ? paidAt.slice(0, 7) : null);
+    out.push({ line, data: { ...base, month, paid_at: paidAt, amount: parseMoney(cell(row, 'amount'), head('amount')), dateGuessed: !paidAt } });
+  });
+  return out;
+}
+
+/** 줄마다 계약을 찾고 검사한다. 같은 호실에 계약이 여럿이면 그 달을 포함하는 계약, 그래도 여럿이면 세입자 이름으로 고른다. */
+export function checkPayments(rows: { line: number; data: PaymentRow }[], existing: { buildings: Building[]; units: Unit[]; contracts: Contract[] }, today: string): CheckedPayment[] {
+  const buildingByName = new Map(existing.buildings.map((building) => [building.name.trim().toLowerCase(), building]));
+  const unitByKey = new Map(existing.units.map((unit) => [`${unit.building_id}|${unit.room_number}`, unit]));
+  return rows.map(({ line, data }) => {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    let contractId: string | null = null;
+    const row = { ...data };
+    if (!row.building) errors.push('건물 이름이 없습니다');
+    if (!row.room) errors.push('호실이 없습니다');
+    if (!row.month) errors.push('납부 월을 읽을 수 없습니다');
+    if (!row.amount || row.amount <= 0) errors.push('입금액을 읽을 수 없습니다');
+    const building = row.building ? buildingByName.get(row.building.toLowerCase()) : undefined;
+    if (row.building && !building) errors.push(`등록되지 않은 건물입니다 (${row.building})`);
+    const unit = building && row.room ? unitByKey.get(`${building.id}|${row.room}`) : undefined;
+    if (building && row.room && !unit) errors.push(`${row.building}에 ${row.room}호가 없습니다`);
+    if (unit && row.month) {
+      const month = row.month;
+      let candidates = existing.contracts.filter((contract) => contract.unit_id === unit.id && contract.start_date.slice(0, 7) <= month && contract.end_date.slice(0, 7) >= month);
+      if (candidates.length > 1 && row.tenant_name) candidates = candidates.filter((contract) => contract.tenant_name.trim() === row.tenant_name.trim());
+      if (!candidates.length) errors.push(`${month.replace('-', '년 ')}월에 해당하는 계약이 없습니다`);
+      else if (candidates.length > 1) errors.push('같은 달에 계약이 여럿이라 고를 수 없습니다 (세입자 이름 열을 짝지어 주세요)');
+      else {
+        contractId = candidates[0].id;
+        if (row.tenant_name && candidates[0].tenant_name.trim() !== row.tenant_name.trim()) warnings.push(`계약의 세입자(${candidates[0].tenant_name})와 이름이 다릅니다`);
+        if (!row.paid_at) row.paid_at = dueDateOf(month, candidates[0].payment_day, today);
+      }
+    }
+    if (row.paid_at && row.paid_at > today) errors.push('입금일이 오늘보다 늦습니다');
+    if (row.dateGuessed && row.paid_at && contractId) warnings.push('입금일이 없어 그 달 납부일로 넣습니다');
+    return { line, data: row, contractId, errors, warnings };
+  });
 }

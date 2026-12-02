@@ -162,7 +162,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           <Button type="button" variant="secondary" onClick={() => onNavigate('meters')}><Gauge aria-hidden="true" className="h-4 w-4" /> 휴대폰 검침</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('tenant-notices')}><Megaphone aria-hidden="true" className="h-4 w-4" /> 세입자 공지</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
-          {canCompanyWide('manage') && <Button type="button" variant="secondary" onClick={() => onNavigate('import')}><FileSpreadsheet aria-hidden="true" className="h-4 w-4" /> 엑셀 가져오기</Button>}
+          {(canCompanyWide('manage') || canCompanyWide('payments')) && <Button type="button" variant="secondary" onClick={() => onNavigate('import')}><FileSpreadsheet aria-hidden="true" className="h-4 w-4" /> 엑셀 가져오기</Button>}
           {isOwner && <Button type="button" variant="secondary" onClick={() => onNavigate('team')}><UsersRound aria-hidden="true" className="h-4 w-4" /> 팀원 관리</Button>}
         </div>
       </div>

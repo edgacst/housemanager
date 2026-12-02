@@ -713,3 +713,33 @@ test('excel import reads other services\' columns and Korean money, dates and ro
   assert.match(checked[1].errors[0], /2번째 줄과 같은 호실/);
   assert.equal(checked[2].data.tenant_name, '');
 });
+
+test('payment import reads months, wide month columns and matches the right contract', async () => {
+  const m = await vite.ssrLoadModule('/src/lib/importExcel.ts');
+  assert.equal(m.parseMonth('2026-01'), '2026-01');
+  assert.equal(m.parseMonth('2026년 3월분'), '2026-03');
+  assert.equal(m.parseMonth('26.11'), '2026-11');
+  assert.equal(m.parseMonth(202605), '2026-05');
+  assert.equal(m.parseMonth('7월', 2025), '2025-07');
+  assert.equal(m.parseMonth('7월'), null);
+  assert.deepEqual(m.monthColumns(['호수', '임차인', '1월', '2월', '비고'], 2026).map((item) => item.month), ['2026-01', '2026-02']);
+  const building = { id: 'b1', name: '가온빌딩' };
+  const units = [{ id: 'u1', building_id: 'b1', room_number: '101' }];
+  const contracts = [
+    { id: 'old', unit_id: 'u1', tenant_name: '이전', start_date: '2024-01-01', end_date: '2025-12-31', payment_day: 10, status: 'active' },
+    { id: 'new', unit_id: 'u1', tenant_name: '김하나', start_date: '2026-01-01', end_date: '2027-12-31', payment_day: 5, status: 'active' },
+  ];
+  // 한 줄 한 입금: 납부 월이 없으면 입금일의 달
+  const long = [['건물명', '호수', '입금일', '입금액'], ['가온빌딩', '101호', '2025.12.10', '55만'], ['가온빌딩', '101', '2026.02.04', 550000], ['가온빌딩', '999', '2026.02.04', 1]];
+  const rows = m.buildPaymentRows(long, 0, m.autoMapWith(long[0], m.PAYMENT_FIELDS), { defaultBuilding: '', wideYear: null });
+  const checked = m.checkPayments(rows, { buildings: [building], units, contracts }, '2026-12-02');
+  assert.deepEqual(checked.map((row) => row.contractId), ['old', 'new', null]);
+  assert.deepEqual(checked.map((row) => row.data.month), ['2025-12', '2026-02', '2026-02']);
+  assert.match(checked[2].errors[0], /999호가 없습니다/);
+  // 월별 열 양식: 금액이 있는 달만, 입금일은 계약 납부일
+  const wide = [['건물명', '호수', '임차인', '1월', '2월', '3월'], ['가온빌딩', '101', '김하나', 550000, '', '55만']];
+  const wideRows = m.buildPaymentRows(wide, 0, ['building', 'room', 'tenant_name', '', '', ''], { defaultBuilding: '', wideYear: 2026 });
+  const wideChecked = m.checkPayments(wideRows, { buildings: [building], units, contracts }, '2026-12-02');
+  assert.deepEqual(wideChecked.map((row) => [row.data.month, row.data.paid_at, row.data.amount]), [['2026-01', '2026-01-05', 550000], ['2026-03', '2026-03-05', 550000]]);
+  assert.match(wideChecked[0].warnings[0], /납부일로 넣습니다/);
+});
