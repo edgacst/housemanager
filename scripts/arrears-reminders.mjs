@@ -164,6 +164,48 @@ ${portal ? `<p><a href="${escapeHtml(portal)}">세입자 포털</a>에서 납부
   return { subject, text, html };
 }
 
+/** 계약 만료 안내: 만료일과 현재 조건을 알리고 갱신 또는 퇴거 의사를 회신해 달라고 요청한다. */
+export function buildExpiryMail(candidate, { appUrl = '' } = {}) {
+  const place = `${candidate.building_name} ${room(candidate.room_number)}`;
+  const signature = cleanName(candidate.sender_name) || '임대인';
+  const left = Number(candidate.days_left);
+  const when = left <= 0 ? '오늘' : `${left}일 뒤`;
+  const portal = candidate.has_portal && appUrl ? `${appUrl}/tenant` : '';
+  const terms = [
+    ['보증금', won(candidate.deposit ?? 0)],
+    ...(Number(candidate.monthly_rent) > 0 ? [['월세', won(candidate.monthly_rent)]] : []),
+    ...(Number(candidate.maintenance_fee) > 0 ? [['관리비', won(candidate.maintenance_fee)]] : []),
+  ];
+  const subject = `[${place}] 임대차 계약 만료 안내 (만료일 ${day(candidate.end_date)})`;
+  const text = [
+    `${candidate.tenant_name}님, 안녕하세요.`,
+    '',
+    `${place} 임대차 계약이 ${when}(${day(candidate.end_date)}) 만료됩니다.`,
+    '',
+    '현재 계약 조건',
+    ...terms.map(([label, value]) => `· ${label}  ${value}`),
+    '',
+    '계약을 갱신(연장)하실지, 만료일에 퇴거하실지 이 메일에 답장으로 알려 주세요.',
+    '갱신 조건은 답장을 받은 뒤 따로 안내드리겠습니다.',
+    portal ? `세입자 포털에서 계약 내용을 볼 수 있습니다: ${portal}` : '',
+    '',
+    signature,
+  ].filter((line, index, lines) => line !== '' || (index > 0 && lines[index - 1] !== '')).join('\n');
+  const cell = 'border:1px solid #cbd5e1;padding:4px 8px';
+  const html = `<div style="font-family:'Malgun Gothic',sans-serif;font-size:14px;line-height:1.6;color:#1e293b">
+<p>${escapeHtml(candidate.tenant_name)}님, 안녕하세요.</p>
+<p><strong>${escapeHtml(place)}</strong> 임대차 계약이 <strong>${escapeHtml(when)}(${escapeHtml(day(candidate.end_date))})</strong> 만료됩니다.</p>
+<p style="margin-bottom:4px">현재 계약 조건</p>
+<table style="border-collapse:collapse;margin:0 0 8px">
+${terms.map(([label, value]) => `<tr><td style="${cell}">${escapeHtml(label)}</td><td style="${cell};text-align:right">${escapeHtml(value)}</td></tr>`).join('\n')}
+</table>
+<p>계약을 <strong>갱신(연장)</strong>하실지, 만료일에 <strong>퇴거</strong>하실지 이 메일에 답장으로 알려 주세요.<br>갱신 조건은 답장을 받은 뒤 따로 안내드리겠습니다.</p>
+${portal ? `<p><a href="${escapeHtml(portal)}">세입자 포털</a>에서 계약 내용을 볼 수 있습니다.</p>` : ''}
+<p style="margin-top:20px;font-weight:bold">${escapeHtml(signature)}</p>
+</div>`;
+  return { subject, text, html };
+}
+
 function describeMailError(error) {
   if (error?.code === 'EAUTH' || error?.responseCode === 535) return '서비스 메일 서버 인증에 실패했습니다. 운영자에게 문의해 주세요.';
   if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(error?.code)) return '서비스 메일 서버에 연결하지 못했습니다. 다음 실행 때 확인해 주세요.';
@@ -248,6 +290,25 @@ export function createArrearsReminders({ restOrigin, serviceToken, mailConfig, a
         } catch (error) {
           await db('finish_pre_due_notice', { p_id: id, p_email_status: 'failed', p_error: describeMailError(error) }).catch(() => undefined);
           summary.preDueFailed += 1;
+        }
+      }
+    }
+    // 계약 만료 안내(이메일만, 프로): 만료일 N일 전에 갱신 의사를 묻는다. 같은 만료일에는 한 번만 보낸다.
+    summary.expiry = 0;
+    summary.expiryFailed = 0;
+    if (mailConfig) {
+      const ending = await db('due_lease_expiry_notices', { p_owner: owner, p_respect_start_hour: respectStartHour });
+      for (const candidate of Array.isArray(ending) ? ending : []) {
+        if (!emailPattern.test(candidate.tenant_email ?? '')) continue;
+        const id = await db('claim_lease_expiry_notice', { p_contract: candidate.contract_id, p_end: candidate.end_date, p_email: candidate.tenant_email });
+        if (!id || !(await db('lease_expiry_notice_email_pending', { p_id: id }))) continue;
+        try {
+          await send(candidate.tenant_email, candidate.reply_to, candidate.sender_name, buildExpiryMail(candidate, { appUrl }));
+          await db('finish_lease_expiry_notice', { p_id: id, p_email_status: 'sent', p_error: '' });
+          summary.expiry += 1;
+        } catch (error) {
+          await db('finish_lease_expiry_notice', { p_id: id, p_email_status: 'failed', p_error: describeMailError(error) }).catch(() => undefined);
+          summary.expiryFailed += 1;
         }
       }
     }

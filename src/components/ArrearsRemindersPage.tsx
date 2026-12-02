@@ -14,6 +14,7 @@ import type { Building, Contract, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
 import { fetchLateInterestRate, saveLateInterestRate } from '@/lib/tenantNotices';
 import { PreDuePanel } from '@/components/PreDuePanel';
+import { ExpiryNoticePanel } from '@/components/ExpiryNoticePanel';
 import { ProFeatureNotice } from '@/components/ProFeatureNotice';
 import { useProFeatures } from '@/lib/proFeatures';
 
@@ -71,7 +72,7 @@ export function ArrearsRemindersPage({ buildings, units, contracts, backAction, 
       </div>
 
       {!pro && (
-        <ProFeatureNotice feature="미납 자동 안내 · 납부일 전 안내"
+        <ProFeatureNotice feature="미납 자동 안내 · 납부일 전 안내 · 계약 만료 안내"
           detail="스타터 요금제에서는 세입자에게 자동 안내가 나가지 않습니다. 미납 목록은 수납 화면에서 확인하고 직접 연락할 수 있습니다. 프로로 바꾸면 정해 둔 일정에 따라 회사 이름으로 이메일과 알림이 자동으로 나갑니다." />
       )}
 
@@ -93,6 +94,7 @@ export function ArrearsRemindersPage({ buildings, units, contracts, backAction, 
 
       {pro && <>
         <PreDuePanel canEdit={isOwner} mailReady={Boolean(service?.mailReady)} contracts={contracts} />
+        <ExpiryNoticePanel canEdit={isOwner} mailReady={Boolean(service?.mailReady)} contracts={contracts} />
         <DuePanel due={due} mailReady={Boolean(service?.mailReady)} onSent={refresh} canSend={canCompanyWide('payments')} />
       </>}
 

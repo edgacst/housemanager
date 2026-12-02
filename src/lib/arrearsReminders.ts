@@ -210,3 +210,56 @@ export async function fetchPreDueLogs(): Promise<PreDueLog[]> {
   if (error) throw new Error('발송 기록을 불러오지 못했습니다.');
   return (data ?? []) as PreDueLog[];
 }
+
+/* ───────────── 계약 만료 안내 (프로) ───────────── */
+
+export interface ExpirySettings { enabled: boolean; days: number }
+export const EXPIRY_DAY_CHOICES = [14, 30, 45, 60, 90, 120] as const;
+
+export interface UpcomingExpiry {
+  contract_id: string;
+  building_name: string;
+  room_number: string;
+  tenant_name: string;
+  end_date: string;
+  days_left: number;
+}
+
+export interface ExpiryLog {
+  id: string;
+  contract_id: string;
+  end_date: string;
+  email_to: string;
+  email_status: 'pending' | 'sent' | 'failed' | 'skipped';
+  error: string;
+  created_at: string;
+}
+
+export async function fetchExpirySettings(): Promise<ExpirySettings> {
+  const { data, error } = await supabase.from('owner_reminder_settings').select('expiry_enabled,expiry_days').maybeSingle();
+  if (error) throw new Error('계약 만료 안내 설정을 불러오지 못했습니다.');
+  return { enabled: Boolean(data?.expiry_enabled), days: Number(data?.expiry_days ?? 60) };
+}
+
+export async function saveExpirySettings(settings: ExpirySettings) {
+  if (!Number.isInteger(settings.days) || settings.days < 14 || settings.days > 120) throw new Error('며칠 전에 보낼지 14~120일 사이로 골라 주세요.');
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error('다시 로그인해 주세요.');
+  const { error } = await supabase.from('owner_reminder_settings').upsert({
+    owner_id: auth.user.id, expiry_enabled: settings.enabled, expiry_days: settings.days, updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error('계약 만료 안내 설정을 저장하지 못했습니다.');
+}
+
+export async function fetchUpcomingExpiry(): Promise<UpcomingExpiry[]> {
+  const { data, error } = await supabase.rpc('owner_due_lease_expiry_notices');
+  if (error) throw new Error('보낼 만료 안내를 불러오지 못했습니다.');
+  return (data ?? []) as UpcomingExpiry[];
+}
+
+export async function fetchExpiryLogs(): Promise<ExpiryLog[]> {
+  const { data, error } = await supabase.from('lease_expiry_notices').select('id,contract_id,end_date,email_to,email_status,error,created_at')
+    .order('created_at', { ascending: false }).limit(30);
+  if (error) throw new Error('만료 안내 발송 기록을 불러오지 못했습니다.');
+  return (data ?? []) as ExpiryLog[];
+}

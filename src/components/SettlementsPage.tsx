@@ -4,6 +4,7 @@ import { Button, Field, Input, Select } from '@/components/forms';
 import { AnnualOperatingReport } from '@/components/AnnualOperatingReport';
 import { DailyCashReport } from '@/components/DailyCashReport';
 import { VatReportView } from '@/components/VatReportView';
+import { RentalIncomeView } from '@/components/RentalIncomeView';
 import { ProFeatureNotice } from '@/components/ProFeatureNotice';
 import { useProFeatures } from '@/lib/proFeatures';
 import { ExpensesSection } from '@/components/ExpensesSection';
@@ -28,7 +29,7 @@ const paymentLabels = {
   'no-charge': ['납부액 없음', 'bg-gray-100 text-gray-600'],
 };
 
-const reportPeriods = { day: '일자별', month: '월별', year: '연도별', vat: '부가세·분기' } as const;
+const reportPeriods = { day: '일자별', month: '월별', year: '연도별', vat: '부가세·분기', income: '주택 임대소득' } as const;
 type ReportPeriod = keyof typeof reportPeriods;
 
 export function SettlementsPage(props: SettlementsPageProps) {
@@ -61,6 +62,10 @@ export function SettlementsPage(props: SettlementsPageProps) {
       {period === 'vat' && (pro ? <VatReportView {...props} buildingId={buildingId} /> : (
         <ProFeatureNotice feature="부가세·간주임대료 자료"
           detail="상가·사무실 과세 계약의 분기·반기별 공급가액과 세액, 보증금 간주임대료를 계산해 엑셀·PDF로 받는 기능입니다. 일자별·월별·연도별 정산은 스타터에서도 그대로 쓸 수 있습니다." />
+      ))}
+      {period === 'income' && (pro ? <RentalIncomeView {...props} buildingId={buildingId} /> : (
+        <ProFeatureNotice feature="주택 임대소득 자료"
+          detail="주거용 계약의 연간 월세·관리비 수입과 주택 간주임대료, 분리과세 예상 세액을 계산해 종합소득세 신고 참고 자료로 엑셀·PDF로 받는 기능입니다." />
       ))}
     </div>
   );

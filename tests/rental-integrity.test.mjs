@@ -635,3 +635,31 @@ test('VAT report splits taxable rent, computes deemed rent by days, and keeps ex
   // 건물 필터
   assert.equal(vatReport({ year: 2026, period: 'q1', contracts: [shop], units, buildings: [building], buildingId: 'other', rate: 3.1, payments: [], receipts: [] }).taxableRows.length, 0);
 });
+
+test('housing rental income report sums residential rent and fees, and estimates separate taxation', async () => {
+  const { rentalIncomeReport, housingDeemedRent, estimateHousingTax } = await vite.ssrLoadModule('/src/lib/rentalIncome.ts');
+  const building = { id: 'b1', name: '빌라' };
+  const units = [{ id: 'u1', building_id: 'b1', room_number: '101' }, { id: 'u2', building_id: 'b1', room_number: '102' }];
+  const base = { payment_day: 5, status: 'active', renewal_status: 'pending', memo: '', renewal_history: [] };
+  const home = { ...base, id: 'c1', unit_id: 'u1', tenant_name: '주거', deposit: 10000000, monthly_rent: 500000, maintenance_fee: 50000,
+    start_date: '2025-01-01', end_date: '2027-12-31', vat_type: 'exempt' };
+  const shop = { ...base, id: 'c2', unit_id: 'u2', tenant_name: '상가', deposit: 0, monthly_rent: 1000000, maintenance_fee: 0,
+    start_date: '2026-01-01', end_date: '2027-12-31', vat_type: 'taxable' };
+  const report = rentalIncomeReport({ year: 2026, contracts: [home, shop], units, buildings: [building], buildingId: '', payments: [],
+    receipts: [{ contract_id: 'c1', amount_paid: 550000, paid_at: '2026-03-05' }, { contract_id: 'c1', amount_paid: 550000, paid_at: '2027-01-05' }] });
+  // 과세(상가) 계약은 빼고, 주거 12개월: 월세 6,000,000 / 관리비 600,000, 그 해 입금만 합친다.
+  assert.equal(report.rows.length, 1);
+  assert.equal(report.rows[0].months, 12);
+  assert.equal(report.totals.rent, 6000000);
+  assert.equal(report.totals.fee, 600000);
+  assert.equal(report.totals.received, 550000);
+  // 간주임대료: 3주택 미만이면 0, 3주택 이상이면 3억 초과분 × 60% × 이자율
+  assert.equal(housingDeemedRent(400_000_000 * 365, 365, 3.1, false), 0);
+  assert.equal(housingDeemedRent(400_000_000 * 365, 365, 3.1, true), 1860000);
+  assert.equal(housingDeemedRent(200_000_000 * 365, 365, 3.1, true), 0);
+  // 분리과세: 600만 원, 미등록 → (6,000,000 × 50% − 2,000,000) × 14% = 140,000
+  assert.deepEqual(estimateHousingTax(6000000, { registered: false }), { kind: 'separate', income: 6000000, expenseRate: 0.5, deduction: 2000000, base: 1000000, tax: 140000, localTax: 14000 });
+  // 등록 임대주택: (6,000,000 × 40% − 4,000,000) → 0
+  assert.equal(estimateHousingTax(6000000, { registered: true }).tax, 0);
+  assert.equal(estimateHousingTax(25000000, { registered: false }).kind, 'comprehensive');
+});

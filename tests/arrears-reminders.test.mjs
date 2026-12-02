@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { buildPreDueMail, buildReminderMail, createArrearsReminders, loadMailServerConfig } from '../scripts/arrears-reminders.mjs';
+import { buildExpiryMail, buildPreDueMail, buildReminderMail, createArrearsReminders, loadMailServerConfig } from '../scripts/arrears-reminders.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'hm-reminders-'));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -85,7 +85,7 @@ test('a run sends from the service address in the company\'s name with replies t
   });
 
   const first = await service.run({ respectStartHour: true });
-  assert.deepEqual(first, { notices: 4, emailed: 1, failed: 1, pushed: 2, noEmail: 2, noChannel: 1, preDue: 0, preDueFailed: 0 });
+  assert.deepEqual(first, { notices: 4, emailed: 1, failed: 1, pushed: 2, noEmail: 2, noChannel: 1, preDue: 0, preDueFailed: 0, expiry: 0, expiryFailed: 0 });
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].from, { name: '(주)A회사', address: 'notice@houserent365.com' });
   assert.equal(sent[0].replyTo, 'manager@a-company.co.kr');
@@ -104,7 +104,7 @@ test('without a service mail server, notices still go out by web push and tenant
   const database = fakeDatabase([candidate]);
   const service = createArrearsReminders({ mailConfig: null, callDatabase: database.call, createTransport: () => { throw new Error('no mail'); } });
   assert.deepEqual(service.status(), { mailReady: false });
-  assert.deepEqual(await service.run(), { notices: 1, emailed: 0, failed: 0, pushed: 1, noEmail: 1, noChannel: 0, preDue: 0, preDueFailed: 0 });
+  assert.deepEqual(await service.run(), { notices: 1, emailed: 0, failed: 0, pushed: 1, noEmail: 1, noChannel: 0, preDue: 0, preDueFailed: 0, expiry: 0, expiryFailed: 0 });
   assert.equal(database.calls.find(([name]) => name === 'claim_arrears_reminder')[1].p_email, '');
   await assert.rejects(service.sendPreview('owner-1', { effective_reply_to: 'a@b.com' }), /준비되지 않았습니다/);
 });
@@ -189,4 +189,35 @@ test('reminder run sends pre-due mails once per contract and month, only when ma
   assert.ok(calls.includes('finish_pre_due_notice'));
   const off = createArrearsReminders({ restOrigin: 'http://unused', serviceToken: () => 'x', mailConfig: null, callDatabase: async (name) => (name === 'due_arrears_reminders' ? [] : [candidate]) });
   assert.equal((await off.run({})).preDue, 0);
+});
+
+test('lease expiry notice asks the tenant about renewal once per end date, in the company name', async () => {
+  const mail = buildExpiryMail({ building_name: '가온빌딩', room_number: '301', tenant_name: '정하늘', end_date: '2027-02-28', days_left: 60,
+    deposit: 10000000, monthly_rent: 550000, maintenance_fee: 0, sender_name: '(주)행복임대', has_portal: true }, { appUrl: 'https://example.com' });
+  assert.equal(mail.subject, '[가온빌딩 301호] 임대차 계약 만료 안내 (만료일 2027.02.28)');
+  assert.match(mail.text, /60일 뒤\(2027\.02\.28\) 만료됩니다/);
+  assert.match(mail.text, /보증금  10,000,000원/);
+  assert.match(mail.text, /월세  550,000원/);
+  assert.doesNotMatch(mail.text, /관리비/);
+  assert.match(mail.text, /https:\/\/example\.com\/tenant/);
+  assert.match(mail.text, /\(주\)행복임대$/);
+
+  const calls = [];
+  const sent = [];
+  const ending = { contract_id: 'c9', building_name: 'A', room_number: '2', tenant_name: '김', tenant_email: 't@example.com', end_date: '2027-01-31',
+    days_left: 45, deposit: 5000000, monthly_rent: 400000, maintenance_fee: 30000, sender_name: '회사', reply_to: 'o@example.com', has_portal: false };
+  const service = createArrearsReminders({ restOrigin: 'http://unused', serviceToken: () => 'x', mailConfig,
+    createTransport: () => ({ sendMail: async (message) => { sent.push(message); } }),
+    callDatabase: async (name) => {
+      calls.push(name);
+      if (name === 'due_lease_expiry_notices') return [ending];
+      if (name === 'claim_lease_expiry_notice') return calls.filter((n) => n === name).length === 1 ? 'e-1' : null;
+      if (name === 'lease_expiry_notice_email_pending') return true;
+      return name.startsWith('due_') ? [] : null;
+    } });
+  assert.equal((await service.run({})).expiry, 1);
+  assert.equal((await service.run({})).expiry, 0);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].replyTo, 'o@example.com');
+  assert.ok(calls.includes('finish_lease_expiry_notice'));
 });
