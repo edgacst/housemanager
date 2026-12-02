@@ -22,6 +22,30 @@ const psql = createPsql({ pgBin: process.env.HOUSEMANAGER_PG_BIN ?? 'C:/Program 
 const OWNER = `(SELECT id FROM auth.users WHERE email = 'owner@housemanager.test')`;
 /** 녹화에서 올릴 예시 파일 (계약서 PDF, 영수증·계량기 사진) */
 const fixture = (name) => join(RAW, name);
+/** 엑셀 가져오기 장면용 "다른 회사 양식" 파일 (제목 줄 위에 안내 줄, 열 이름이 우리와 다름, 오류 줄 하나) */
+async function makeImportFixtures() {
+  const { default: writeXlsxFile } = await import('write-excel-file/node');
+  const c = (value) => ({ value });
+  await writeXlsxFile([
+    [c('○○임대관리 임대 현황')],
+    [c('출력일: 2026.12.01')],
+    ['No', '건물명', '호수', '임차인', '핸드폰', '보증금(만원)', '월차임', '관리비', '입주일', '만기일', '결제일', '비고'].map(c),
+    [1, '새빛빌라', '101호', '김하나', '01011112222', 1000, '50만', '5만', '2025.03.01', '2027.02.28', '매월 5일', ''].map(c),
+    [2, '새빛빌라', '102호', '이두리', '010-3333-4444', 500, '45만원', '5만', '2026.01.15', '2028.01.14', '15', '반려견 있음'].map(c),
+    [3, '새빛빌라', '201호', '', '', '', '', '', '', '', '', '공실'].map(c),
+    [4, '새빛빌라', '202호', '박세나', '010-5555-6666', 300, '40만', '5만', '2026.05.01', '2026.01.01', '10', '날짜를 잘못 적은 줄'].map(c),
+    [5, '새빛빌라', '301호', '최네모', '010-7777-8888', 2000, '60만', '5만', '2024.09.01', '2026.08.31', '말일', ''].map(c),
+  ], {}).toFile(fixture('import-portfolio.xlsx'));
+  await writeXlsxFile([
+    ['건물명', '호수', '임차인', '귀속월', '입금일자', '입금금액', '비고'].map(c),
+    ['행복빌라', '101호', '최민수', '2025-04', '2025.04.05', '55만', '계좌이체'].map(c),
+    ['행복빌라', '101호', '최민수', '2025-05', '2025.05.06', '30만', '1차'].map(c),
+    ['행복빌라', '101호', '최민수', '2025-05', '2025.05.20', '25만', '2차'].map(c),
+    ['행복빌라', '102호', '박지영', '2025-04', '2025.04.25', '60만', ''].map(c),
+    ['행복빌라', '101호', '최민수', '2025-06', '2025.06.05', '9,900,000', '잘못 적은 금액'].map(c),
+  ], {}).toFile(fixture('import-payments.xlsx'));
+}
+
 function makeFixtures() {
   const pdf = ['%PDF-1.4', '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj', '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj',
     '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj',
@@ -579,6 +603,59 @@ const scenes = {
       await pause(page, 1800);
     },
   },
+
+  import: {
+    title: '엑셀로 건물·호실·계약 가져오기', account: 'owner', size: DESKTOP,
+    async run(page) {
+      page.on('dialog', (dialog) => void dialog.accept());
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '대시보드에서 엑셀 가져오기를 엽니다');
+      await click(page, page.getByRole('button', { name: '엑셀 가져오기' }), 1000);
+      await caption(page, '2', '쓰던 서비스나 엑셀에서 내려받은 파일을 그대로 올립니다');
+      const input = page.locator('input[type="file"]').first();
+      await moveTo(page, page.getByText('엑셀·CSV 파일 고르기'));
+      await input.setInputFiles(fixture('import-portfolio.xlsx'));
+      await page.getByRole('heading', { name: '2. 열 짝짓기' }).waitFor();
+      await caption(page, '3', '제목 줄을 찾고 열 이름(호수·임차인·월차임…)을 보고 자동으로 짝짓습니다');
+      await scroll(page, 420, 12);
+      await pause(page, 800);
+      await caption(page, '4', '미리보기에서 금액·날짜를 정리해 보여 주고, 오류 줄은 빼고 가져옵니다');
+      await page.getByRole('heading', { name: '3. 미리보기와 검사' }).scrollIntoViewIfNeeded();
+      await scroll(page, 380, 10);
+      await pause(page, 1200);
+      await click(page, page.getByRole('button', { name: /줄 가져오기/ }), 2200);
+      await caption(page, '✓', '한 번에 등록됐습니다. 잘못 올렸으면 24시간 안에 되돌리기로 지울 수 있습니다');
+      await scroll(page, 300, 6);
+      await pause(page, 1800);
+    },
+  },
+
+  'import-payments': {
+    title: '엑셀로 수납 내역 가져오기', account: 'owner', size: DESKTOP,
+    async run(page) {
+      page.on('dialog', (dialog) => void dialog.accept());
+      await page.goto(`${BASE}/app`);
+      await page.getByRole('heading', { name: '대시보드' }).waitFor();
+      await caption(page, '1', '엑셀 가져오기에서 수납 내역 탭을 고릅니다 (계약이 먼저 등록되어 있어야 합니다)');
+      await click(page, page.getByRole('button', { name: '엑셀 가져오기' }), 900);
+      await click(page, page.getByRole('tab', { name: /수납 내역/ }), 800);
+      await caption(page, '2', '입금 기록 엑셀을 올립니다. 월별 열(1월·2월…) 장부도 읽습니다');
+      await moveTo(page, page.getByText('수납 엑셀·CSV 고르기'));
+      await page.locator('input[type="file"]').first().setInputFiles(fixture('import-payments.xlsx'));
+      await page.getByRole('heading', { name: '3. 미리보기와 검사' }).waitFor();
+      await caption(page, '3', '건물·호실과 납부 월로 계약을 찾고, 청구액보다 많은 입금 같은 문제를 미리 걸러 냅니다');
+      await page.getByRole('heading', { name: '3. 미리보기와 검사' }).scrollIntoViewIfNeeded();
+      await page.getByRole('button', { name: /입금 \d+건 가져오기/ }).and(page.locator(':not([disabled])')).waitFor({ timeout: 20000 });
+      await scroll(page, 300, 8);
+      await pause(page, 1000);
+      await click(page, page.getByRole('button', { name: /^오류 \d+/ }), 2200);
+      await click(page, page.getByRole('button', { name: /^전체 \d+/ }), 1000);
+      await click(page, page.getByRole('button', { name: /입금 \d+건 가져오기/ }), 2200);
+      await caption(page, '✓', '직접 입력할 때와 똑같이 완납·일부 납부와 미납 목록, 정산에 바로 반영됩니다');
+      await pause(page, 1800);
+    },
+  },
 };
 
 /* ───────── 실행 ───────── */
@@ -620,6 +697,7 @@ if (existsSync(RAW)) for (const file of readdirSync(RAW)) unlinkSync(join(RAW, f
 mkdirSync(RAW, { recursive: true });
 resetSamples();
 makeFixtures();
+await makeImportFixtures();
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const results = [];
 try {

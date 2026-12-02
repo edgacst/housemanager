@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, BellRing, BookOpen, Building2, Calculator, CreditCard, DatabaseBackup, DoorOpen, FileSignature, FileText, Gauge, KeyRound,
+  ArrowRight, BellRing, BookOpen, FileSpreadsheet, Building2, Calculator, CreditCard, DatabaseBackup, DoorOpen, FileSignature, FileText, Gauge, KeyRound,
   Maximize2, Megaphone, Pause, Play, ReceiptText, RefreshCw, Smartphone, UserPlus, UsersRound, Wallet, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 
@@ -55,6 +55,34 @@ const parts: Part[] = [
         summary: '세입자가 따로 가입하지 않아도 임대인이 계정을 만들어 전달할 수 있습니다.',
         steps: ['계약 메뉴에서 세입자 계약을 엽니다.', '세입자 계정 발급 탭을 누릅니다.', '세입자 계정 자동 발급을 누르면 아이디와 비밀번호가 만들어집니다.', '로그인 정보 복사로 문자·카카오톡에 붙여 전달합니다.'],
         tip: '비밀번호를 잊었다고 하면 같은 화면에서 새 비밀번호를 다시 발급합니다.',
+      },
+    ],
+  },
+  {
+    title: '다른 서비스에서 옮겨오기',
+    chapters: [
+      {
+        id: 'import', icon: FileSpreadsheet, title: '엑셀로 건물·호실·계약 가져오기',
+        summary: '쓰던 임대관리 서비스나 엑셀에서 내려받은 파일을 그대로 올려 건물·호실·계약을 한 번에 등록합니다. 양식이 달라도 괜찮습니다.',
+        steps: [
+          '대시보드에서 엑셀 가져오기를 엽니다.',
+          '엑셀(.xlsx)이나 CSV 파일을 올립니다. 위쪽에 회사명·날짜 줄이 있어도 제목 줄을 알아서 찾습니다.',
+          '열 이름(호수·임차인·월차임·만기일…)을 보고 자동으로 짝짓습니다. 틀린 열만 고치세요.',
+          '미리보기에서 금액(1,000만·55만)과 날짜를 정리해 보여 주고, 오류 줄(날짜가 거꾸로, 같은 호실·기간 중복 등)은 빼고 가져옵니다.',
+          '가져오기를 누르면 한 번에 등록됩니다. 세입자 칸이 빈 줄은 공실 호실로만 등록됩니다.',
+        ],
+        tip: '한 번에 3,000줄까지 올릴 수 있고 요금제의 건물·호실 한도는 지켜집니다. 잘못 올렸으면 24시간 안에 되돌리기로 한 번에 지울 수 있습니다. 같은 양식을 자주 쓰면 내 양식으로 저장하거나 공식 양식으로 등록을 요청하세요.',
+      },
+      {
+        id: 'import-payments', icon: Wallet, title: '엑셀로 수납 내역 가져오기',
+        summary: '계약을 등록한 뒤, 지난 달들의 입금 기록을 엑셀로 한 번에 옮겨 미납 이력과 정산을 이어 갑니다.',
+        steps: [
+          '엑셀 가져오기에서 "2. 수납 내역" 탭을 고릅니다.',
+          '한 줄에 입금 한 건(납부 월·입금일·입금액)인 표나, 한 줄에 세입자 하나·열마다 1월·2월… 금액이 있는 장부를 올립니다.',
+          '건물·호실과 납부 월로 그 달의 계약을 찾아 연결합니다.',
+          '서버에서 미리 넣어 보고 청구액보다 많은 입금 같은 문제를 줄마다 알려 줍니다. 오류 줄은 빼고 가져옵니다.',
+        ],
+        tip: '직접 입금을 기록할 때와 똑같이 처리되어 완납·일부 납부, 미납 목록, 정산, 세입자 포털에 바로 반영됩니다. 한 번에 5,000건까지 올릴 수 있습니다.',
       },
     ],
   },

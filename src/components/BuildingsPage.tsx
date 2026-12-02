@@ -96,10 +96,10 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
                   <span className="rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600">
                     호실 {buildingUnits.length}
                   </span>
-                  <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
-                    임대중 {occupied}
+                  <span className={statusBadge('active')}>
+                    임대 중 {occupied}
                   </span>
-                  <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-500">
+                  <span className={statusBadge('vacant')}>
                     공실 {buildingUnits.length - occupied}
                   </span>
                 </div>

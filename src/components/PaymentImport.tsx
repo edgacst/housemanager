@@ -117,6 +117,8 @@ export function PaymentImport({ buildings, units, contracts, onDone }: {
       const rowsToSend = good.map((row) => ({ contract_id: row.contractId as string, month: row.data.month as string, amount: row.data.amount as number, paid_at: row.data.paid_at as string, memo: row.data.memo }));
       setResult(await importPayments(rowsToSend, `${fileName} · 수납 내역`.slice(0, 120), false, good.map((row) => row.line)) as PaymentImportResult);
       setServer(null);
+      setSheets([]);
+      setFileName('');
       await onDone();
     } catch (importError) { setError(importError instanceof Error ? importError.message : '가져오지 못했습니다.'); }
     finally { setBusy(false); }

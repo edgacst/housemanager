@@ -55,7 +55,7 @@ import { PaymentModal } from '@/components/PaymentModal';
 import { DeviceNotifications } from '@/components/DeviceNotifications';
 import { Button } from '@/components/forms';
 import type { TenantView } from '@/components/TenantsPage';
-import { STATUS_HEX, STATUS_TONES, statusText, type StatusKey } from '@/lib/statusTones';
+import { STATUS_HEX, STATUS_TONES, statusBadge, statusText, type StatusKey } from '@/lib/statusTones';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
@@ -536,8 +536,8 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
               const d = daysUntil(contract.end_date, today);
               return (
                 <li key={contract.id} className="px-4 py-3 flex items-center gap-3">
-                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${d <= 7 ? 'bg-red-50' : 'bg-amber-50'}`}>
-                    <CalendarClock className={`h-5 w-5 ${d <= 7 ? 'text-red-500' : 'text-amber-500'}`} />
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${STATUS_TONES.expiring.soft}`}>
+                    <CalendarClock className={`h-5 w-5 ${statusText('expiring')}`} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-gray-900">
@@ -548,7 +548,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
                     </p>
                     <p className="text-xs text-gray-600">만료일 {formatDate(contract.end_date)}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${d <= 7 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+                  <span className={statusBadge('expiring')}>
                     {d === 0 ? '오늘 만료' : `D-${d}`}
                   </span>
                 </li>

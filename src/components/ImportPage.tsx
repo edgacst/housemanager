@@ -88,6 +88,9 @@ export function ImportPage({ buildings, units, contracts, reload, backAction }: 
     try {
       const label = `${fileName} · ${sheets[sheetIndex]?.name ?? ''}`.slice(0, 120);
       setResult(await importPortfolio(good.map((row) => toServerRow(row.data)), label, good.map((row) => row.line)));
+      // 가져온 파일은 비운다 (남겨 두면 방금 넣은 줄이 "이미 등록된 계약과 겹침"으로 보여 헷갈린다).
+      setSheets([]);
+      setFileName('');
       await Promise.all([reload(), loadBatches()]);
     } catch (importError) {
       setError(importError instanceof Error ? importError.message : '가져오지 못했습니다.');
