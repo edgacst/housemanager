@@ -1,21 +1,38 @@
 import { useEffect, useState } from 'react';
 import { BadgeCheck } from 'lucide-react';
-import { PLAN_LABELS, daysLeft, fetchOwnerPlanUsage, storageText, usageRatio, usageText, type PlanUsage } from '@/lib/accountPlan';
+import { PLAN_LABELS, daysLeft, fetchOwnerPlanUsage, storageText, usageRatio, type PlanUsage } from '@/lib/accountPlan';
 import { formatDate } from '@/lib/format';
 
-function UsageBar({ label, used, limit, unit, text }: { label: string; used: number; limit: number | null; unit: string; text?: string }) {
+/**
+ * 사용량 한 줄: 한도가 있으면 "사용 / 한도"와 막대, 한도가 없으면 사용량과 "∞ 제한 없음" 표시만 보여 준다.
+ * usedText: 사용량 표시를 직접 줄 때 (저장 공간 "312.4MB" 등)
+ */
+function UsageBar({ label, title, used, limit, unit, usedText, limitText }: {
+  label: string; title?: string; used: number; limit: number | null; unit: string; usedText?: string; limitText?: string;
+}) {
   const ratio = usageRatio(used, limit);
   const full = limit !== null && used >= limit;
   const tone = full ? 'bg-red-500' : ratio !== null && ratio >= 0.9 ? 'bg-amber-500' : 'bg-blue-600';
+  const shownUsed = usedText ?? `${used.toLocaleString('ko-KR')}${unit}`;
   return (
-    <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="text-gray-600">{label}</span>
-        <span className={`font-semibold tabular-nums ${full ? 'text-red-700' : 'text-gray-900'}`}>{limit === 0 ? '사용 불가' : text ?? usageText(used, limit, unit)}</span>
+    <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="truncate text-gray-600" title={title}>{label}</span>
+        {limit === null && (
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[0.65rem] font-bold text-emerald-700">
+            <span aria-hidden="true">∞</span> 제한 없음
+          </span>
+        )}
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${ratio === null ? (limit === null ? 100 : 0) : Math.max(ratio * 100, used > 0 ? 4 : 0)}%`, opacity: limit === null ? 0.25 : 1 }} />
-      </div>
+      <p className={`mt-1 whitespace-nowrap text-sm font-bold tabular-nums ${full ? 'text-red-700' : 'text-gray-900'}`}>
+        {limit === 0 ? '사용 불가' : shownUsed}
+        {limit !== null && limit !== 0 && <span className="font-medium text-gray-500"> / {limitText ?? `${limit.toLocaleString('ko-KR')}${unit}`}</span>}
+      </p>
+      {limit !== null && (
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-200" aria-hidden="true">
+          <div className={`h-full rounded-full ${tone}`} style={{ width: `${ratio === null ? 0 : Math.max(ratio * 100, used > 0 ? 4 : 0)}%` }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -47,12 +64,13 @@ export function PlanUsageCard({ today }: { today: string }) {
             : info.ends_at ? <>{info.trial ? '무료 체험' : '이용 기간'} {formatDate(info.ends_at)}까지{left !== null && left <= 14 && <span className="ml-1 font-semibold text-amber-700">({left}일 남음)</span>}</> : '이용 기간 제한 없음'}
         </p>
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <UsageBar label="건물" used={usage.buildings} limit={limits.buildings} unit="동" />
         <UsageBar label="호실" used={usage.units} limit={limits.units} unit="개" />
-        <UsageBar label="팀원(부계정)" used={usage.members} limit={limits.members} unit="명" />
-        <UsageBar label="저장 공간 (계약서·사진·증빙)" used={usage.storage_bytes ?? 0} unit=""
-          limit={limits.storage_gb == null ? null : limits.storage_gb * 1024 ** 3} text={storageText(usage.storage_bytes ?? 0, limits.storage_gb ?? null)} />
+        <UsageBar label="팀원" title="팀원(부계정)" used={usage.members} limit={limits.members} unit="명" />
+        <UsageBar label="저장 공간" title="계약서·수리 사진·지출 증빙·검침 사진이 차지하는 공간" used={usage.storage_bytes ?? 0} unit=""
+          limit={limits.storage_gb == null ? null : limits.storage_gb * 1024 ** 3}
+          usedText={storageText(usage.storage_bytes ?? 0, null).split(' / ')[0]} limitText={limits.storage_gb == null ? undefined : `${limits.storage_gb}GB`} />
       </div>
       {info.request && (
         <p className="mt-3 rounded-lg bg-blue-50 p-2 text-sm text-blue-900">
