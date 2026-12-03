@@ -16,9 +16,26 @@
       crossorigin
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
+    <style>
+      /* 앱 화면(관리·세입자·관리자)을 새로 열 때 프로그램이 뜨기 전부터 PageLoading과 같은 바탕·스피너를 보여 준다 (흰 화면이 번쩍이지 않게). */
+      html.boot-app, html.boot-app body { background: #f9fafb; }
+      .boot-loading { display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+      .boot-loading span { width: 32px; height: 32px; box-sizing: border-box; border: 3px solid #2563eb; border-top-color: transparent; border-radius: 9999px; animation: boot-spin 1s linear infinite; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+    </style>
+    <script>
+      (function () {
+        var path = location.pathname.replace(/\/$/, '') || '/';
+        var marketing = ['/', '/features', '/pricing', '/guide', '/notices', '/privacy', '/terms'];
+        if (marketing.indexOf(path) === -1 && path.indexOf('/rooms/') !== 0) document.documentElement.className = 'boot-app';
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-loading" role="status" aria-label="화면을 불러오는 중"><span></span></div></div>
+    <script>
+      if (document.documentElement.className !== 'boot-app') document.getElementById('root').innerHTML = '';
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
