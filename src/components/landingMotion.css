@@ -221,6 +221,8 @@
 
   .landing-notice { animation: landing-notice-in 2800ms cubic-bezier(.2,.75,.2,1) both; }
   .landing-float { animation: landing-float 5.5s ease-in-out infinite; }
+  .landing-cloud { animation: landing-cloud 8s ease-in-out infinite; }
+  .landing-word { transition: opacity 500ms ease, transform 600ms cubic-bezier(.2,.75,.2,1); }
   .landing-bar-glow { box-shadow: 0 0 14px rgb(94 234 212 / 55%); }
 
   .landing-marquee-track { animation: landing-marquee 48s linear infinite; }
@@ -295,4 +297,15 @@
 @keyframes landing-donut-spin {
   from { transform: rotate(-200deg) scale(.85); opacity: .3; }
   to { transform: rotate(-90deg) scale(1); opacity: 1; }
+}
+
+/* 제목의 바뀌는 단어: 지금 단어만 보이고, 나머지는 아래에서 대기 */
+.landing-word { opacity: 0; transform: translateY(.4em); }
+.landing-word[data-active] { opacity: 1; transform: translateY(0); }
+
+/* 자산 현황 미리보기 카드: 구름처럼 천천히 떠다닌다 */
+@keyframes landing-cloud {
+  0%, 100% { transform: translate(0, 0) rotate(-1.5deg); }
+  35% { transform: translate(6px, -12px) rotate(0deg); }
+  70% { transform: translate(-4px, -5px) rotate(-2.5deg); }
 }

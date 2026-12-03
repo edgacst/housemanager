@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import {
-  ArrowRight, BadgeCheck, BellRing, Building2, Calculator, CalendarClock, Check, CircleCheck, KeyRound, Plus,
+  ArrowRight, BadgeCheck, BellRing, Building2, Calculator, CalendarClock, Check, CircleCheck, KeyRound, Landmark, Plus,
   ReceiptText, Send, ShieldCheck, Smartphone, Store, UsersRound, Wallet, Wrench,
 } from 'lucide-react';
 import { AuthForm } from '@/components/AuthScreen';
@@ -278,6 +278,29 @@ function LiveNotice() {
   );
 }
 
+/** 제목 둘째 줄의 앞 단어: 오늘도 → 수납도 → 계약도 → 자산도 (세 글자로 맞춰 빈칸이 생기지 않게. 동작 줄이기 설정이면 '오늘도'로 고정) */
+const rotatingWords = ['오늘도', '수납도', '계약도', '자산도'] as const;
+
+function RotatingWord() {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timer = window.setInterval(() => setIndex((value) => (value + 1) % rotatingWords.length), 2400);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <>
+      <span className="sr-only">수납도 계약도 자산도</span>
+      {/* 모든 단어를 한 칸에 겹쳐 두어 가장 긴 단어 폭을 유지한다 (글자가 바뀌어도 제목이 흔들리지 않게) */}
+      <span aria-hidden="true" className="landing-words inline-grid align-bottom">
+        {rotatingWords.map((word, i) => (
+          <span key={word} data-active={i === index ? '' : undefined} className="landing-word landing-gradient-text [grid-area:1/1] text-left">{word}</span>
+        ))}
+      </span>
+    </>
+  );
+}
+
 /** 마우스를 따라 살짝 기울어지는 3D 카드 (터치 기기와 동작 줄이기 설정에서는 쓰지 않음) */
 function TiltStage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -404,7 +427,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             </p>
             <h1 id="landing-title" className="break-keep text-[clamp(2.6rem,5.8vw,5.25rem)] font-extrabold leading-[1.04] tracking-tighter">
               <span data-intro className="block [--intro-delay:90ms]">임대·자산관리,</span>
-              <span data-intro className="landing-gradient-text block pb-1 [--intro-delay:200ms]">매일 한눈에.</span>
+              <span data-intro className="block pb-1 [--intro-delay:200ms]"><RotatingWord /> <span className="landing-gradient-text">한눈에.</span></span>
             </h1>
             <p data-intro className="mt-6 max-w-[30rem] break-keep text-base leading-relaxed text-slate-100/90 [--intro-delay:300ms] sm:text-lg">
               공실과 계약, 관리비 고지서, 월세 수납과 미납 안내, 수리 요청, 부가세 자료부터 건물 시세·대출·수익률까지. 임대 운영과 자산 관리를 하우스매니저 한 화면에서 끝내세요.
@@ -429,6 +452,18 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             <TiltStage>
               <LiveNotice />
               <DashboardPreview />
+              {/* 자산 현황 미리보기: 대시보드 왼쪽에서 구름처럼 떠다닌다 */}
+              <div aria-hidden="true" className="landing-cloud pointer-events-none absolute -left-10 top-[52%] z-10 hidden w-[12.5rem] rounded-2xl border border-white/30 bg-white/90 p-3.5 text-[#10233a] shadow-[0_22px_45px_rgba(4,30,40,0.35)] backdrop-blur-md sm:block lg:-left-24">
+                <span className="flex items-center gap-2 text-xs font-bold text-[#14685f]">
+                  <span className="grid size-7 place-items-center rounded-lg bg-[#dff5ef]"><Landmark size={15} /></span> 자산 현황
+                </span>
+                <span className="mt-2 block text-[0.7rem] text-slate-500">순자산</span>
+                <span className="block text-xl font-extrabold tracking-tight">7.75억원</span>
+                <span className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-slate-200">
+                  <span className="w-[52%] bg-[#2a7de1]" /><span className="w-[34%] bg-[#f07b3f]" /><span className="w-[14%] bg-[#1fb89a]" />
+                </span>
+                <span className="mt-1.5 flex justify-between text-[0.65rem] font-semibold text-slate-600"><span>시세 15억</span><span>수익률 5.2%</span></span>
+              </div>
               <div aria-hidden="true" className="landing-float pointer-events-none absolute -bottom-5 -right-2 hidden items-center gap-2 rounded-2xl border border-white/20 bg-white/90 px-3.5 py-2.5 text-[#10233a] shadow-xl sm:flex sm:-right-6">
                 <Calculator size={17} className="text-[#14685f]" />
                 <span className="text-xs font-bold">3분기 부가세 자료 준비 완료</span>
