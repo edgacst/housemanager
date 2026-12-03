@@ -27,7 +27,18 @@ function MoneyInput({ value, onChange, placeholder = '0', label }: { value: stri
 }
 
 function errorText(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : (error as { message?: string })?.message ?? fallback;
+  const { code, message } = (error ?? {}) as { code?: string; message?: string };
+  // DB 검사 조건에 걸리면 영어 원문 대신 알아볼 수 있는 안내를 보여 준다
+  if (code === '23514') return message?.includes('building_loans') ? '대출 정보를 확인해 주세요. 만기일은 대출일 뒤여야 하고, 남은 원금은 대출 원금보다 클 수 없습니다.' : '입력한 값을 확인해 주세요.';
+  if (code === '22008' || code === '22007') return '날짜를 확인해 주세요.';
+  return error instanceof Error ? error.message : message ?? fallback;
+}
+
+/** 날짜 입력 확인: 비어 있거나 1900~2100년 안의 날짜만 받는다 (연도를 잘못 쳐 0027년 등이 되는 경우를 막는다) */
+const dateMin = '1900-01-01';
+const dateMax = '2100-12-31';
+function badDate(value: string) {
+  return value !== '' && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < dateMin || value > dateMax);
 }
 
 export function AssetEditor({ building, onClose, onSaved }: { building: Building; onClose: () => void; onSaved: () => void }) {
@@ -92,6 +103,7 @@ export function AssetEditor({ building, onClose, onSaved }: { building: Building
   const cost = toAmount(price) + toAmount(tax) + toAmount(brokerage) + toAmount(other);
 
   function saveAcquisition() {
+    if (badDate(acquiredOn)) { setError('취득일의 연도를 확인해 주세요. (1900~2100년)'); return; }
     void run(() => supabase.from('building_assets').upsert({
       building_id: building.id, acquired_on: acquiredOn || null, purchase_price: toAmount(price), acquisition_tax: toAmount(tax),
       brokerage_fee: toAmount(brokerage), other_costs: toAmount(other), memo: memo.trim().slice(0, 500), updated_at: new Date().toISOString(),
@@ -100,6 +112,7 @@ export function AssetEditor({ building, onClose, onSaved }: { building: Building
 
   async function addValuation() {
     if (!valuedOn || toAmount(valuationAmount) < 1) { setError('기준일과 금액을 입력해 주세요.'); return; }
+    if (badDate(valuedOn)) { setError('기준일의 연도를 확인해 주세요. (1900~2100년)'); return; }
     const ok = await run(() => supabase.from('building_valuations').upsert({
       building_id: building.id, kind: valuationKind, valued_on: valuedOn, amount: toAmount(valuationAmount),
     }, { onConflict: 'building_id,kind,valued_on' }), `${valuationLabels[valuationKind]}를 기록했습니다.`);
@@ -123,6 +136,8 @@ export function AssetEditor({ building, onClose, onSaved }: { building: Building
     if (!loan.lender.trim() || principal < 1) { setError('대출 기관과 대출 원금을 입력해 주세요.'); return; }
     if (balance > principal) { setError('남은 원금은 대출 원금보다 클 수 없습니다.'); return; }
     if (!Number.isFinite(rate) || rate < 0 || rate > 100) { setError('금리는 0~100 사이 숫자로 입력해 주세요. (예: 4.2)'); return; }
+    if (badDate(loan.started) || badDate(loan.matures)) { setError('대출일·만기일의 연도를 확인해 주세요. (1900~2100년)'); return; }
+    if (loan.started && loan.matures && loan.matures < loan.started) { setError('만기일은 대출일보다 뒤여야 합니다.'); return; }
     const row = { building_id: building.id, lender: loan.lender.trim().slice(0, 60), principal, balance, annual_rate: rate,
       started_on: loan.started || null, matures_on: loan.matures || null };
     const ok = await run(() => loan.id ? supabase.from('building_loans').update(row).eq('id', loan.id) : supabase.from('building_loans').insert(row),
@@ -154,7 +169,7 @@ export function AssetEditor({ building, onClose, onSaved }: { building: Building
           <section aria-labelledby="asset-acquisition" className="space-y-3">
             <h3 id="asset-acquisition" className="font-bold text-gray-900">취득 정보</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="취득일"><Input type="date" value={acquiredOn} onChange={(event) => setAcquiredOn(event.target.value)} /></Field>
+              <Field label="취득일"><Input type="date" min={dateMin} max={dateMax} value={acquiredOn} onChange={(event) => setAcquiredOn(event.target.value)} /></Field>
               <Field label="매입가"><MoneyInput label="매입가" value={price} onChange={setPrice} /></Field>
               <Field label="취득세 등 세금"><MoneyInput label="취득세 등 세금" value={tax} onChange={setTax} /></Field>
               <Field label="중개수수료"><MoneyInput label="중개수수료" value={brokerage} onChange={setBrokerage} /></Field>
@@ -175,7 +190,7 @@ export function AssetEditor({ building, onClose, onSaved }: { building: Building
                 <option value="market">시세</option>
                 <option value="official">공시가격</option>
               </Select>
-              <Input type="date" aria-label="기준일" value={valuedOn} onChange={(event) => setValuedOn(event.target.value)} />
+              <Input type="date" min={dateMin} max={dateMax} aria-label="기준일" value={valuedOn} onChange={(event) => setValuedOn(event.target.value)} />
               <MoneyInput label="금액" value={valuationAmount} onChange={setValuationAmount} />
               <Button type="button" variant="secondary" disabled={busy} onClick={() => void addValuation()} className="!px-3 !py-2.5"><Plus aria-hidden="true" className="h-4 w-4" /> 추가</Button>
             </div>
@@ -222,8 +237,8 @@ export function AssetEditor({ building, onClose, onSaved }: { building: Building
                 <Field label="연 금리"><Input inputMode="decimal" value={loan.rate} placeholder="예: 4.2" suffix="%" onChange={(event) => setLoan({ ...loan, rate: event.target.value.replace(/[^\d.,]/g, '') })} /></Field>
                 <Field label="대출 원금"><MoneyInput label="대출 원금" value={loan.principal} onChange={(value) => setLoan({ ...loan, principal: value })} /></Field>
                 <Field label="남은 원금 (비우면 원금과 같음)"><MoneyInput label="남은 원금" value={loan.balance} onChange={(value) => setLoan({ ...loan, balance: value })} /></Field>
-                <Field label="대출일"><Input type="date" value={loan.started} onChange={(event) => setLoan({ ...loan, started: event.target.value })} /></Field>
-                <Field label="만기일"><Input type="date" value={loan.matures} onChange={(event) => setLoan({ ...loan, matures: event.target.value })} /></Field>
+                <Field label="대출일"><Input type="date" min={dateMin} max={dateMax} value={loan.started} onChange={(event) => setLoan({ ...loan, started: event.target.value })} /></Field>
+                <Field label="만기일"><Input type="date" min={dateMin} max={dateMax} value={loan.matures} onChange={(event) => setLoan({ ...loan, matures: event.target.value })} /></Field>
               </div>
               <div className="flex justify-end gap-2">
                 {loan.id && <Button type="button" variant="ghost" disabled={busy} onClick={() => setLoan(emptyLoan)}>취소</Button>}
