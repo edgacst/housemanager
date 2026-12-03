@@ -30,6 +30,8 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
   const [buildingModal, setBuildingModal] = useState<Building | 'new' | 'created' | null>(null);
   const [unitModal, setUnitModal] = useState<'new' | 'created' | Unit | null>(null);
   const [viewBuilding, setViewBuilding] = useState<Building | null>(null);
+  // 방금 등록한 건물: 등록 완료 창에서 바로 호실을 추가할 수 있게 기억한다
+  const [createdBuilding, setCreatedBuilding] = useState<Building | null>(null);
   const [assetBuilding, setAssetBuilding] = useState<Building | null>(null);
   const [assetRevision, setAssetRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -100,7 +102,11 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
                   <ChevronRight className="tint-accent h-5 w-5" />
                 </div>
                 {b.address && <p className="mt-2 truncate text-xs text-gray-500">{b.address}</p>}
-                <div className="mt-3 flex gap-2">
+                {buildingUnits.length === 0 ? (
+                  <p className="mt-3 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                    호실 미등록 · 눌러서 호실을 추가하세요
+                  </p>
+                ) : <div className="mt-3 flex gap-2">
                   <span className="rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600">
                     호실 {buildingUnits.length}
                   </span>
@@ -110,7 +116,7 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
                   <span className={statusBadge('vacant')}>
                     공실 {buildingUnits.length - occupied}
                   </span>
-                </div>
+                </div>}
               </button>
               {b.address?.trim() && (
                 // 카드 버튼 안에 링크를 넣을 수 없어 카드 오른쪽 아래에 겹쳐 둔다
@@ -157,12 +163,15 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
 
       {/* 건물 등록/수정 */}
       {buildingModal === 'created' ? (
-        <AddAnotherModal item="건물" onContinue={() => setBuildingModal('new')} onClose={() => setBuildingModal(null)} />
+        <AddAnotherModal item="건물" onContinue={() => setBuildingModal('new')} onClose={() => setBuildingModal(null)}
+          note="건물만 등록하면 호실이 0개라 공실·임대 현황이 나오지 않습니다. 호실을 추가하면 공실로 표시되고, 계약을 등록하면 임대 중으로 바뀝니다."
+          primary={createdBuilding ? { label: '이 건물에 호실 추가', onClick: () => { setViewBuilding(createdBuilding); setUnitModal('new'); setBuildingModal(null); } } : undefined} />
       ) : buildingModal && (
         <BuildingForm
           existing={buildingModal === 'new' ? null : buildingModal}
           onClose={() => setBuildingModal(null)}
-          onSaved={async () => {
+          onSaved={async (saved) => {
+            setCreatedBuilding(saved ?? null);
             setBuildingModal(buildingModal === 'new' ? 'created' : null);
             await reload();
           }}
@@ -190,13 +199,17 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
   );
 }
 
-function AddAnotherModal({ item, onContinue, onClose }: { item: '건물' | '호실'; onContinue: () => void; onClose: () => void }) {
+function AddAnotherModal({ item, onContinue, onClose, note, primary }: {
+  item: '건물' | '호실'; onContinue: () => void; onClose: () => void; note?: string; primary?: { label: string; onClick: () => void };
+}) {
   return (
     <Modal open title={`${item} 등록 완료`} onClose={onClose}>
+      {note && <p className="mb-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{note}</p>}
+      {primary && <Button className="mb-3 w-full" autoFocus onClick={primary.onClick}><Plus className="h-4 w-4" /> {primary.label}</Button>}
       <p className="text-sm text-gray-700">{item}을 더 추가할까요?</p>
       <div className="mt-5 flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={onClose}>아니오</Button>
-        <Button className="flex-1" autoFocus onClick={onContinue}>예</Button>
+        <Button variant={primary ? 'secondary' : 'primary'} className="flex-1" autoFocus={!primary} onClick={onContinue}>예</Button>
       </div>
     </Modal>
   );
@@ -254,7 +267,7 @@ function BuildingDetail({
       </div>
 
       {units.length === 0 ? (
-        <p className="py-6 text-center text-sm text-gray-400">등록된 호실이 없습니다</p>
+        <p className="py-6 text-center text-sm text-gray-500">등록된 호실이 없습니다. <strong>호실 추가</strong>를 누르면 공실로 표시되고, 계약을 등록하면 임대 중으로 바뀝니다.</p>
       ) : (
         <ul className="space-y-2">
           {units.map((u) => {
@@ -306,7 +319,7 @@ function BuildingForm({
 }: {
   existing: Building | null;
   onClose: () => void;
-  onSaved: () => Promise<void>;
+  onSaved: (saved?: Building) => Promise<void>;
 }) {
   const [name, setName] = useState(existing?.name ?? '');
   const [address, setAddress] = useState(existing?.address ?? '');
@@ -356,15 +369,15 @@ function BuildingForm({
       land_area: land, total_floor_area: floor, structure: structure ?? '', floors_above: above, floors_below: below,
       approved_on: approvedOn || null, parking_spaces: spaces, has_elevator: elevator, business_number: business ?? '',
     };
-    const { error: err } = existing
-      ? await supabase.from('buildings').update(values).eq('id', existing.id)
-      : await supabase.from('buildings').insert(values);
+    const { data: saved, error: err } = existing
+      ? await supabase.from('buildings').update(values).eq('id', existing.id).select().single()
+      : await supabase.from('buildings').insert(values).select().single();
     setBusy(false);
     if (err) {
       setError(err.message);
       return;
     }
-    await onSaved();
+    await onSaved((saved as Building | null) ?? undefined);
   }
 
   return (
