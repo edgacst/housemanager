@@ -400,14 +400,14 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
           <div className="min-w-0">
             <p data-intro className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/[.06] px-3.5 py-1.5 text-sm font-semibold text-[#b1ebd9] backdrop-blur">
               <span aria-hidden="true" className="landing-live-dot size-2 rounded-full bg-[#5eead4]" />
-              임대인과 건물 관리업체를 위한 임대관리 SaaS
+              임대인과 건물 관리업체를 위한 임대·자산관리 SaaS
             </p>
             <h1 id="landing-title" className="break-keep text-[clamp(2.6rem,5.8vw,5.25rem)] font-extrabold leading-[1.04] tracking-tighter">
-              <span data-intro className="block [--intro-delay:90ms]">건물·임대관리,</span>
+              <span data-intro className="block [--intro-delay:90ms]">임대·자산관리,</span>
               <span data-intro className="landing-gradient-text block pb-1 [--intro-delay:200ms]">매일 한눈에.</span>
             </h1>
             <p data-intro className="mt-6 max-w-[30rem] break-keep text-base leading-relaxed text-slate-100/90 [--intro-delay:300ms] sm:text-lg">
-              공실과 계약, 관리비 고지서, 월세 수납과 미납 안내, 수리 요청부터 부가세 자료까지. 건물별 운영을 하우스매니저 한 화면에서 끝내세요.
+              공실과 계약, 관리비 고지서, 월세 수납과 미납 안내, 수리 요청, 부가세 자료부터 건물 시세·대출·수익률까지. 임대 운영과 자산 관리를 하우스매니저 한 화면에서 끝내세요.
             </p>
             <div data-intro className="mt-9 flex flex-wrap gap-3 [--intro-delay:400ms]">
               {!signedIn && (
