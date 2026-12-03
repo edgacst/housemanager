@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, ChevronRight, DoorOpen, Plus, Trash2 } from 'lucide-react';
+import { Building2, ChevronRight, DoorOpen, MapPin, Plus, Trash2 } from 'lucide-react';
 import { Modal } from '@/components/Modal';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { buildingTypeLabel, BUILDING_TYPES, type Building, type BuildingType, type Unit } from '@/lib/types';
@@ -12,6 +12,7 @@ import { statusBadge, statusText } from '@/lib/statusTones';
 import { ContractLink } from '@/components/ContractLink';
 import { AssetEditor } from '@/components/AssetEditor';
 import { BuildingAssetCard } from '@/components/BuildingAssetCard';
+import { MapLinks, naverMapUrl } from '@/components/MapLinks';
 import type { Contract } from '@/lib/types';
 
 interface BuildingsPageProps {
@@ -78,11 +79,11 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
             const buildingUnits = units.filter((u) => u.building_id === b.id);
             const occupied = buildingUnits.filter((u) => activeContractByUnit.has(u.id)).length;
             return (
+              <div key={b.id} className="relative">
               <button
-                key={b.id}
                 onClick={() => { setDeleteError(null); setViewBuilding(b); }}
                 data-tone="blue"
-                className="tinted-card rounded-2xl p-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-blue-600"
+                className="tinted-card w-full rounded-2xl p-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-blue-600"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -109,6 +110,14 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
                   </span>
                 </div>
               </button>
+              {b.address?.trim() && (
+                // 카드 버튼 안에 링크를 넣을 수 없어 카드 오른쪽 아래에 겹쳐 둔다
+                <a href={naverMapUrl(b.address)} target="_blank" rel="noopener noreferrer"
+                  className="absolute bottom-4 right-4 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-gray-700 shadow-sm ring-1 ring-gray-200 transition hover:text-blue-700 hover:ring-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-green-600" /> 지도<span className="sr-only">에서 {b.name} 위치 보기 (새 탭)</span>
+                </a>
+              )}
+              </div>
             );
           })}
         </div>
@@ -226,7 +235,7 @@ function BuildingDetail({
     <div className="space-y-4">
       <div className="rounded-xl bg-gray-50 p-4 text-sm">
         <p className="text-gray-600">{buildingTypeLabel(building.building_type)}</p>
-        {building.address && <p className="mt-1 text-gray-600">{building.address}</p>}
+        {building.address && <><p className="mt-1 text-gray-600">{building.address}</p><MapLinks address={building.address} /></>}
         {building.memo && <p className="mt-1 text-gray-400">{building.memo}</p>}
         <BuildingDetails building={building} />
       </div>
