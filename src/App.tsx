@@ -11,6 +11,7 @@ import { GuidePage } from '@/components/GuidePage';
 import { RoomListingPage } from '@/components/RoomListingPage';
 import { ScrollTopButton } from '@/components/ScrollTopButton';
 import { NoticesPage } from '@/components/NoticesPage';
+import { ReferenceSitesPage } from '@/components/ReferenceSitesPage';
 import { LegalPage } from '@/components/LegalPage';
 import { MarketingLayout, type MarketingPage } from '@/components/MarketingLayout';
 import { SiteAdminDashboard } from '@/components/SiteAdminDashboard';
@@ -28,6 +29,7 @@ const marketingPages: Partial<Record<string, MarketingPage>> = {
   '/pricing': 'pricing',
   '/guide': 'guide',
   '/notices': 'notices',
+  '/links': 'links',
   '/privacy': 'privacy',
   '/terms': 'terms',
 };
@@ -114,6 +116,7 @@ function MarketingSite({ signedIn }: { signedIn: boolean }) {
       {page === 'pricing' && <PricingPage signedIn={signedIn} />}
       {page === 'guide' && <GuidePage signedIn={signedIn} />}
       {page === 'notices' && <NoticesPage key={url.search} />}
+      {page === 'links' && <ReferenceSitesPage />}
       {(page === 'privacy' || page === 'terms') && <LegalPage kind={page} />}
     </MarketingLayout>
   );
