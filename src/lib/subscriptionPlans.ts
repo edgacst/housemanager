@@ -1,4 +1,11 @@
-import { Building2, ChartNoAxesCombined, Network } from 'lucide-react';
+import { Building2, ChartNoAxesCombined, House, Network } from 'lucide-react';
+
+/** 무료 플랜: 건물과 계약 화면만. DB의 account_plan() 'free'와 같은 한도여야 한다. */
+export const freeBenefits = [
+  '건물·호실 등록과 공실 확인',
+  '임차인·임대차계약 등록, 갱신',
+  '계약서 파일 보관 (100MB까지)',
+] as const;
 
 /** 스타터에 들어 있는 기본 기능 */
 const starterBenefits = [
@@ -33,12 +40,23 @@ export const proOnlyBenefits = [
 
 export const subscriptionPlans = [
   {
+    id: 'free',
+    name: '무료',
+    tone: 'slate',
+    icon: House,
+    audience: '건물 몇 채의 계약을 정리해 두려는 임대인',
+    capacity: { buildings: 3, units: 3, members: 0, storageMb: 100 },
+    price: '0원',
+    includes: '건물·계약 관리만 (수납·고지서·세입자 포털 제외)',
+    benefits: freeBenefits,
+  },
+  {
     id: 'starter',
     name: '스타터',
     tone: 'sky',
     icon: Building2,
     audience: '계약과 수납을 직접 챙기는 개인 임대인',
-    capacity: { buildings: 10, units: 100, members: 5, storageGb: 1 },
+    capacity: { buildings: 10, units: 100, members: 5, storageMb: 1024 },
     price: '월 22,000원',
     priceDetail: '부가세 포함',
     /** 회원가입하면 3개월 무료로 시작한다 */
@@ -53,7 +71,7 @@ export const subscriptionPlans = [
     tone: 'teal',
     icon: ChartNoAxesCombined,
     audience: '안내와 세무 자료까지 자동화하려는 임대사업자',
-    capacity: { buildings: 20, units: 400, members: 10, storageGb: 10 },
+    capacity: { buildings: 20, units: 400, members: 10, storageMb: 10240 },
     price: '월 55,000원',
     priceDetail: '부가세 포함',
     includes: '전체 기능 + 미납·납부일 자동 안내, 부가세 자료',
@@ -80,5 +98,10 @@ export type PaidSubscriptionPlan = Extract<(typeof subscriptionPlans)[number], {
 export function formatPlanCapacity(capacity: (typeof subscriptionPlans)[number]['capacity']) {
   if (!capacity) return '건물·호실·팀원·저장 공간 협의';
   const members = capacity.members > 0 ? ` · 팀원 ${capacity.members}명` : '';
-  return `건물 ${capacity.buildings.toLocaleString('ko-KR')}동 · 호실 ${capacity.units.toLocaleString('ko-KR')}개${members} · 저장 공간 ${capacity.storageGb}GB`;
+  return `건물 ${capacity.buildings.toLocaleString('ko-KR')}동 · 호실 ${capacity.units.toLocaleString('ko-KR')}개${members} · 저장 공간 ${formatStorageMb(capacity.storageMb)}`;
+}
+
+/** 100 → "100MB", 1024 → "1GB" */
+export function formatStorageMb(mb: number) {
+  return mb % 1024 === 0 ? `${(mb / 1024).toLocaleString('ko-KR')}GB` : `${mb.toLocaleString('ko-KR')}MB`;
 }

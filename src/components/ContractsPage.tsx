@@ -13,6 +13,7 @@ import { uploadContractFile } from '@/lib/contractFiles';
 import { supabase } from '@/lib/supabase';
 import type { Building, Contract, Unit } from '@/lib/types';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { useFreePlan } from '@/lib/planAccess';
 import { contractPhaseKey, statusBadge } from '@/lib/statusTones';
 import { splitVat } from '@/lib/vatReport';
 
@@ -35,6 +36,8 @@ const phaseLabels = {
 };
 
 export function ContractsPage({ contracts, units, buildings, today, reload, detailId, onDetailClose }: ContractsPageProps) {
+  // 무료 플랜: 세입자 계정·수리 요청·입주퇴거 정산 없이 계약 정보와 계약서 파일만
+  const free = useFreePlan();
   const canManage = useTeamAccess().can('manage');
   const [modal, setModal] = useState<Contract | 'new' | null>(null);
   const [viewId, setViewId] = useState<string | null>(detailId ?? null);
@@ -199,7 +202,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload, deta
       {/* 계약 상세 */}
       <Modal open={!!view} title="계약 상세" onClose={() => { if (!savingAttachment) showDetail(null); }}>
         {view && terms && (
-          <ContractDetailTabs key={view.id} account={<ContractPortalSection contractId={view.id} section="account" tenantName={view.tenant_name} readOnly={!canManage} />} summary={(
+          <ContractDetailTabs key={view.id} account={free ? null : <ContractPortalSection contractId={view.id} section="account" tenantName={view.tenant_name} readOnly={!canManage} />} summary={(
             <div data-tone="indigo" className="tinted-card rounded-xl p-4">
               <p className="text-base font-bold text-blue-900">{view.tenant_name}</p>
               <p className="mt-0.5 text-xs text-blue-700">
@@ -242,6 +245,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload, deta
             <RenewalHistory contract={view} today={today} disabled={detailBusy || !canManage} onRenew={() => { setRenewing(view); showDetail(null); }} />
             {view.memo && <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">{view.memo}</p>}
             <div key={view.id} className="space-y-2">
+              {!free && <>
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-gray-900">세입자 수리 요청</summary>
                 <div className="mt-3"><ContractPortalSection contractId={view.id} section="repairs" readOnly={!canManage} /></div>
@@ -256,6 +260,7 @@ export function ContractsPage({ contracts, units, buildings, today, reload, deta
                   </fieldset>
                 </div>
               </details>
+              </>}
               <details className="rounded-xl border border-gray-200 p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-gray-900">계약서 파일</summary>
                 <div className="mt-3">
@@ -345,7 +350,7 @@ function ContractDetailTabs({ account, summary, children }: { account: ReactNode
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="계약 상세 메뉴" className="grid grid-cols-2 gap-2">
+      {account !== null && <div role="tablist" aria-label="계약 상세 메뉴" className="grid grid-cols-2 gap-2">
         {detailTabs.map(({ id: name, label, icon: Icon }) => (
           <button
             key={name}
@@ -364,7 +369,7 @@ function ContractDetailTabs({ account, summary, children }: { account: ReactNode
             <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />{label}
           </button>
         ))}
-      </div>
+      </div>}
       {summary}
       <div id={`${id}-details-panel`} role="tabpanel" aria-labelledby={`${id}-details-tab`} tabIndex={0} hidden={tab !== 'details'} className="space-y-4">
         {children}

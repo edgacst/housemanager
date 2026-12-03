@@ -1,5 +1,5 @@
 import { BadgeCheck } from 'lucide-react';
-import { PLAN_LABELS, daysLeft, storageText, usageRatio, type PlanUsage } from '@/lib/accountPlan';
+import { PLAN_LABELS, daysLeft, storageLimitMb, storageText, usageRatio, type PlanUsage } from '@/lib/accountPlan';
 import { formatDate } from '@/lib/format';
 
 /**
@@ -41,6 +41,7 @@ export function PlanUsageCard({ today, info }: { today: string; info: PlanUsage 
   if (!info) return null;
   const left = daysLeft(info.ends_at, today);
   const { limits, usage } = info;
+  const storageMb = storageLimitMb(limits);
   const atLimit = (limits.buildings !== null && usage.buildings >= limits.buildings) || (limits.units !== null && usage.units >= limits.units);
 
   return (
@@ -50,7 +51,8 @@ export function PlanUsageCard({ today, info }: { today: string; info: PlanUsage 
           <BadgeCheck className="h-5 w-5 text-blue-600" aria-hidden="true" /> {info.operator ? '운영자 계정 · 요금제 제한 없음' : <>현재 요금제: {PLAN_LABELS[info.plan]}{info.trial && ' (3개월 무료 체험)'}</>}
         </h2>
         <p className="text-xs text-gray-600">
-          {info.operator ? '사이트 운영자 계정은 건물·호실·팀원 수와 이용 기간 제한이 없습니다.' : info.expired
+          {info.operator ? '사이트 운영자 계정은 건물·호실·팀원 수와 이용 기간 제한이 없습니다.' : info.plan === 'free'
+            ? '이용 기간 제한 없음' : info.expired
             ? <span className="font-semibold text-red-700">{info.trial ? '무료 체험' : '이용'} 기간이 {formatDate(info.ends_at ?? '')}에 끝났습니다.</span>
             : info.ends_at ? <>{info.trial ? '무료 체험' : '이용 기간'} {formatDate(info.ends_at)}까지{left !== null && left <= 14 && <span className="ml-1 font-semibold text-amber-700">({left}일 남음)</span>}</> : '이용 기간 제한 없음'}
         </p>
@@ -60,15 +62,21 @@ export function PlanUsageCard({ today, info }: { today: string; info: PlanUsage 
         <UsageBar label="호실" used={usage.units} limit={limits.units} unit="개" />
         <UsageBar label="팀원" title="팀원(부계정)" used={usage.members} limit={limits.members} unit="명" />
         <UsageBar label="저장 공간" title="계약서·수리 사진·지출 증빙·검침 사진이 차지하는 공간" used={usage.storage_bytes ?? 0} unit=""
-          limit={limits.storage_gb == null ? null : limits.storage_gb * 1024 ** 3}
-          usedText={storageText(usage.storage_bytes ?? 0, null).split(' / ')[0]} limitText={limits.storage_gb == null ? undefined : `${limits.storage_gb}GB`} />
+          limit={storageMb == null ? null : storageMb * 1024 ** 2}
+          usedText={storageText(usage.storage_bytes ?? 0, null).split(' / ')[0]} limitText={storageMb == null ? undefined : storageText(0, storageMb).split(' / ')[1]} />
       </div>
       {info.request && (
         <p className="mt-3 rounded-lg bg-blue-50 p-2 text-sm text-blue-900">
           {PLAN_LABELS[info.request.plan]} 구독 신청이 접수되었습니다 ({formatDate(info.request.created_at.slice(0, 10))}). 담당자가 결제 방법을 안내드리고, 결제가 확인되면 요금제가 적용됩니다.
         </p>
       )}
-      {info.request ? null : info.expired ? (
+      {info.request ? null : info.plan === 'free' ? (
+        <p className={`mt-3 rounded-lg p-2 text-sm ${info.lapsed ? 'bg-amber-50 text-amber-900' : 'bg-blue-50 text-blue-900'}`}>
+          {info.lapsed && <><strong>{info.lapsed_trial ? '무료 체험' : '이용 기간'}이 {formatDate(info.lapsed_on ?? '')}에 끝나 무료 플랜으로 바뀌었습니다.</strong> 등록한 자료는 모두 그대로 있습니다. </>}
+          무료 플랜은 건물·계약 화면만 쓸 수 있습니다. 수납·관리비 고지서·세입자 포털·정산 등 모든 기능은{' '}
+          <a href="/pricing" className="font-semibold underline">스타터 이상 요금제</a>에서 이용할 수 있습니다.
+        </p>
+      ) : info.expired ? (
         <p className="mt-3 rounded-lg bg-red-50 p-2 text-sm text-red-900">
           등록된 자료 조회와 수납 기록은 계속할 수 있지만, 새 건물·호실·팀원은 추가할 수 없습니다.
           계속 이용하려면 <a href="/pricing" className="font-semibold underline">요금제 안내</a>에서 구독을 신청해 주세요.

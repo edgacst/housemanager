@@ -1,8 +1,6 @@
 import { MapPin } from 'lucide-react';
+import { kakaoMapUrl, naverMapUrl } from '@/lib/mapLinks';
 
-/** 주소로 지도 앱 검색 화면을 연다 (API 키 없이 새 탭에서 열림) */
-export const naverMapUrl = (address: string) => `https://map.naver.com/p/search/${encodeURIComponent(address.trim())}`;
-export const kakaoMapUrl = (address: string) => `https://map.kakao.com/link/search/${encodeURIComponent(address.trim())}`;
 
 const linkClass = 'inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 transition hover:border-blue-300 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
 

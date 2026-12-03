@@ -33,6 +33,8 @@ import {
 import { TeamAccessContext } from '@/lib/teamAccess';
 import { PageLoading } from '@/components/PageLoading';
 import { OpenContractProvider } from '@/lib/contractDetail';
+import { FREE_PLAN_TABS, FreePlanContext } from '@/lib/planAccess';
+import { fetchOwnerPlanUsage } from '@/lib/accountPlan';
 
 type Tab = 'dashboard' | DashboardDestination;
 
@@ -206,6 +208,15 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   const [openContractId, setOpenContractId] = useState<string | null>(null);
   const closeContractDetail = useCallback(() => setOpenContractId(null), []);
   const stats = useDashboardData(contracts, payments, today);
+  // 무료 플랜이면 건물·계약 화면만 (undefined = 확인 중: 자동 청구 생성을 미룬다)
+  const [freePlan, setFreePlan] = useState<boolean>();
+  useEffect(() => {
+    let active = true;
+    fetchOwnerPlanUsage().then((plan) => { if (active) setFreePlan(plan.plan === 'free'); }, () => { if (active) setFreePlan(false); });
+    return () => { active = false; };
+  }, []);
+  const tabs = freePlan ? TABS.filter(({ key }) => FREE_PLAN_TABS.has(key)) : TABS;
+  const tabAllowed = !freePlan || FREE_PLAN_TABS.has(tab);
 
   function navigate(nextTab: Tab) {
     if (nextTab === tab) return;
@@ -231,7 +242,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   // 로그인 후 데이터가 로드되면, 이번 달 분 누락된 납부 기록을 자동 생성 (중복 없음)
   const autoGenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!canRecord || loading || error || autoGenRef.current === ym) return;
+    if (!canRecord || freePlan !== false || loading || error || autoGenRef.current === ym) return;
     if (missingPaymentContracts(contracts, payments, ym).length === 0) return;
     autoGenRef.current = ym;
     let cancelled = false;
@@ -243,19 +254,19 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
         if (autoGenRef.current === ym) autoGenRef.current = null;
       });
     return () => { cancelled = true; };
-  }, [canRecord, loading, error, contracts, payments, reload, ym]);
+  }, [canRecord, freePlan, loading, error, contracts, payments, reload, ym]);
 
   // 앱을 열지 않았던 지난달의 누락 기록은 로그인 후 한 번 서버에서 채운다.
   const pastFillRef = useRef(false);
   useEffect(() => {
-    if (!canRecord || loading || error || pastFillRef.current) return;
+    if (!canRecord || freePlan !== false || loading || error || pastFillRef.current) return;
     pastFillRef.current = true;
     fillMissingPastMonths()
       .then((filled) => { if (filled > 0) return reload(false); })
       .catch(() => { pastFillRef.current = false; });
-  }, [canRecord, loading, error, reload]);
+  }, [canRecord, freePlan, loading, error, reload]);
 
-  const badges: Partial<Record<Tab, number>> = {
+  const badges: Partial<Record<Tab, number>> = freePlan ? {} : {
     unpaid: stats.unpaidCount,
     expiring: stats.expiring.length,
   };
@@ -296,7 +307,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
             <span className="whitespace-nowrap text-lg font-bold text-gray-900">하우스매니저</span>
           </a>
           <nav className="flex items-center gap-1">
-            {TABS.map(({ key, label, icon: Icon }) => (
+            {tabs.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 onClick={() => navigate(key)}
@@ -334,8 +345,10 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
 
       {team.is_member && <div className="sm:hidden"><TeamMemberBar team={team} /></div>}
 
+      <FreePlanContext.Provider value={freePlan === true}>
       <OpenContractProvider value={setOpenContractId}>
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+        {!tabAllowed ? <PaidFeatureNotice backAction={dashboardBack} /> : <>
         {tab === 'dashboard' && (
           <Dashboard
             buildings={buildings}
@@ -387,17 +400,19 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
         {tab === 'operations' && (
           <OperationsPage buildings={buildings} units={units} contracts={contracts} payments={payments} today={today} reload={() => reload(false)} />
         )}
+        </>}
       </main>
       </OpenContractProvider>
       {openContractId && (
         <ContractsPage key={openContractId} contracts={contracts} units={units} buildings={buildings} today={today} reload={reload}
           detailId={openContractId} onDetailClose={closeContractDetail} />
       )}
+      </FreePlanContext.Provider>
 
       {/* 모바일 하단 탭 */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white sm:hidden">
-        <div className="grid grid-cols-6">
-          {TABS.map(({ key, label, icon: Icon }) => (
+        <div className={`grid ${tabs.length === 6 ? 'grid-cols-6' : 'grid-cols-3'}`}>
+          {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               onClick={() => navigate(key)}
@@ -417,6 +432,22 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
           ))}
         </div>
       </nav>
+    </div>
+  );
+}
+
+/** 무료 플랜에서 스타터 이상 기능을 열었을 때 */
+function PaidFeatureNotice({ backAction }: { backAction: ReactNode }) {
+  return (
+    <div className="space-y-4">
+      {backAction}
+      <section data-tone="blue" className="tinted-card rounded-2xl p-6 text-center shadow-sm">
+        <h1 className="text-lg font-bold text-gray-900">스타터 이상 요금제에서 쓸 수 있는 기능입니다</h1>
+        <p className="mx-auto mt-2 max-w-md break-keep text-sm leading-relaxed text-gray-700">
+          무료 플랜에서는 건물·호실과 임차인·계약 화면을 쓸 수 있습니다. 수납·미납, 관리비 고지서, 세입자 포털, 정산·보고서, 자산 관리 등은 구독하면 바로 열립니다. 등록한 자료는 그대로 남아 있습니다.
+        </p>
+        <a href="/pricing" className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">요금제 보기</a>
+      </section>
     </div>
   );
 }

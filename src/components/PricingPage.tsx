@@ -29,7 +29,7 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
         <div className={`${container} py-11 sm:py-14`}>
           <h1 className="break-keep text-4xl font-extrabold tracking-tight sm:text-5xl">하우스매니저 요금제</h1>
           <p className="mt-4 max-w-xl break-keep text-base leading-relaxed text-slate-100 sm:text-lg">
-            관리할 건물과 호실 수, 필요한 업무 기능에 맞춰 세 가지 플랜을 비교하세요.
+            무료로 건물·계약 관리를 시작하고, 필요한 업무 기능에 맞춰 플랜을 비교하세요.
           </p>
           <a href="#plan-comparison" className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/30 bg-white/5 px-3.5 text-sm font-bold text-white hover:bg-white/15">
             기능 비교 보기 <ArrowDown size={16} aria-hidden="true" />
@@ -38,7 +38,7 @@ export function PricingPage({ signedIn }: { signedIn: boolean }) {
       </div>
 
       <section aria-label="구독 요금제 비교" className={`${container} py-10 sm:py-12 lg:py-14`}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {subscriptionPlans.map((plan) => {
             const { id, name, tone, icon: Icon, audience, capacity, price, benefits } = plan;
             return (

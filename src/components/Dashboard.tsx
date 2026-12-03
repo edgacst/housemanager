@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { fetchAssetRecords, formatWonShort, portfolioTotals, summarizeBuilding, type AssetRecords } from '@/lib/assets';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { useFreePlan } from '@/lib/planAccess';
 import { DonutChart, type DonutSegment } from '@/components/DonutChart';
 import { DONUT_COLORS } from '@/lib/chartColors';
 import { fetchUnreadMessages } from '@/lib/messages';
@@ -79,6 +80,8 @@ interface DashboardProps {
 export function Dashboard({ buildings, contracts, payments, units, today, siteAdmin, reload, onNavigate }: DashboardProps) {
   const stats = useDashboardData(contracts, payments, today);
   const { isOwner, can, canCompanyWide } = useTeamAccess();
+  // 무료 플랜: 건물·임차인·계약 카드만 보여 준다
+  const free = useFreePlan();
   const portfolio = useMemo(() => summarizePortfolio(units, contracts, today), [units, contracts, today]);
   const monthlyLeases = useMemo(() => currentMonthlyLeases(contracts, today), [contracts, today]);
   const monthlyTenantCount = useMemo(() => groupTenants(monthlyLeases, today).length, [monthlyLeases, today]);
@@ -177,6 +180,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         <div className="flex flex-wrap gap-2">
           {siteAdmin && <a href="/admin" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700"><ShieldCheck size={16} aria-hidden="true" /> 사이트 운영 관리자</a>}
           <a href="/notices" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Megaphone size={16} aria-hidden="true" /> 공지사항</a>
+          {!free && <>
           <DeviceNotifications onOpen={(kind) => { const target = ownerNoticeTarget[kind]; if (target) onNavigate(target); }} opensSomewhere={(kind) => Boolean(ownerNoticeTarget[kind])} />
           <Button type="button" variant="secondary" onClick={() => onNavigate('reminders')}><Send aria-hidden="true" className="h-4 w-4" /> 미납 자동 안내</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
@@ -190,13 +194,14 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
           {(canCompanyWide('manage') || canCompanyWide('payments')) && <Button type="button" variant="secondary" onClick={() => onNavigate('import')}><FileSpreadsheet aria-hidden="true" className="h-4 w-4" /> 엑셀 가져오기</Button>}
           {isOwner && <Button type="button" variant="secondary" onClick={() => onNavigate('team')}><UsersRound aria-hidden="true" className="h-4 w-4" /> 팀원 관리</Button>}
+          </>}
         </div>
       </div>
 
       {!ready ? (
         <PageLoading label="대시보드를 불러오는 중" overlay />
       ) : <>
-      {remindersOn === false && <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />}
+      {remindersOn === false && !free && <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />}
       <PlanUsageCard today={today} info={planUsage} />
 
       <section aria-label="임대 운영 현황" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
@@ -267,7 +272,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '관리비 합계', value: formatKRW(jeonseLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).maintenance_fee, 0)) },
           ]}
         />
-        <SummaryCard
+        {!free && <SummaryCard
           title="입금 내역"
           valueLabel="이번 달"
           value={receipts ? `${receipts.length.toLocaleString('ko-KR')}건` : '—'}
@@ -283,8 +288,8 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '완납 청구', value: paidBills == null ? '—' : `${paidBills.toLocaleString('ko-KR')}건` },
             { label: '일부 납부 청구', value: partialBills == null ? '—' : `${partialBills.toLocaleString('ko-KR')}건` },
           ]}
-        />
-        <SummaryCard
+        />}
+        {!free && <SummaryCard
           title="미납 내역"
           valueLabel="이번 달"
           value={`${stats.unpaidCount.toLocaleString('ko-KR')}건`}
@@ -300,7 +305,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '전액 미납', value: `${(stats.unpaidCount - stats.partialUnpaidCount).toLocaleString('ko-KR')}건`, tone: statusText('unpaid') },
             { label: '일부 납부', value: `${stats.partialUnpaidCount.toLocaleString('ko-KR')}건`, tone: statusText('partial') },
           ]}
-        />
+        />}
         <SummaryCard
           title="계약"
           value={`${contracts.length.toLocaleString('ko-KR')}건`}
@@ -318,7 +323,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '만료·종료', value: `${(portfolio.contractsByPhase.expired + portfolio.contractsByPhase.terminated).toLocaleString('ko-KR')}건`, tone: statusText('ended') },
           ]}
         />
-        <SummaryCard
+        {!free && <SummaryCard
           title="이번 달 정산"
           valueLabel="순수익"
           value={net === null ? '—' : formatKRW(net)}
@@ -335,8 +340,8 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '지출 합계', value: totalExpenses === null ? (expenses === null ? '조회 실패' : '불러오는 중') : formatKRW(totalExpenses) },
             { label: '지출 기록', value: expenses ? `${expenses.length.toLocaleString('ko-KR')}건` : '—' },
           ]}
-        />
-        <SummaryCard
+        />}
+        {!free && <SummaryCard
           title="지출 내역"
           valueLabel="이번 달"
           value={totalExpenses === null ? '—' : formatKRW(totalExpenses)}
@@ -352,8 +357,8 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '수리비', value: repairExpenses === undefined ? '—' : formatKRW(repairExpenses) },
             { label: '그 밖의 지출', value: totalExpenses === null || repairExpenses === undefined ? '—' : formatKRW(totalExpenses - repairExpenses) },
           ]}
-        />
-        <SummaryCard
+        />}
+        {!free && <SummaryCard
           title="수리 내역"
           valueLabel="미완료"
           value={formatCount(repairCounts && repairCounts.submitted + repairCounts.in_progress)}
@@ -370,14 +375,15 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '처리 중', value: formatCount(repairCounts?.in_progress), tone: statusText('repair_in_progress') },
             { label: '누적 완료', value: formatCount(repairCounts?.completed), tone: statusText('repair_completed') },
           ]}
-        />
-        {isOwner && assetTotals && (assetTotals.withInfo > 0 ? (
+        />}
+        {isOwner && !free && assetTotals && (assetTotals.withInfo > 0 ? (
           <SummaryCard
             title="자산 현황"
             valueLabel="순자산"
             value={formatWonShort(assetTotals.netAssets)}
             icon={Landmark}
             tone="teal"
+            className={floatingCard}
             onClick={() => onNavigate('assets')}
             chart={{ center: formatWonShort(assetTotals.value), centerLabel: '자산가치', segments: [
               { row: '순자산', value: Math.max(assetTotals.netAssets, 0), text: formatWonShort(assetTotals.netAssets) },
@@ -397,6 +403,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             valueTone="text-gray-500"
             icon={Landmark}
             tone="teal"
+            className={floatingCard}
             onClick={() => onNavigate('assets')}
             rows={[
               { label: '매입가·시세·대출', value: '입력하기', tone: 'text-teal-800' },
@@ -406,6 +413,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         ))}
       </section>
 
+      {!free && <>
       {/* 수납 요약 카드 */}
       <section aria-labelledby="collection-summary-heading">
         <h2 id="collection-summary-heading" className="mb-2.5 text-base font-bold text-gray-900">{ym.replace('-', '년 ')}월분 수납 현황</h2>
@@ -470,15 +478,16 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         </div>
       </section>
 
+      </>}
       {/* 빠른 액션 */}
       <div className="grid grid-cols-2 gap-3">
-        <button
+        {!free && <button
           onClick={() => onNavigate('unpaid')}
           className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
         >
           <Receipt className="h-4 w-4" />
           미납 목록 보기
-        </button>
+        </button>}
         <button
           onClick={() => onNavigate('contracts')}
           className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-blue-700 border border-blue-200 hover:bg-blue-50 transition-colors"
@@ -488,6 +497,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         </button>
       </div>
 
+      {!free && <>
       {/* 이번 달 납부 기록 자동 생성 */}
       {(missingCount > 0 || genMessage) && (
         <div data-tone="indigo" className="tinted-card rounded-2xl p-4 shadow-sm">
@@ -617,6 +627,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         )}
       </div>
       </>}
+      </>}
 
       {payTarget && (
         <PaymentModal
@@ -632,7 +643,11 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   );
 }
 
+/** 자산 현황 카드: 마지막 줄 오른쪽 빈자리에서 구름처럼 천천히 떠다닌다 */
+const floatingCard = 'col-start-2 md:col-start-4 lg:col-start-5 cloud-float';
+
 interface SummaryCardProps {
+  className?: string;
   title: string;
   value: string;
   valueLabel?: string;
@@ -669,7 +684,7 @@ function formatCount(count: number | undefined) {
   return count === undefined ? '—' : `${count.toLocaleString('ko-KR')}건`;
 }
 
-function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', icon: Icon, tone, rows, chart, onClick }: SummaryCardProps) {
+function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', icon: Icon, tone, rows, chart, onClick, className = '' }: SummaryCardProps) {
   // 목록 줄과 연결된 조각만 색을 칠하고(DONUT_COLORS 순서), 목록에 없는 '나머지' 조각은 회색으로 둔다.
   let colorIndex = 0;
   const segments: DonutSegment[] = (chart?.segments ?? []).map((segment) => ({
@@ -682,7 +697,7 @@ function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', ic
       type="button"
       onClick={onClick}
       data-tone={tone}
-      className="tinted-card group flex min-w-0 flex-col rounded-2xl p-3 text-left shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:p-4"
+      className={`tinted-card group flex min-w-0 flex-col rounded-2xl p-3 text-left shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:p-4 ${className}`}
     >
       <span className="flex w-full items-start justify-between gap-2">
         <span className="tint-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"><Icon aria-hidden="true" className="h-5 w-5" /></span>

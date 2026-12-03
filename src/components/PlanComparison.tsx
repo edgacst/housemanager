@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
-import { subscriptionPlans } from '@/lib/subscriptionPlans';
+import { formatStorageMb, subscriptionPlans } from '@/lib/subscriptionPlans';
 
-/** all·paid: 모든 요금제, pro: 프로·엔터프라이즈, enterprise: 엔터프라이즈 기본 제공, custom: 엔터프라이즈 협의 */
+/** all: 무료 포함 모든 요금제, paid: 스타터 이상, pro: 프로·엔터프라이즈, enterprise: 엔터프라이즈 기본 제공, custom: 엔터프라이즈 협의 */
 type Availability = 'all' | 'paid' | 'pro' | 'enterprise' | 'custom';
 
 const featureGroups: { title: string; rows: { label: string; availability: Availability }[] }[] = [
@@ -10,8 +10,9 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
     rows: [
       { label: '건물·호실 등록과 공실 확인', availability: 'all' },
       { label: '임차인과 임대차계약 관리', availability: 'all' },
-      { label: '계약 만료·갱신 관리', availability: 'paid' },
-      { label: '계약서 첨부와 버전 관리', availability: 'paid' },
+      { label: '계약 갱신 기록', availability: 'all' },
+      { label: '계약서 첨부와 버전 관리', availability: 'all' },
+      { label: '만료 예정 목록과 갱신 알림', availability: 'paid' },
       { label: '입주·퇴거 체크리스트', availability: 'paid' },
       { label: '세입자 포털과 수리 요청', availability: 'paid' },
       { label: '세입자 1:1 문의', availability: 'paid' },
@@ -21,7 +22,7 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
   {
     title: '청구·수납·정산',
     rows: [
-      { label: '월세 입금 기록과 미납 확인', availability: 'all' },
+      { label: '월세 입금 기록과 미납 확인', availability: 'paid' },
       { label: '월세·관리비 자동 청구', availability: 'paid' },
       { label: '관리비 고지서 (항목표, 면적·사용량 배분)', availability: 'paid' },
       { label: '미납 자동 안내 (회사 명의 이메일·알림)', availability: 'pro' },
@@ -41,6 +42,7 @@ const featureGroups: { title: string; rows: { label: string; availability: Avail
       { label: '팀원별 담당 건물 지정', availability: 'pro' },
       { label: 'PC 알림', availability: 'paid' },
       { label: '임대 자료 ZIP 백업·복원', availability: 'paid' },
+      { label: '건물 자산 관리 (시세·대출·수익률)', availability: 'paid' },
     ],
   },
   {
@@ -60,7 +62,7 @@ const capacityRows = [
   { key: 'buildings', label: '관리 건물', unit: '동' },
   { key: 'units', label: '관리 호실', unit: '개' },
   { key: 'members', label: '팀원(부계정)', unit: '명' },
-  { key: 'storageGb', label: '저장 공간 (계약서·사진·증빙)', unit: 'GB' },
+  { key: 'storageMb', label: '저장 공간 (계약서·사진·증빙)', unit: '' },
 ] as const;
 
 const cell = 'border-b border-[#263b4e] px-3 py-3 text-center text-sm';
@@ -83,7 +85,8 @@ function FeatureValue({ availability, planId }: {
   if (availability === 'custom' && planId === 'enterprise') {
     return <span className="rounded-md bg-[#30465c] px-2 py-1 text-xs font-bold text-[#e2eaf4]">별도 협의</span>;
   }
-  if (availability === 'all' || availability === 'paid' || (availability === 'pro' && planId !== 'starter') || (availability === 'enterprise' && planId === 'enterprise')) {
+  if (availability === 'all' || (availability === 'paid' && planId !== 'free') || (availability === 'pro' && (planId === 'pro' || planId === 'enterprise'))
+    || (availability === 'enterprise' && planId === 'enterprise')) {
     return (
       <>
         <span className="sr-only">제공</span>
@@ -145,7 +148,8 @@ export function PlanComparison() {
                 <tr key={key}>
                   <th scope="row" className={rowLabel}>{label}</th>
                   {subscriptionPlans.map(({ id, capacity }) => (
-                    <td key={id} className={cell}>{capacity ? `${capacity[key].toLocaleString('ko-KR')}${unit}` : '별도 협의'}</td>
+                    <td key={id} className={cell}>{!capacity ? '별도 협의' : key === 'storageMb' ? formatStorageMb(capacity.storageMb)
+                      : key === 'members' && capacity.members === 0 ? '—' : `${capacity[key].toLocaleString('ko-KR')}${unit}`}</td>
                   ))}
                 </tr>
               ))}

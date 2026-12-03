@@ -538,14 +538,17 @@ test('plan limits shown on the pricing pages match the limits the database enfor
     if (/FUNCTION public\.account_plan\(/.test(text)) sql = text;
   }
   for (const plan of subscriptionPlans.filter((item) => item.capacity)) {
-    const match = sql.match(new RegExp(String.raw`WHEN '${plan.id}' THEN jsonb_build_object\('buildings', (\d+), 'units', (\d+), 'members', (\d+), 'storage_gb', (\d+)\)`));
+    // free: 'plan', 'free' 분기 / 유료: WHEN 'starter' 등. 저장 공간 한도는 storage_mb.
+    const head = plan.id === 'free' ? String.raw`'plan', 'free'[\s\S]*?'limits', ` : String.raw`WHEN '${plan.id}' THEN `;
+    const match = sql.match(new RegExp(head + String.raw`jsonb_build_object\('buildings', (\d+), 'units', (\d+), 'members', (\d+), 'storage_gb', (?:\d+|NULL), 'storage_mb', (\d+)\)`));
     assert.ok(match, `${plan.id} limits are defined in the database`);
-    assert.deepEqual(plan.capacity, { buildings: Number(match[1]), units: Number(match[2]), members: Number(match[3]), storageGb: Number(match[4]) });
+    assert.deepEqual(plan.capacity, { buildings: Number(match[1]), units: Number(match[2]), members: Number(match[3]), storageMb: Number(match[4]) });
   }
-  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'starter').capacity, { buildings: 10, units: 100, members: 5, storageGb: 1 });
-  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'pro').capacity, { buildings: 20, units: 400, members: 10, storageGb: 10 });
-  assert.equal(formatPlanCapacity({ buildings: 20, units: 400, members: 10, storageGb: 10 }), '건물 20동 · 호실 400개 · 팀원 10명 · 저장 공간 10GB');
-  assert.equal(formatPlanCapacity({ buildings: 1, units: 3, members: 0, storageGb: 1 }), '건물 1동 · 호실 3개 · 저장 공간 1GB');
+  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'free').capacity, { buildings: 3, units: 3, members: 0, storageMb: 100 });
+  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'starter').capacity, { buildings: 10, units: 100, members: 5, storageMb: 1024 });
+  assert.deepEqual(subscriptionPlans.find((plan) => plan.id === 'pro').capacity, { buildings: 20, units: 400, members: 10, storageMb: 10240 });
+  assert.equal(formatPlanCapacity({ buildings: 20, units: 400, members: 10, storageMb: 10240 }), '건물 20동 · 호실 400개 · 팀원 10명 · 저장 공간 10GB');
+  assert.equal(formatPlanCapacity({ buildings: 3, units: 3, members: 0, storageMb: 100 }), '건물 3동 · 호실 3개 · 저장 공간 100MB');
   assert.equal(formatPlanCapacity(null), '건물·호실·팀원·저장 공간 협의');
 });
 
@@ -560,9 +563,9 @@ test('plan usage reads as used over limit, and unlimited plans show no ratio', (
   assert.equal(daysLeft(null, '2026-11-30'), null);
 });
 
-test('there is no free plan: sign-up starts with a three-month starter trial', () => {
-  assert.deepEqual(subscriptionPlans.map((plan) => plan.id), ['starter', 'pro', 'enterprise']);
-  assert.equal(subscriptionPlans[0].trial, '가입 후 3개월 체험 무료');
+test('a free plan comes first, and sign-up still starts with a three-month starter trial', () => {
+  assert.deepEqual(subscriptionPlans.map((plan) => plan.id), ['free', 'starter', 'pro', 'enterprise']);
+  assert.equal(subscriptionPlans[1].trial, '가입 후 3개월 체험 무료');
 });
 
 test('a paid month ends the day before the same date next month, like the trial', () => {

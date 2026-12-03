@@ -8,11 +8,13 @@ import { formatDate, formatKRW, todayISO } from '@/lib/format';
 import { BUILDING_STRUCTURES, UNIT_USAGES, formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, structureLabel, toPyeong, unitSummary } from '@/lib/buildings';
 import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import { useTeamAccess } from '@/lib/teamAccess';
+import { useFreePlan } from '@/lib/planAccess';
 import { statusBadge, statusText } from '@/lib/statusTones';
 import { ContractLink } from '@/components/ContractLink';
 import { AssetEditor } from '@/components/AssetEditor';
 import { BuildingAssetCard } from '@/components/BuildingAssetCard';
-import { MapLinks, naverMapUrl } from '@/components/MapLinks';
+import { MapLinks } from '@/components/MapLinks';
+import { naverMapUrl } from '@/lib/mapLinks';
 import type { Contract } from '@/lib/types';
 
 interface BuildingsPageProps {
@@ -230,6 +232,7 @@ function BuildingDetail({
   deleteError: string | null;
 }) {
   const { can, isOwner } = useTeamAccess();
+  const free = useFreePlan();
   const canManage = can('manage');
   return (
     <div className="space-y-4">
@@ -240,7 +243,7 @@ function BuildingDetail({
         <BuildingDetails building={building} />
       </div>
 
-      {isOwner && <BuildingAssetCard building={building} units={units} contracts={contracts} today={today} revision={assetRevision} onEdit={onEditAssets} />}
+      {isOwner && !free && <BuildingAssetCard building={building} units={units} contracts={contracts} today={today} revision={assetRevision} onEdit={onEditAssets} />}
 
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-gray-900">호실 목록 ({units.length})</h3>

@@ -1,11 +1,11 @@
 import { supabase } from '@/lib/supabase';
 
-export type PlanId = 'starter' | 'pro' | 'enterprise';
+export type PlanId = 'free' | 'starter' | 'pro' | 'enterprise';
 
-export const PLAN_LABELS: Record<PlanId, string> = { starter: '스타터', pro: '프로', enterprise: '엔터프라이즈' };
+export const PLAN_LABELS: Record<PlanId, string> = { free: '무료', starter: '스타터', pro: '프로', enterprise: '엔터프라이즈' };
 
 /** null = 제한 없음 */
-export interface PlanLimits { buildings: number | null; units: number | null; members: number | null; storage_gb: number | null }
+export interface PlanLimits { buildings: number | null; units: number | null; members: number | null; storage_gb: number | null; storage_mb?: number | null }
 
 export interface AccountPlan {
   plan: PlanId;
@@ -13,8 +13,12 @@ export interface AccountPlan {
   /** 가입 후 3개월 무료 체험 중인지 */
   trial: boolean;
   ends_at: string | null;
-  /** 이용 기간이 끝나 새 건물·호실·팀원을 추가할 수 없는 상태 */
+  /** (예전 방식) 이용 기간이 끝나 잠긴 상태. 지금은 기간이 끝나면 무료 플랜으로 바뀌어 항상 false */
   expired: boolean;
+  /** 체험·유료 기간이 끝나 무료 플랜으로 바뀐 상태 */
+  lapsed?: boolean;
+  lapsed_trial?: boolean;
+  lapsed_on?: string | null;
   limits: PlanLimits;
   /** 사이트 운영자 계정: 요금제 제한·기간 없음 */
   operator?: boolean;
@@ -40,10 +44,17 @@ export function usageText(used: number, limit: number | null, unit: string) {
   return limit === null ? `${used.toLocaleString('ko-KR')}${unit} / 제한 없음` : `${used.toLocaleString('ko-KR')} / ${limit.toLocaleString('ko-KR')}${unit}`;
 }
 
-/** 저장 공간 표시: "312.4MB / 1GB" */
-export function storageText(bytes: number, limitGb: number | null) {
+/** 저장 공간 표시: "312.4MB / 1GB" (한도는 MB 단위) */
+export function storageText(bytes: number, limitMb: number | null) {
   const used = bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)}GB` : `${(bytes / 1024 ** 2).toFixed(bytes ? 1 : 0)}MB`;
-  return limitGb === null ? `${used} / 제한 없음` : `${used} / ${limitGb.toLocaleString('ko-KR')}GB`;
+  if (limitMb === null) return `${used} / 제한 없음`;
+  return `${used} / ${limitMb % 1024 === 0 ? `${(limitMb / 1024).toLocaleString('ko-KR')}GB` : `${limitMb.toLocaleString('ko-KR')}MB`}`;
+}
+
+/** 저장 공간 한도(MB). 예전 응답(storage_gb만 있음)도 읽는다 */
+export function storageLimitMb(limits: PlanLimits) {
+  if (limits.storage_mb !== undefined) return limits.storage_mb;
+  return limits.storage_gb == null ? null : limits.storage_gb * 1024;
 }
 
 /** 한도 대비 사용 비율(0~1). 제한이 없거나 한도가 0이면 null */

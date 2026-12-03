@@ -124,7 +124,7 @@ const frequentlyAsked = [
   { question: '상가 부가세 신고 자료도 나오나요?', answer: '상가·사무실 계약을 과세로 표시하면 정산의 부가세·분기에서 분기·반기별 공급가액과 세액, 보증금 간주임대료를 계산해 엑셀이나 PDF로 받을 수 있습니다. 신고 참고 자료이니 실제 신고 금액은 세무사와 확인하세요.' },
   { question: '세입자에게 가는 안내는 누구 이름으로 나가나요?', answer: '관리비 고지서, 납부일 전 안내, 미납 안내는 가입할 때 입력한 회사 이름으로 발송되고, 세입자가 답장하면 회사 이메일로 받습니다. 하우스매니저 이름은 표시되지 않습니다.' },
   { question: '휴대폰에서도 쓸 수 있나요?', answer: '별도 설치 없이 휴대폰 브라우저에서 그대로 쓸 수 있고, 홈 화면에 추가하면 앱처럼 열립니다. PC 알림을 켜면 수리 요청·납부 같은 주요 알림을 받을 수 있습니다.' },
-  { question: '무료 체험이 끝나면 어떻게 되나요?', answer: '가입하면 스타터 요금제를 3개월 무료로 쓰며(체험 중에는 프로 기능 포함), 결제 정보가 필요 없고 자동으로 결제되지 않습니다. 체험이 끝나면 등록한 자료 조회와 수납 기록은 계속할 수 있지만 건물·호실·팀원을 새로 추가할 수 없습니다. 계속 쓰려면 구독을 신청해 주세요.' },
+  { question: '무료 체험이 끝나면 어떻게 되나요?', answer: '가입하면 스타터 요금제를 3개월 무료로 쓰며(체험 중에는 프로 기능 포함), 결제 정보가 필요 없고 자동으로 결제되지 않습니다. 체험이 끝나면 자동으로 무료 플랜(건물 3동·호실 3개, 건물·계약 화면)으로 바뀌고 등록한 자료는 그대로 남습니다. 수납·고지서 등 전체 기능을 계속 쓰려면 구독을 신청해 주세요.' },
   { question: '구독과 결제는 어떻게 하나요?', answer: '요금 안내에서 이 플랜 구독하기를 누르고 연락처를 남기면 담당자가 결제 방법(계좌이체, 세금계산서)을 안내드립니다. 결제가 확인되면 바로 요금제가 적용됩니다. 결제 후 10일 이내에는 전액 환불됩니다.' },
   { question: '다른 임대관리 서비스나 엑셀에서 옮겨올 수 있나요?', answer: '대시보드의 엑셀 가져오기에서 쓰던 엑셀·CSV 파일을 그대로 올리세요. 양식이 달라도 열 이름(호수·임차인·월차임 등)을 보고 자동으로 짝짓고, 금액(1,000만 원 등)과 날짜 표기도 알아서 정리합니다. 들어가기 전에 미리보기로 오류를 확인하고, 가져온 뒤 24시간 안에는 한 번에 되돌릴 수 있습니다.' },
   { question: '계약서와 수납 자료를 내 PC에 보관할 수 있나요?', answer: '운영 도구에서 내 임대 자료와 계약서 원본을 ZIP으로 저장하고, 필요할 때 백업에서 누락된 기록을 복원할 수 있습니다.' },
@@ -600,7 +600,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               요금제 기능 비교 <ArrowRight size={17} aria-hidden="true" />
             </a>
           </div>
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {subscriptionPlans.map((plan, index) => (
               <li key={plan.id} data-reveal style={{ '--reveal-delay': `${index * 70}ms` } as CSSProperties}>
                 <a href={`/pricing#plan-${plan.id}`} data-tone={plan.tone} onPointerMove={spotlight}
@@ -619,7 +619,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
                     {'trial' in plan && <span className="text-blue-600"> · {plan.trial}</span>}
                   </p>
                   <p className="tint-divider relative mt-4 break-keep border-t pt-3 text-sm leading-5 text-slate-700">
-                    {'priceDetail' in plan ? plan.includes : plan.benefits[0]}
+                    {plan.includes}
                   </p>
                 </a>
               </li>

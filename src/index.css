@@ -91,3 +91,13 @@ body.report-preview-open > #root { display: none; }
   body.report-preview-open > :not(.report-preview), .report-preview-toolbar { display: none !important; }
   .report-preview { min-height: 0; background: white; }
 }
+
+/* 대시보드 자산 현황 카드: 구름처럼 천천히 떠다닌다 (움직임 줄이기 설정이면 멈춤) */
+@keyframes cloud-float {
+  0%, 100% { transform: translate(0, 0); box-shadow: 0 6px 16px -8px rgb(15 118 110 / .25); }
+  30% { transform: translate(-5px, -9px); box-shadow: 0 16px 28px -12px rgb(15 118 110 / .32); }
+  65% { transform: translate(4px, -4px); box-shadow: 0 11px 22px -10px rgb(15 118 110 / .28); }
+}
+.cloud-float { animation: cloud-float 7s ease-in-out infinite; }
+.cloud-float:hover, .cloud-float:focus-visible { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .cloud-float { animation: none; } }
