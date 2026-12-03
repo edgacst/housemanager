@@ -11,13 +11,18 @@ interface ModalProps {
 export function Modal({ open, title, onClose, children }: ModalProps) {
   const titleId = useId();
   const closeRef = useRef(onClose);
+  const dialogRef = useRef<HTMLDivElement>(null);
   closeRef.current = onClose;
 
   // Esc 키로 닫는다. 저장 중에는 각 화면이 넘겨준 onClose가 닫기를 막는다.
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) closeRef.current();
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // 창 위에 다른 창(예: 목록에서 연 계약 상세)이 떠 있으면 맨 위 창만 닫는다.
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (dialogs[dialogs.length - 1] !== dialogRef.current) return;
+      closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -32,7 +37,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
         className="absolute inset-0 bg-gray-900/50"
         onClick={onClose}
       />
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-t-2xl sm:rounded-2xl shadow-xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-t-2xl sm:rounded-2xl shadow-xl">
         <div className="sticky top-0 bg-white flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 id={titleId} className="text-lg font-bold text-gray-900">{title}</h2>
           <button

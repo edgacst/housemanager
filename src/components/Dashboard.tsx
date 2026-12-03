@@ -59,6 +59,7 @@ import { Button } from '@/components/forms';
 import type { TenantView } from '@/components/TenantsPage';
 import { STATUS_HEX, STATUS_TONES, statusBadge, statusText, type StatusKey } from '@/lib/statusTones';
 import type { Building, Contract, Payment, Unit } from '@/lib/types';
+import { ContractLink } from '@/components/ContractLink';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
   | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team' | 'tenant-notices' | 'meters' | 'listings' | 'messages' | 'import';
@@ -487,6 +488,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
               const state = settled ? 'paid' : paid > 0 ? 'partial' : overdue ? 'unpaid' : 'due';
               return (
                 <li key={contract.id} className="px-4 py-3 flex items-center gap-3">
+                  <ContractLink contractId={contract.id} label={`${contract.tenant_name} 계약 상세 보기`} className="-m-1.5 flex flex-1 items-center gap-3 p-1.5">
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${STATUS_TONES[state].soft}`}>
                     {settled ? (
                       <CheckCircle2 className={`h-5 w-5 ${statusText('paid')}`} />
@@ -511,6 +513,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
                           : <><span className={`font-semibold ${statusText(state)}`}>{overdue ? '미납' : '납부 예정'}</span> · {formatDate(dueDate)} · {formatKRW(expected)}</>}
                     </p>
                   </div>
+                  </ContractLink>
                   {(!settled || paid > 0) && (
                     <button
                       onClick={() => setPayTarget({ contract, ym: stats.ym })}
@@ -548,7 +551,8 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
               const unit = unitById.get(contract.unit_id);
               const d = daysUntil(contract.end_date, today);
               return (
-                <li key={contract.id} className="px-4 py-3 flex items-center gap-3">
+                <li key={contract.id} className="px-2.5 py-1.5">
+                  <ContractLink contractId={contract.id} label={`${contract.tenant_name} 계약 상세 보기`} className="flex w-full items-center gap-3 px-1.5 py-1.5">
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${STATUS_TONES.expiring.soft}`}>
                     <CalendarClock className={`h-5 w-5 ${statusText('expiring')}`} />
                   </div>
@@ -564,6 +568,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
                   <span className={statusBadge('expiring')}>
                     {d === 0 ? '오늘 만료' : `D-${d}`}
                   </span>
+                  </ContractLink>
                 </li>
               );
             })}

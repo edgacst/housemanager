@@ -5,6 +5,7 @@ import { ReceiptPrintButton } from '@/components/ReceiptPrintButton';
 import { formatBuildingRoom, formatDate, formatKRW } from '@/lib/format';
 import { useMonthlyReceipts } from '@/lib/useMonthlyReceipts';
 import { statusText } from '@/lib/statusTones';
+import { ContractLink } from '@/components/ContractLink';
 import type { Building, Contract, Unit } from '@/lib/types';
 
 interface ReceiptsPageProps {
@@ -76,12 +77,12 @@ export function ReceiptsPage({ buildings, units, contracts, today, backAction, r
           <ul data-tone="sky" className="tinted-card divide-y divide-sky-200/70 rounded-2xl shadow-sm">
             {rows.map(({ receipt, contract, location }) => (
               <li key={receipt.id} className="flex items-start justify-between gap-3 p-4">
-                <div className="min-w-0 break-words">
+                <ContractLink contractId={contract?.id} label={`${contract?.tenant_name ?? ''} 계약 상세 보기`} className="-m-2 flex-1 break-words p-2">
                   <p className="font-bold text-gray-900">{contract?.tenant_name || '임차인 정보 없음'}</p>
                   <p className="mt-0.5 text-sm text-gray-600">{location}</p>
                   <p className="mt-0.5 text-xs text-gray-600">입금일 {formatDate(receipt.paid_at)} · 납부 대상 {receipt.period_ym.replace('-', '년 ')}월</p>
                   {receipt.memo && <p className="mt-1 text-sm text-gray-600">{receipt.memo}</p>}
-                </div>
+                </ContractLink>
                 <div className="shrink-0 text-right">
                   <p className="font-bold tabular-nums text-gray-900">{formatKRW(receipt.amount_paid)}</p>
                   <p className={`mt-0.5 text-xs font-semibold ${statusText(receipt.status === 'paid' ? 'paid' : 'partial')}`}>

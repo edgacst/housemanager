@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, CircleCheck, Receipt, Wallet } from 'lucide-react';
 import { Button, Field, Input, Select } from '@/components/forms';
+import { ContractLink } from '@/components/ContractLink';
 import { AnnualOperatingReport } from '@/components/AnnualOperatingReport';
 import { DailyCashReport } from '@/components/DailyCashReport';
 import { VatReportView } from '@/components/VatReportView';
@@ -203,7 +204,9 @@ function MonthlySettlement({ buildings, units, contracts, payments, today, build
                 {report.rows.map((row) => {
                   const [label, color] = paymentLabels[row.status];
                   return (
-                    <li key={row.id} className="px-4 py-3 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,4fr)] md:items-center md:gap-4">
+                    <li key={row.id}>
+                      <ContractLink contractId={row.id} label={`${row.tenantName} 계약 상세 보기`}
+                        className="w-full !rounded-none px-4 py-3 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,4fr)] md:items-center md:gap-4">
                       <div className="flex min-w-0 items-start justify-between gap-2 md:items-center">
                         <div className="min-w-0">
                           <p className="break-words text-sm font-semibold text-gray-900">{row.tenantName}</p>
@@ -219,6 +222,7 @@ function MonthlySettlement({ buildings, units, contracts, payments, today, build
                         <div><dt className="text-xs text-gray-500">미수금</dt><dd>{formatKRW(row.balance)}</dd></div>
                         <div><dt className="text-xs text-gray-500">최근 입금일</dt><dd>{row.paidAt ? formatDate(row.paidAt) : '—'}</dd></div>
                       </dl>
+                      </ContractLink>
                     </li>
                   );
                 })}

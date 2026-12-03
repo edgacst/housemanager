@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Building2, Home, LogOut, FileText, AlertTriangle, ArrowLeft, Receipt } from 'lucide-react';
 import { signOutWithDevicePush } from '@/lib/devicePush';
 import { useRenterData } from '@/lib/useRenterData';
@@ -31,6 +31,7 @@ import {
 } from '@/lib/team';
 import { TeamAccessContext } from '@/lib/teamAccess';
 import { PageLoading } from '@/components/PageLoading';
+import { OpenContractProvider } from '@/lib/contractDetail';
 
 type Tab = 'dashboard' | DashboardDestination;
 
@@ -200,11 +201,15 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   const { buildings, units, contracts, payments, loading, error, reload } = useRenterData(ym);
   const [tab, setTab] = useState<Tab>('dashboard');
   const dashboardScroll = useRef(0);
+  // 목록 어디서든 누른 계약의 상세 창 (닫으면 보던 목록 그대로)
+  const [openContractId, setOpenContractId] = useState<string | null>(null);
+  const closeContractDetail = useCallback(() => setOpenContractId(null), []);
   const stats = useDashboardData(contracts, payments, today);
 
   function navigate(nextTab: Tab) {
     if (nextTab === tab) return;
     if (tab === 'dashboard') dashboardScroll.current = window.scrollY;
+    setOpenContractId(null);
     setTab(nextTab);
   }
 
@@ -328,6 +333,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
 
       {team.is_member && <div className="sm:hidden"><TeamMemberBar team={team} /></div>}
 
+      <OpenContractProvider value={setOpenContractId}>
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
         {tab === 'dashboard' && (
           <Dashboard
@@ -380,6 +386,11 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
           <OperationsPage buildings={buildings} units={units} contracts={contracts} payments={payments} today={today} reload={() => reload(false)} />
         )}
       </main>
+      </OpenContractProvider>
+      {openContractId && (
+        <ContractsPage key={openContractId} contracts={contracts} units={units} buildings={buildings} today={today} reload={reload}
+          detailId={openContractId} onDetailClose={closeContractDetail} />
+      )}
 
       {/* 모바일 하단 탭 */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white sm:hidden">

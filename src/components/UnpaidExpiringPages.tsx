@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Bell, CalendarClock, ChevronDown, Sparkles } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import { ContractLink } from '@/components/ContractLink';
 import { PaymentModal } from '@/components/PaymentModal';
 import { PrintReportButton } from '@/components/PrintReport';
 import { ReminderModal } from '@/components/ReminderModal';
@@ -282,15 +283,19 @@ function ArrearsEntry({ row, location, inGroup, disabled, onPayment, onReminder,
   const canRecord = useTeamAccess().can('payments');
   return (
     <li data-tone={inGroup ? undefined : row.paid > 0 ? 'gold' : 'red'} className={inGroup ? 'p-4' : 'tinted-card rounded-2xl p-4 shadow-sm'}>
-      <div className="flex items-start justify-between gap-2">
+      <ContractLink contractId={row.contract.id} label={`${row.contract.tenant_name} 계약 상세 보기`}
+        className="-m-2 flex w-[calc(100%+1rem)] items-start justify-between gap-2 p-2">
         <div className="min-w-0 break-words">
           <p className="font-bold text-gray-900">{inGroup ? monthLabel(row.month) : row.contract.tenant_name}</p>
           <p className="mt-0.5 text-sm text-gray-600">{!inGroup && `${location} · `}납부 기한 {formatDate(row.dueDate)}</p>
         </div>
-        <span className={statusBadge(row.paid > 0 ? 'partial' : 'unpaid')}>
-          {row.paid > 0 ? '일부 납부' : '전액 미납'}
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className={statusBadge(row.paid > 0 ? 'partial' : 'unpaid')}>
+            {row.paid > 0 ? '일부 납부' : '전액 미납'}
+          </span>
+          <ChevronRight aria-hidden="true" className="h-4 w-4 text-gray-400" />
         </span>
-      </div>
+      </ContractLink>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-xs text-gray-600">납부액 {formatKRW(row.paid)} / 청구액 {formatKRW(row.expected)}</p>
@@ -371,13 +376,17 @@ export function ExpiringPage({ contracts, units, today, reload }: ExpiringPagePr
             const terms = contractTermsAt(c, today);
             return (
               <li key={c.id} data-tone="gold" className="tinted-card rounded-2xl p-4 shadow-sm">
+                <ContractLink contractId={c.id} label={`${c.tenant_name} 계약 상세 보기`} className="-m-2 w-[calc(100%+1rem)] p-2">
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="font-bold text-gray-900">{c.tenant_name}</p>
                     <p className="text-xs text-gray-400">{unit ? `${unit.room_number}호` : ''} · {c.tenant_phone}</p>
                   </div>
-                  <span className={statusBadge('expiring')}>
-                    {d === 0 ? '오늘 만료' : `D-${d}`}
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className={statusBadge('expiring')}>
+                      {d === 0 ? '오늘 만료' : `D-${d}`}
+                    </span>
+                    <ChevronRight aria-hidden="true" className="h-4 w-4 text-gray-400" />
                   </span>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -390,6 +399,7 @@ export function ExpiringPage({ contracts, units, today, reload }: ExpiringPagePr
                     <p className="font-semibold text-gray-900">{formatKRW(terms.monthly_rent + terms.maintenance_fee)}</p>
                   </div>
                 </div>
+                </ContractLink>
                 <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
                   <Field label="갱신 의향">
                     <Select value={c.renewal_status ?? 'pending'} disabled={saving !== null || !canManage} onChange={(event) => updateRenewal(c, event.target.value as RenewalStatus)}>

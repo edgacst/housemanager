@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, FileText, KeyRound, Plus, Trash2, UserRound } from 'lucide-react';
 import { Modal } from '@/components/Modal';
 import { ContractPortalSection } from '@/components/ContractPortalSection';
@@ -22,6 +22,9 @@ interface ContractsPageProps {
   buildings: Building[];
   today: string;
   reload: (showLoading?: boolean) => Promise<void>;
+  /** 다른 목록에서 계약 상세만 띄울 때: 이 계약의 상세 창만 보여 주고, 모든 창이 닫히면 onDetailClose를 부른다. */
+  detailId?: string;
+  onDetailClose?: () => void;
 }
 
 const phaseLabels = {
@@ -31,10 +34,10 @@ const phaseLabels = {
   terminated: '종료 처리됨',
 };
 
-export function ContractsPage({ contracts, units, buildings, today, reload }: ContractsPageProps) {
+export function ContractsPage({ contracts, units, buildings, today, reload, detailId, onDetailClose }: ContractsPageProps) {
   const canManage = useTeamAccess().can('manage');
   const [modal, setModal] = useState<Contract | 'new' | null>(null);
-  const [viewId, setViewId] = useState<string | null>(null);
+  const [viewId, setViewId] = useState<string | null>(detailId ?? null);
   const [renewing, setRenewing] = useState<Contract | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,6 +55,12 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
     if (a.status !== b.status) return a.status === 'active' ? -1 : 1;
     return a.end_date.localeCompare(b.end_date);
   });
+
+  const detailOnly = detailId !== undefined;
+  const nothingOpen = !view && !modal && !renewing;
+  useEffect(() => {
+    if (detailOnly && nothingOpen) onDetailClose?.();
+  }, [detailOnly, nothingOpen, onDetailClose]);
 
   function showDetail(id: string | null) {
     setAttachment(null);
@@ -111,7 +120,8 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
   }
 
   return (
-    <div className="space-y-5">
+    <div className={detailOnly ? 'contents' : 'space-y-5'}>
+      {!detailOnly && <>
       <div className="flex items-start justify-between">
         <h1 className="text-2xl font-bold text-gray-900">계약 관리</h1>
         {canManage && <Button onClick={() => setModal('new')} className="!px-3 !py-2">
@@ -183,6 +193,8 @@ export function ContractsPage({ contracts, units, buildings, today, reload }: Co
           })}
         </div>
       )}
+
+      </>}
 
       {/* 계약 상세 */}
       <Modal open={!!view} title="계약 상세" onClose={() => { if (!savingAttachment) showDetail(null); }}>

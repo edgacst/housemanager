@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Field, Input } from '@/components/forms';
+import { ContractLink } from '@/components/ContractLink';
 import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import { formatBuildingRoom, formatDate, formatKRW, formatPhone } from '@/lib/format';
 import { currentJeonseLeases, currentMonthlyLeases, groupTenants, type TenantPhase } from '@/lib/tenants';
@@ -87,7 +89,9 @@ export function TenantsPage({ buildings, units, contracts, today, view, backActi
                 {tenant.contracts.map((contract) => {
                   const terms = contractTermsAt(contract, today);
                   return (
-                    <li key={contract.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 last:pb-0">
+                    <li key={contract.id} className="py-1 last:pb-0">
+                      <ContractLink contractId={contract.id} label={`${tenant.name} ${location(contract)} 계약 상세 보기`}
+                        className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 py-1.5">
                       <div className="min-w-0 break-words">
                         <p className="text-sm font-semibold text-gray-900">{location(contract)}</p>
                         <p className="mt-0.5 text-xs text-gray-600">
@@ -102,6 +106,8 @@ export function TenantsPage({ buildings, units, contracts, today, view, backActi
                         </p>
                         {view === 'monthly-tenants' && <p className="mt-0.5 text-xs text-gray-600">납부일 매월 {contract.payment_day}일</p>}
                       </div>
+                      <ChevronRight aria-hidden="true" className="tint-accent ml-auto h-4 w-4 shrink-0" />
+                      </ContractLink>
                     </li>
                   );
                 })}
