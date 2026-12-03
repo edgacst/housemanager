@@ -59,7 +59,7 @@ export const referenceGroups: ReferenceGroup[] = [
   {
     id: 'auction', title: '경매·공매·청약', tone: 'orange', sites: [
       { name: '대법원 법원경매정보', url: 'https://www.courtauction.go.kr', use: '법원 경매 물건과 매각 결과' },
-      { name: '온비드', url: 'https://www.onbid.co.kr', use: '한국자산관리공사 공매 물건' },
+      { name: '에드가 경·공매', url: 'https://edgauction.com', use: '전국 법원 경매·공매 물건을 빠르게 찾기' },
       { name: '청약홈', url: 'https://www.applyhome.co.kr', use: '아파트 청약 일정과 신청' },
     ],
   },
