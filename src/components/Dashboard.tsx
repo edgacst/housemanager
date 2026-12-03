@@ -255,14 +255,16 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           icon={Building2}
           tone="blue"
           onClick={() => onNavigate('buildings')}
-          chart={{ center: percentText(portfolio.occupiedUnits, units.length), centerLabel: '임대율', segments: [
+          chart={{ center: percentText(portfolio.occupiedUnits, portfolio.rentableUnits), centerLabel: '임대율', segments: [
             { row: '임대 중', status: 'active', value: portfolio.occupiedUnits, text: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실` },
             { row: '공실', status: 'vacant', value: portfolio.vacantUnits, text: `${portfolio.vacantUnits.toLocaleString('ko-KR')}실` },
+            ...(portfolio.ownerUseUnits ? [{ row: '자가 사용', status: 'owner_use' as const, value: portfolio.ownerUseUnits, text: `${portfolio.ownerUseUnits.toLocaleString('ko-KR')}실` }] : []),
           ] }}
           rows={[
             { label: '전체 호실', value: `${units.length.toLocaleString('ko-KR')}실` },
             { label: '임대 중', value: `${portfolio.occupiedUnits.toLocaleString('ko-KR')}실`, tone: statusText('active') },
             { label: '공실', value: `${portfolio.vacantUnits.toLocaleString('ko-KR')}실`, tone: statusText('vacant') },
+            ...(portfolio.ownerUseUnits ? [{ label: '자가 사용', value: `${portfolio.ownerUseUnits.toLocaleString('ko-KR')}실`, tone: statusText('owner_use') }] : []),
           ]}
         />
         <SummaryCard

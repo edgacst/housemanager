@@ -111,7 +111,7 @@ export function AnnualOperatingReport({ buildings, units, contracts, payments, t
       </div>
       {showCurrentStats && <>
         <dl className="grid gap-2 sm:grid-cols-2">
-          <div data-tone="violet" className="tinted-card rounded-xl p-3"><dt className="text-sm text-gray-600">현재 공실률</dt><dd className="font-bold">{selectedUnits.length ? `${(100 * portfolio.vacantUnits / selectedUnits.length).toFixed(1)}% · ${portfolio.vacantUnits}/${selectedUnits.length}실` : '—'}</dd></div>
+          <div data-tone="violet" className="tinted-card rounded-xl p-3"><dt className="text-sm text-gray-600">현재 공실률</dt><dd className="font-bold">{portfolio.rentableUnits ? `${(100 * portfolio.vacantUnits / portfolio.rentableUnits).toFixed(1)}% · ${portfolio.vacantUnits}/${portfolio.rentableUnits}실` : '—'}</dd></div>
           <div data-tone="gold" className="tinted-card rounded-xl p-3"><dt className="text-sm text-gray-600">이번 달 연체율</dt><dd className="font-bold">{dueCount ? `${(100 * lateCount / dueCount).toFixed(1)}% · ${lateCount}/${dueCount}건` : '—'}</dd></div>
         </dl>
         <p className="text-xs text-gray-600">연체율은 이번 달 납부일이 지난 건 중 잔액이 남은 비율입니다.</p>

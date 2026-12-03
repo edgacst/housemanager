@@ -68,6 +68,8 @@ export interface Unit {
   rooms?: number | null;
   bathrooms?: number | null;
   usage?: UnitUsage | '';
+  /** owner_use: 자가 사용(건물주 거주·관리사무소 등, 임대 안 함). 그 밖의 값은 예전 표시용 */
+  status?: 'vacant' | 'occupied' | 'owner_use';
 }
 
 export type UnitUsage = 'residential' | 'commercial' | 'office' | 'other';

@@ -2,6 +2,7 @@ import { monthlyDueInfo, receivedAmount } from '@/lib/billing';
 import { contractPhase } from '@/lib/contracts';
 import type { ReportPayment } from '@/lib/reporting';
 import type { Building, Contract, Expense, Payment, Unit } from '@/lib/types';
+import { isOwnerUse } from '@/lib/buildings';
 
 export function buildingOperatingStats(
   buildings: Building[], units: Unit[], contracts: Contract[], payments: Payment[],
@@ -12,11 +13,13 @@ export function buildingOperatingStats(
   }));
   const byBuilding = new Map(stats.map((row) => [row.id, row]));
   const byUnit = new Map(units.map((unit) => [unit.id, byBuilding.get(unit.building_id)]));
+  const ownerUse = new Set(units.filter(isOwnerUse).map((unit) => unit.id));
   const byContract = new Map(contracts.map((contract) => [contract.id, byUnit.get(contract.unit_id)]));
   const occupied = new Set(contracts.filter((contract) => contractPhase(contract, today) === 'current').map((contract) => contract.unit_id));
 
   for (const [unitId, row] of byUnit) {
-    if (!row) continue;
+    // 자가 사용 호실은 공실률 계산에서 뺀다
+    if (!row || ownerUse.has(unitId)) continue;
     row.units++;
     if (!occupied.has(unitId)) row.vacant++;
   }

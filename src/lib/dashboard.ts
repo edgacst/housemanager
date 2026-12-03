@@ -4,6 +4,7 @@ import { contractPhase } from '@/lib/contracts';
 import { monthlyDueInfo } from '@/lib/billing';
 import { groupTenants } from '@/lib/tenants';
 import type { Contract, Payment, Unit } from '@/lib/types';
+import { isOwnerUse } from '@/lib/buildings';
 
 export const DUE_SOON_DAYS = 30;
 export const EXPIRY_REMINDER_WINDOWS = [30, 60, 90] as const;
@@ -23,14 +24,19 @@ export function summarizePortfolio(units: Unit[], contracts: Contract[], today: 
     if (phase === 'current') occupiedUnitIds.add(contract.unit_id);
   }
 
-  const occupiedUnits = units.filter((unit) => occupiedUnitIds.has(unit.id)).length;
+  // 자가 사용 호실은 공실도 임대 중도 아니다: 임대율·공실은 나머지(임대 대상) 호실로 계산한다
+  const ownerUseUnits = units.filter(isOwnerUse).length;
+  const rentableUnits = units.length - ownerUseUnits;
+  const occupiedUnits = units.filter((unit) => !isOwnerUse(unit) && occupiedUnitIds.has(unit.id)).length;
   const tenants = groupTenants(contracts, today);
   const tenantsByPhase = { current: 0, scheduled: 0, previous: 0 };
   for (const tenant of tenants) tenantsByPhase[tenant.phase] += 1;
 
   return {
     occupiedUnits,
-    vacantUnits: units.length - occupiedUnits,
+    ownerUseUnits,
+    rentableUnits,
+    vacantUnits: rentableUnits - occupiedUnits,
     tenantCount: tenants.length,
     tenantsByPhase,
     contractsByPhase,

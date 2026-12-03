@@ -39,7 +39,8 @@ export function VacancyListingsPage({ backAction }: { backAction: ReactNode }) {
     } catch { window.prompt('아래 주소를 복사해 공유하세요.', listingUrl(publicId)); }
   }
 
-  const shown = (units ?? []).filter((unit) => !onlyVacant || unit.vacant || unit.listing);
+  // 자가 사용 호실은 홍보 대상이 아니다 (이미 만든 홍보가 있으면 보여 준다)
+  const shown = (units ?? []).filter((unit) => (!unit.owner_use || unit.listing) && (!onlyVacant || unit.vacant || unit.listing));
   const openCount = (units ?? []).filter((unit) => unit.listing?.status === 'open').length;
 
   return (
@@ -71,7 +72,7 @@ export function VacancyListingsPage({ backAction }: { backAction: ReactNode }) {
                     {[unit.floor != null ? `${unit.floor}층` : '', unit.exclusive_area ? `${unit.exclusive_area}㎡` : '', unit.rooms ? `방 ${unit.rooms}` : ''].filter(Boolean).join(' · ') || '호실 정보 없음'}
                   </p>
                 </div>
-                <span className={statusBadge(unit.vacant ? 'vacant' : 'active')}>{unit.vacant ? '공실' : '임대 중'}</span>
+                <span className={statusBadge(unit.owner_use ? 'owner_use' : unit.vacant ? 'vacant' : 'active')}>{unit.owner_use ? '자가 사용' : unit.vacant ? '공실' : '임대 중'}</span>
               </div>
               {listing ? (
                 <div className="mt-3 flex-1 rounded-xl bg-gray-50 p-3 text-sm">

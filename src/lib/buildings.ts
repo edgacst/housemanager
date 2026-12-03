@@ -7,6 +7,11 @@ export const UNIT_USAGES: { value: UnitUsage; label: string }[] = [
   { value: 'other', label: '기타' },
 ];
 
+/** 자가 사용(임대 안 함) 호실: 공실·임대율·청구·공실 홍보에서 빠진다 */
+export function isOwnerUse(unit: Pick<Unit, 'status'> | undefined) {
+  return unit?.status === 'owner_use';
+}
+
 export function unitUsageLabel(usage: Unit['usage']) {
   return UNIT_USAGES.find((item) => item.value === usage)?.label ?? '';
 }

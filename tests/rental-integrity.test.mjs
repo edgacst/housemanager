@@ -126,11 +126,22 @@ test('dashboard counts occupied rooms once and gives each matched tenant their c
 
   assert.deepEqual(summarizePortfolio(roomList, contracts, '2026-12-11'), {
     occupiedUnits: 2,
+    ownerUseUnits: 0,
+    rentableUnits: 5,
     vacantUnits: 3,
     tenantCount: 4,
     tenantsByPhase: { current: 1, scheduled: 1, previous: 2 },
     contractsByPhase: { current: 3, scheduled: 2, expired: 1, terminated: 1 },
   });
+});
+
+test('an owner-use unit is neither vacant nor rented and is left out of the occupancy base', () => {
+  const rooms = [{ id: '101' }, { id: '102', status: 'owner_use' }, { id: '103' }, { id: '104', status: 'occupied' }];
+  const portfolio = summarizePortfolio(rooms, [{ ...contract, unit_id: '101', tenant_name: 'Tenant A', tenant_phone: '010-0000-0001' }], '2026-12-11');
+  assert.equal(portfolio.ownerUseUnits, 1);
+  assert.equal(portfolio.rentableUnits, 3);
+  assert.equal(portfolio.occupiedUnits, 1);
+  assert.equal(portfolio.vacantUnits, 2);
 });
 
 test('monthly tenants include current monthly rent contracts and keep shared tenant counts consistent', () => {

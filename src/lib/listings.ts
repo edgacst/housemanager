@@ -27,6 +27,8 @@ export interface ListingUnit {
   rooms: number | null;
   bathrooms: number | null;
   vacant: boolean;
+  /** 자가 사용(임대 안 함) 호실 */
+  owner_use?: boolean;
   can_manage: boolean;
   listing: Listing | null;
 }

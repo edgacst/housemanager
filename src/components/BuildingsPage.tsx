@@ -5,7 +5,7 @@ import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { buildingTypeLabel, BUILDING_TYPES, type Building, type BuildingType, type Unit } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { formatDate, formatKRW, todayISO } from '@/lib/format';
-import { BUILDING_STRUCTURES, UNIT_USAGES, formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, structureLabel, toPyeong, unitSummary } from '@/lib/buildings';
+import { BUILDING_STRUCTURES, UNIT_USAGES, isOwnerUse, formatArea, isValidBusinessNumber, normalizeBusinessNumber, parseArea, parseCount, structureLabel, toPyeong, unitSummary } from '@/lib/buildings';
 import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import { useTeamAccess } from '@/lib/teamAccess';
 import { useFreePlan } from '@/lib/planAccess';
@@ -81,7 +81,8 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
         <div className="grid gap-3 sm:grid-cols-2">
           {buildings.map((b) => {
             const buildingUnits = units.filter((u) => u.building_id === b.id);
-            const occupied = buildingUnits.filter((u) => activeContractByUnit.has(u.id)).length;
+            const ownerUse = buildingUnits.filter(isOwnerUse).length;
+            const occupied = buildingUnits.filter((u) => !isOwnerUse(u) && activeContractByUnit.has(u.id)).length;
             return (
               <div key={b.id} className="relative">
               <button
@@ -114,8 +115,9 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
                     임대 중 {occupied}
                   </span>
                   <span className={statusBadge('vacant')}>
-                    공실 {buildingUnits.length - occupied}
+                    공실 {buildingUnits.length - ownerUse - occupied}
                   </span>
+                  {ownerUse > 0 && <span className={statusBadge('owner_use')}>자가 {ownerUse}</span>}
                 </div>}
               </button>
               {b.address?.trim() && (
@@ -272,21 +274,23 @@ function BuildingDetail({
         <ul className="space-y-2">
           {units.map((u) => {
             const contract = activeContractByUnit.get(u.id);
+            const own = isOwnerUse(u);
+            const state = contract ? 'active' : own ? 'owner_use' : 'vacant';
             return (
               <li key={u.id} className="flex items-center gap-3 rounded-xl border border-gray-100 p-3">
                 <ContractLink contractId={contract?.id} label={`${u.room_number}호 ${contract?.tenant_name ?? ''} 계약 상세 보기`} className="-m-1.5 flex min-w-0 flex-1 items-center gap-3 p-1.5">
-                <DoorOpen className={`h-5 w-5 shrink-0 ${contract ? statusText('active') : statusText('vacant')}`} />
+                <DoorOpen className={`h-5 w-5 shrink-0 ${statusText(state)}`} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-gray-900">{u.room_number}호</p>
                   <p className="text-xs text-gray-400">
                     {contract
                       ? `${contract.tenant_name} · 월 ${formatKRW(contract.monthly_rent + contract.maintenance_fee)}`
-                      : '공실'}
+                      : own ? '자가 사용 · 임대하지 않음' : '공실'}
                   </p>
                   {unitSummary(u) && <p className="text-xs text-gray-500">{unitSummary(u)}</p>}
                 </div>
-                <span className={statusBadge(contract ? 'active' : 'vacant')}>
-                  {contract ? '임대 중' : '공실'}
+                <span className={statusBadge(state)}>
+                  {contract ? '임대 중' : own ? '자가 사용' : '공실'}
                 </span>
                 </ContractLink>
                 {canManage && <Button variant="ghost" className="!px-2.5 !py-1 !text-xs" aria-label={`${u.room_number}호 정보 수정`} onClick={() => onEditUnit(u)}>
@@ -489,6 +493,7 @@ function UnitForm({
   const [rooms, setRooms] = useState(text(existing?.rooms));
   const [bathrooms, setBathrooms] = useState(text(existing?.bathrooms));
   const [usage, setUsage] = useState<Unit['usage']>(existing?.usage ?? '');
+  const [ownerUse, setOwnerUse] = useState(existing?.status === 'owner_use');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -520,13 +525,14 @@ function UnitForm({
     const values = {
       room_number: roomNumber.trim(), floor: floorValue, exclusive_area: areaValue,
       rooms: roomsValue, bathrooms: bathroomsValue, usage: usage ?? '',
+      status: ownerUse ? 'owner_use' : existing?.status === 'owner_use' || !existing?.status ? 'vacant' : existing.status,
     };
     const { error: err } = existing
       ? await supabase.from('units').update(values).eq('id', existing.id)
       : await supabase.from('units').insert({ ...values, building_id: building.id, memo: '' });
     setBusy(false);
     if (err) {
-      setError(err.code === '23505' ? '이미 존재하는 호수입니다.' : err.message);
+      setError(err.code === '23505' ? '이미 존재하는 호수입니다.' : err.code === '23514' ? '호실 정보를 확인해 주세요.' : err.message);
       return;
     }
     await onSaved();
@@ -567,6 +573,13 @@ function UnitForm({
             </Select>
           </Field>
         </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-stone-600" checked={ownerUse} onChange={(e) => setOwnerUse(e.target.checked)} />
+          <span className="text-sm">
+            <span className="font-semibold text-gray-900">자가 사용 (임대하지 않는 호실)</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-gray-600">건물주가 살거나 관리사무소처럼 세를 놓지 않는 호실입니다. 공실·임대율 계산과 청구, 공실 홍보에서 빠집니다. 세를 놓게 되면 체크를 끄고 계약을 등록하세요.</span>
+          </span>
+        </label>
         {error && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
         <div className="flex gap-2 pt-2">
           <Button variant="ghost" className="flex-1" onClick={onClose} disabled={busy}>

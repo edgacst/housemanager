@@ -515,8 +515,9 @@ function ContractForm({
               units
                 .filter((u) => u.building_id === b.id)
                 .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {b.name} · {u.room_number}호
+                  // 자가 사용 호실은 계약을 맺을 수 없다 (호실 수정에서 자가 사용을 끄면 고를 수 있다)
+                  <option key={u.id} value={u.id} disabled={u.status === 'owner_use' && u.id !== existing?.unit_id}>
+                    {b.name} · {u.room_number}호{u.status === 'owner_use' ? ' (자가 사용)' : ''}
                   </option>
                 ))
             )}
