@@ -128,7 +128,14 @@ export async function restoreOwnerBackup(
         ? error.message : '복원 결과를 확인하지 못했습니다. 자료를 확인하고 필요하면 같은 백업으로 다시 시도해 주세요.');
     }
     applied = true;
-    return inserted;
+    // 자산 정보(취득·시세·대출)는 건물이 복원된 뒤에 채운다. 예전 백업에는 없으므로 건너뛴다.
+    let assets = 0;
+    if (['building_assets', 'building_valuations', 'building_loans'].some((key) => Array.isArray((manifest as Record<string, unknown>)[key]))) {
+      const { data: added, error: assetError } = await supabase.rpc('owner_restore_building_assets', { p_backup: manifest });
+      if (assetError) throw new Error('임대 자료는 복원했지만 자산 정보를 복원하지 못했습니다. 같은 백업으로 다시 시도해 주세요.');
+      assets = typeof added === 'number' ? added : 0;
+    }
+    return inserted + assets;
   } finally {
     if (!applied) await supabase.rpc('owner_cancel_backup_restore', { p_restore: restoreId });
   }

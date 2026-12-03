@@ -52,7 +52,7 @@ export async function exportOwnerBackup(
   const guide = encoder.encode([
     '하우스매니저 내 임대 자료 백업',
     '',
-    'backup.json에 건물·호실(상세 정보와 관리비 항목표 포함), 계약, 청구·입금, 관리비 고지서, 지출, 입주·퇴거 기록, 보증금 정산 및 수리 요청이 있습니다.',
+    'backup.json에 건물·호실(상세 정보와 관리비 항목표 포함), 계약, 청구·입금, 관리비 고지서, 지출, 입주·퇴거 기록, 보증금 정산, 수리 요청과 건물 자산 정보(취득·시세·대출)가 있습니다.',
     'contract-files 폴더에는 계약서 첨부 원본이 있습니다. backup.json의 contract_files에서 파일명과 보관 경로를 확인할 수 있습니다.',
     '하우스매니저 운영 도구의 복원하기에서 이 ZIP 파일로 누락된 자료를 복원할 수 있습니다.',
   ].join('\r\n'));

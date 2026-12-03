@@ -10,6 +10,8 @@ import { contractPhase, contractTermsAt } from '@/lib/contracts';
 import { useTeamAccess } from '@/lib/teamAccess';
 import { statusBadge, statusText } from '@/lib/statusTones';
 import { ContractLink } from '@/components/ContractLink';
+import { AssetEditor } from '@/components/AssetEditor';
+import { BuildingAssetCard } from '@/components/BuildingAssetCard';
 import type { Contract } from '@/lib/types';
 
 interface BuildingsPageProps {
@@ -25,6 +27,8 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
   const [buildingModal, setBuildingModal] = useState<Building | 'new' | 'created' | null>(null);
   const [unitModal, setUnitModal] = useState<'new' | 'created' | Unit | null>(null);
   const [viewBuilding, setViewBuilding] = useState<Building | null>(null);
+  const [assetBuilding, setAssetBuilding] = useState<Building | null>(null);
+  const [assetRevision, setAssetRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -112,7 +116,7 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
 
       {/* 건물 상세 보기 */}
       <Modal
-        open={!!viewBuilding && !unitModal}
+        open={!!viewBuilding && !unitModal && !assetBuilding}
         title={viewBuilding?.name ?? ''}
         onClose={() => setViewBuilding(null)}
       >
@@ -121,6 +125,10 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
             building={viewBuilding}
             units={units.filter((u) => u.building_id === viewBuilding.id)}
             activeContractByUnit={activeContractByUnit}
+            contracts={contracts}
+            today={today}
+            assetRevision={assetRevision}
+            onEditAssets={() => setAssetBuilding(viewBuilding)}
             onAddUnit={() => setUnitModal('new')}
             onEditUnit={(unit) => setUnitModal(unit)}
             onEdit={() => {
@@ -133,6 +141,8 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
           />
         )}
       </Modal>
+
+      {assetBuilding && <AssetEditor building={assetBuilding} onClose={() => setAssetBuilding(null)} onSaved={() => setAssetRevision((value) => value + 1)} />}
 
       {/* 건물 등록/수정 */}
       {buildingModal === 'created' ? (
@@ -185,6 +195,10 @@ function BuildingDetail({
   building,
   units,
   activeContractByUnit,
+  contracts,
+  today,
+  assetRevision,
+  onEditAssets,
   onAddUnit,
   onEditUnit,
   onEdit,
@@ -195,6 +209,10 @@ function BuildingDetail({
   building: Building;
   units: Unit[];
   activeContractByUnit: Map<string, Contract>;
+  contracts: Contract[];
+  today: string;
+  assetRevision: number;
+  onEditAssets: () => void;
   onAddUnit: () => void;
   onEditUnit: (unit: Unit) => void;
   onEdit: () => void;
@@ -212,6 +230,8 @@ function BuildingDetail({
         {building.memo && <p className="mt-1 text-gray-400">{building.memo}</p>}
         <BuildingDetails building={building} />
       </div>
+
+      {isOwner && <BuildingAssetCard building={building} units={units} contracts={contracts} today={today} revision={assetRevision} onEdit={onEditAssets} />}
 
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-gray-900">호실 목록 ({units.length})</h3>

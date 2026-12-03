@@ -29,6 +29,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import { fetchAssetRecords, formatWonShort, portfolioTotals, summarizeBuilding, type AssetRecords } from '@/lib/assets';
 import { useTeamAccess } from '@/lib/teamAccess';
 import { DonutChart, type DonutSegment } from '@/components/DonutChart';
 import { DONUT_COLORS } from '@/lib/chartColors';
@@ -62,7 +63,7 @@ import type { Building, Contract, Payment, Unit } from '@/lib/types';
 import { ContractLink } from '@/components/ContractLink';
 
 export type DashboardDestination = 'buildings' | TenantView | 'receipts' | 'unpaid' | 'contracts' | 'settlements' | 'expiring' | 'operations'
-  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team' | 'tenant-notices' | 'meters' | 'listings' | 'messages' | 'import';
+  | 'expenses' | 'repairs' | 'repair-expenses' | 'fee-notices' | 'reminders' | 'team' | 'tenant-notices' | 'meters' | 'listings' | 'messages' | 'import' | 'assets';
 
 interface DashboardProps {
   buildings: Building[];
@@ -90,12 +91,16 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   // 요금제·미납 안내 설정은 한 번만 불러오고, 다 받기 전에는 카드를 그리지 않는다 (불러오는 중 화면이 덜 채워진 채 보였다가 밀리지 않게).
   const [planUsage, setPlanUsage] = useState<PlanUsage | null>();
   const [remindersOn, setRemindersOn] = useState<boolean | null>();
+  // 자산 현황 카드 (대표만)
+  const [assetRecords, setAssetRecords] = useState<AssetRecords | null>();
   useEffect(() => {
     let active = true;
     fetchUnreadMessages().then((count) => { if (active) setUnreadMessages(count); });
     fetchOwnerReminderSettings().then((settings) => { if (active) setRemindersOn(settings.enabled); }, () => { if (active) setRemindersOn(null); });
     if (isOwner) fetchOwnerPlanUsage().then((data) => { if (active) setPlanUsage(data); }, () => { if (active) setPlanUsage(null); });
     else setPlanUsage(null);
+    if (isOwner) fetchAssetRecords().then((data) => { if (active) setAssetRecords(data); }, () => { if (active) setAssetRecords(null); });
+    else setAssetRecords(null);
     return () => { active = false; };
   }, [isOwner]);
 
@@ -111,7 +116,10 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   const repairExpenses = expenses?.reduce((sum, expense) => sum + (expense.category === 'repair' ? expense.amount : 0), 0);
   const net = totalExpenses === null ? null : stats.paidTotal - totalExpenses;
   const missingCount = missingPaymentContracts(contracts, payments, ym).length;
-  const ready = planUsage !== undefined && remindersOn !== undefined
+  const assetTotals = useMemo(() => assetRecords
+    ? portfolioTotals(buildings.map((building) => summarizeBuilding(building, assetRecords, contracts, units, null, today)))
+    : null, [assetRecords, buildings, contracts, units, today]);
+  const ready = planUsage !== undefined && remindersOn !== undefined && assetRecords !== undefined
     && expenses !== undefined && receipts !== undefined && repairHistory !== undefined;
 
   async function handleGenerate() {
@@ -363,6 +371,39 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '누적 완료', value: formatCount(repairCounts?.completed), tone: statusText('repair_completed') },
           ]}
         />
+        {isOwner && assetTotals && (assetTotals.withInfo > 0 ? (
+          <SummaryCard
+            title="자산 현황"
+            valueLabel="순자산"
+            value={formatWonShort(assetTotals.netAssets)}
+            icon={Landmark}
+            tone="teal"
+            onClick={() => onNavigate('assets')}
+            chart={{ center: formatWonShort(assetTotals.value), centerLabel: '자산가치', segments: [
+              { row: '순자산', value: Math.max(assetTotals.netAssets, 0), text: formatWonShort(assetTotals.netAssets) },
+              { row: '대출', value: assetTotals.loanBalance, text: formatWonShort(assetTotals.loanBalance) },
+              { row: '임대보증금', value: assetTotals.deposits, text: formatWonShort(assetTotals.deposits) },
+            ] }}
+            rows={[
+              { label: '순자산', value: formatWonShort(assetTotals.netAssets) },
+              { label: '대출', value: formatWonShort(assetTotals.loanBalance) },
+              { label: '임대보증금', value: formatWonShort(assetTotals.deposits) },
+            ]}
+          />
+        ) : (
+          <SummaryCard
+            title="자산 현황"
+            value="입력 전"
+            valueTone="text-gray-500"
+            icon={Landmark}
+            tone="teal"
+            onClick={() => onNavigate('assets')}
+            rows={[
+              { label: '매입가·시세·대출', value: '입력하기', tone: 'text-teal-800' },
+              { label: '계산', value: '순자산·수익률' },
+            ]}
+          />
+        ))}
       </section>
 
       {/* 수납 요약 카드 */}

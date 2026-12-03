@@ -24,6 +24,7 @@ import { MeterReadingPage } from '@/components/MeterReadingPage';
 import { VacancyListingsPage } from '@/components/VacancyListingsPage';
 import { MessagesPage } from '@/components/MessagesPage';
 import { ImportPage } from '@/components/ImportPage';
+import { AssetsPage } from '@/components/AssetsPage';
 import { Button } from '@/components/forms';
 import {
   TEAM_ROLE_DESCRIPTIONS, TEAM_ROLE_LABELS, declineTeam, fetchPendingTeamInvites, fetchTeamContext, joinTeam, leaveTeam,
@@ -381,6 +382,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
         {tab === 'meters' && <MeterReadingPage buildings={buildings} backAction={dashboardBack} />}
         {tab === 'listings' && <VacancyListingsPage backAction={dashboardBack} />}
         {tab === 'messages' && <MessagesPage backAction={dashboardBack} />}
+        {tab === 'assets' && !team.is_member && <AssetsPage buildings={buildings} units={units} contracts={contracts} today={today} backAction={dashboardBack} />}
         {tab === 'import' && <ImportPage buildings={buildings} units={units} contracts={contracts} reload={() => reload(false)} backAction={dashboardBack} />}
         {tab === 'operations' && (
           <OperationsPage buildings={buildings} units={units} contracts={contracts} payments={payments} today={today} reload={() => reload(false)} />
