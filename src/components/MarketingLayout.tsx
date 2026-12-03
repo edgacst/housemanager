@@ -30,7 +30,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
   return (
     <div onClick={onLinkClick} className="marketing-site relative bg-white text-[#10233a] [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4">
       <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-md focus:bg-white focus:px-4 focus:py-2">본문으로 이동</a>
-      <header className="relative z-10 border-b border-white/15 bg-[#07182d] text-white">
+      <header className="relative z-10 border-b border-white/15 bg-[#123f5f] text-white">
         <div className={`${container} grid grid-cols-[1fr_auto] items-center gap-x-3 max-[359px]:gap-x-2 max-[359px]:px-3 ${user
           ? 'sm:grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-x-7'
           : 'md:grid-cols-[1fr_auto_1fr] md:gap-x-7'}`}>
