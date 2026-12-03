@@ -1,3 +1,10 @@
+/* 제목의 바뀌는 단어 전용 글꼴: Black Han Sans (OFL). 오늘도·수납도·계약도·자산도 글자만 담은 15KB 파일 */
+@font-face {
+  font-family: 'HM Hero Words';
+  src: url('/fonts/black-han-sans-hero.woff2') format('woff2');
+  font-display: swap;
+}
+
 .landing-page {
   background: #fbfcfa;
   color: #142a36;
@@ -202,7 +209,8 @@
 .landing-bento { box-shadow: 0 1px 2px rgb(16 35 58 / 4%); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .landing-gradient-text { animation: landing-shimmer 6s ease-in-out infinite; }
+  .landing-gradient-text,
+  .landing-word-gold { animation: landing-shimmer 6s ease-in-out infinite; }
 
   .landing-aurora-a { animation: landing-drift-a 18s ease-in-out infinite alternate; }
   .landing-aurora-b { animation: landing-drift-b 22s ease-in-out infinite alternate; }
@@ -308,4 +316,17 @@
   0%, 100% { transform: translate(0, 0) rotate(-1.5deg); }
   35% { transform: translate(6px, -12px) rotate(0deg); }
   70% { transform: translate(-4px, -5px) rotate(-2.5deg); }
+}
+
+/* 바뀌는 단어: 민트색 "한눈에."와 구분되는 금빛-산호 그라데이션과 굵은 제목 글꼴 */
+.landing-word-gold {
+  font-family: 'HM Hero Words', 'Pretendard', 'Noto Sans KR', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
+  background: linear-gradient(100deg, #ffe08a 0%, #ffb36b 40%, #ff8f7a 60%, #ffe08a 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
 }

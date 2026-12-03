@@ -165,6 +165,43 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   const monthlyFeeTotal = monthlyLeases.reduce((sum, contract) => sum + contractTermsAt(contract, today).maintenance_fee, 0);
   const formerContracts = portfolio.contractsByPhase.expired + portfolio.contractsByPhase.terminated;
 
+  // 자산 현황 카드: 화면이 넓으면 입금 내역 카드 오른쪽 여백에 따로 떠서 스크롤을 따라오고, 좁으면 카드 묶음 마지막 줄 오른쪽에 놓인다
+  const assetCard = (placement: string) => isOwner && !free && assetTotals && (assetTotals.withInfo > 0 ? (
+          <SummaryCard
+            title="자산 현황"
+            valueLabel="순자산"
+            value={formatWonShort(assetTotals.netAssets)}
+            icon={Landmark}
+            tone="teal"
+            className={placement}
+            onClick={() => onNavigate('assets')}
+            chart={{ center: formatWonShort(assetTotals.value), centerLabel: '자산가치', segments: [
+              { row: '순자산', value: Math.max(assetTotals.netAssets, 0), text: formatWonShort(assetTotals.netAssets) },
+              { row: '대출', value: assetTotals.loanBalance, text: formatWonShort(assetTotals.loanBalance) },
+              { row: '임대보증금', value: assetTotals.deposits, text: formatWonShort(assetTotals.deposits) },
+            ] }}
+            rows={[
+              { label: '순자산', value: formatWonShort(assetTotals.netAssets) },
+              { label: '대출', value: formatWonShort(assetTotals.loanBalance) },
+              { label: '임대보증금', value: formatWonShort(assetTotals.deposits) },
+            ]}
+          />
+        ) : (
+          <SummaryCard
+            title="자산 현황"
+            value="입력 전"
+            valueTone="text-gray-500"
+            icon={Landmark}
+            tone="teal"
+            className={placement}
+            onClick={() => onNavigate('assets')}
+            rows={[
+              { label: '매입가·시세·대출', value: '입력하기', tone: 'text-teal-800' },
+              { label: '계산', value: '순자산·수익률' },
+            ]}
+          />
+  ));
+
   const unitById = new Map(units.map((u) => [u.id, u]));
   const rateColor =
     stats.rate >= 90 ? 'text-green-800' : stats.rate >= 60 ? 'text-amber-800' : 'text-red-700';
@@ -204,6 +241,13 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
       {remindersOn === false && !free && <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />}
       <PlanUsageCard today={today} info={planUsage} />
 
+      <div className="relative space-y-5">
+      {/* 넓은 화면: 자산 현황 카드를 오른쪽 여백에 따로 두고 스크롤을 따라오게 한다 */}
+      {isOwner && !free && assetTotals && (
+        <aside aria-label="자산 현황" className="absolute inset-y-0 left-full ml-5 hidden w-44 min-[1440px]:block">
+          <div className="sticky top-24">{assetCard('cloud-float w-full')}</div>
+        </aside>
+      )}
       <section aria-label="임대 운영 현황" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
         <SummaryCard
           title="건물·호실"
@@ -376,41 +420,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
             { label: '누적 완료', value: formatCount(repairCounts?.completed), tone: statusText('repair_completed') },
           ]}
         />}
-        {isOwner && !free && assetTotals && (assetTotals.withInfo > 0 ? (
-          <SummaryCard
-            title="자산 현황"
-            valueLabel="순자산"
-            value={formatWonShort(assetTotals.netAssets)}
-            icon={Landmark}
-            tone="teal"
-            className={floatingCard}
-            onClick={() => onNavigate('assets')}
-            chart={{ center: formatWonShort(assetTotals.value), centerLabel: '자산가치', segments: [
-              { row: '순자산', value: Math.max(assetTotals.netAssets, 0), text: formatWonShort(assetTotals.netAssets) },
-              { row: '대출', value: assetTotals.loanBalance, text: formatWonShort(assetTotals.loanBalance) },
-              { row: '임대보증금', value: assetTotals.deposits, text: formatWonShort(assetTotals.deposits) },
-            ] }}
-            rows={[
-              { label: '순자산', value: formatWonShort(assetTotals.netAssets) },
-              { label: '대출', value: formatWonShort(assetTotals.loanBalance) },
-              { label: '임대보증금', value: formatWonShort(assetTotals.deposits) },
-            ]}
-          />
-        ) : (
-          <SummaryCard
-            title="자산 현황"
-            value="입력 전"
-            valueTone="text-gray-500"
-            icon={Landmark}
-            tone="teal"
-            className={floatingCard}
-            onClick={() => onNavigate('assets')}
-            rows={[
-              { label: '매입가·시세·대출', value: '입력하기', tone: 'text-teal-800' },
-              { label: '계산', value: '순자산·수익률' },
-            ]}
-          />
-        ))}
+        {assetCard('cloud-float col-start-2 md:col-start-4 lg:col-start-5 min-[1440px]:hidden')}
       </section>
 
       {!free && <>
@@ -627,6 +637,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         )}
       </div>
       </>}
+      </div>
       </>}
 
       {payTarget && (
@@ -642,9 +653,6 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
     </div>
   );
 }
-
-/** 자산 현황 카드: 마지막 줄 오른쪽 빈자리에서 구름처럼 천천히 떠다닌다 */
-const floatingCard = 'col-start-2 md:col-start-4 lg:col-start-5 cloud-float';
 
 interface SummaryCardProps {
   className?: string;
