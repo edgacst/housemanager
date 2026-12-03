@@ -47,6 +47,7 @@ import { expenseSummary } from '@/lib/expenses';
 import { generateMonthlyPayments } from '@/lib/payments';
 import { fetchOwnerReminderSettings } from '@/lib/arrearsReminders';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
+import { fetchOwnerPlanUsage, type PlanUsage } from '@/lib/accountPlan';
 import { currentJeonseLeases, currentMonthlyLeases, groupTenants } from '@/lib/tenants';
 import { useMonthlyExpenses } from '@/lib/useMonthlyExpenses';
 import { useMonthlyReceipts } from '@/lib/useMonthlyReceipts';
@@ -84,11 +85,17 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   const [generating, setGenerating] = useState(false);
   const [genMessage, setGenMessage] = useState<string | null>(null);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  // 요금제·미납 안내 설정은 한 번만 불러오고, 다 받기 전에는 카드를 그리지 않는다 (불러오는 중 화면이 덜 채워진 채 보였다가 밀리지 않게).
+  const [planUsage, setPlanUsage] = useState<PlanUsage | null>();
+  const [remindersOn, setRemindersOn] = useState<boolean | null>();
   useEffect(() => {
     let active = true;
     fetchUnreadMessages().then((count) => { if (active) setUnreadMessages(count); });
+    fetchOwnerReminderSettings().then((settings) => { if (active) setRemindersOn(settings.enabled); }, () => { if (active) setRemindersOn(null); });
+    if (isOwner) fetchOwnerPlanUsage().then((data) => { if (active) setPlanUsage(data); }, () => { if (active) setPlanUsage(null); });
+    else setPlanUsage(null);
     return () => { active = false; };
-  }, []);
+  }, [isOwner]);
 
   const { ym } = stats;
   const { expenses } = useMonthlyExpenses(ym);
@@ -102,6 +109,8 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
   const repairExpenses = expenses?.reduce((sum, expense) => sum + (expense.category === 'repair' ? expense.amount : 0), 0);
   const net = totalExpenses === null ? null : stats.paidTotal - totalExpenses;
   const missingCount = missingPaymentContracts(contracts, payments, ym).length;
+  const ready = planUsage !== undefined && remindersOn !== undefined
+    && expenses !== undefined && receipts !== undefined && repairHistory !== undefined;
 
   async function handleGenerate() {
     setGenerating(true);
@@ -174,8 +183,13 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
         </div>
       </div>
 
-      <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />
-      {isOwner && <PlanUsageCard today={today} />}
+      {!ready ? (
+        <div role="status" aria-label="대시보드를 불러오는 중" className="flex min-h-[50vh] items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-blue-600 border-t-transparent" />
+        </div>
+      ) : <>
+      {remindersOn === false && <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />}
+      <PlanUsageCard today={today} info={planUsage} />
 
       <section aria-label="임대 운영 현황" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
         <SummaryCard
@@ -557,6 +571,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           </ul>
         )}
       </div>
+      </>}
 
       {payTarget && (
         <PaymentModal
@@ -654,13 +669,7 @@ function SummaryCard({ title, value, valueLabel, valueTone = 'text-gray-900', ic
 
 /** 미납이 있는데 자동 안내가 꺼져 있으면 설정 안내를 보여 준다. */
 function ReminderOffNotice({ unpaidCount, onSetup }: { unpaidCount: number; onSetup: () => void }) {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  useEffect(() => {
-    let active = true;
-    fetchOwnerReminderSettings().then((settings) => { if (active) setEnabled(settings.enabled); }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
-  if (enabled !== false || unpaidCount === 0) return null;
+  if (unpaidCount === 0) return null;
   return (
     <div data-tone="indigo" className="tinted-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 shadow-sm">
       <p className="text-sm text-gray-800">

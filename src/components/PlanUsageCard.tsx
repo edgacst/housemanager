@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
 import { BadgeCheck } from 'lucide-react';
-import { PLAN_LABELS, daysLeft, fetchOwnerPlanUsage, storageText, usageRatio, type PlanUsage } from '@/lib/accountPlan';
+import { PLAN_LABELS, daysLeft, storageText, usageRatio, type PlanUsage } from '@/lib/accountPlan';
 import { formatDate } from '@/lib/format';
 
 /**
@@ -38,15 +37,7 @@ function UsageBar({ label, title, used, limit, unit, usedText, limitText }: {
 }
 
 /** 대시보드의 현재 요금제와 사용량 */
-export function PlanUsageCard({ today }: { today: string }) {
-  const [info, setInfo] = useState<PlanUsage | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetchOwnerPlanUsage().then((data) => { if (active) setInfo(data); }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
-
+export function PlanUsageCard({ today, info }: { today: string; info: PlanUsage | null }) {
   if (!info) return null;
   const left = daysLeft(info.ends_at, today);
   const { limits, usage } = info;
