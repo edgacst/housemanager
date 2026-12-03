@@ -100,8 +100,10 @@ const expenseLabels = { repair: '수리비', tax: '세금', loan_interest: '대�
 const repairStatus = (status) => ({ received: 'submitted', checking: 'in_progress', scheduled: 'in_progress', hold: 'in_progress', done: 'completed' })[status] ?? 'submitted';
 const won = (amount) => `${Number(amount).toLocaleString('ko-KR')}원`;
 
-const owners = users.filter((user) => !user.accountOwnerId);
-const members = users.filter((user) => user.accountOwnerId && users.some((owner) => owner.id === user.accountOwnerId));
+// 하우스렌트는 대표 계정의 accountOwnerId에 자기 id를 넣는다(비어 있는 예전 자료도 대표로 본다).
+const isOwnerAccount = (user) => !user.accountOwnerId || user.accountOwnerId === user.id;
+const owners = users.filter(isOwnerAccount);
+const members = users.filter((user) => !isOwnerAccount(user) && owners.some((owner) => owner.id === user.accountOwnerId));
 function memberRole(user) {
   if (user.accountRole === 'manager') return 'admin';
   const features = parseList(user.accountFeatures);
@@ -213,7 +215,7 @@ for (const user of [...owners, ...members]) {
   if (mapped) { accountMap.push({ src: user.id, id: mapped, existing: true }); continue; }
   const existing = psql(`SELECT id FROM auth.users WHERE lower(email) = ${sqlText(email)} LIMIT 1;`);
   if (existing) { accountMap.push({ src: user.id, id: existing, existing: true }); continue; }
-  const isOwner = !user.accountOwnerId;
+  const isOwner = isOwnerAccount(user);
   const response = await fetch(`${settings.authOrigin}/admin/users`, {
     method: 'POST', headers: { Authorization: `Bearer ${serviceToken()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
