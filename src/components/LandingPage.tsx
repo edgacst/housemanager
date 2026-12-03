@@ -386,7 +386,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
   return (
     <main ref={pageRef} id="content" tabIndex={-1} className="landing-page">
       {/* ───────── 첫 화면 ───────── */}
-      <section aria-labelledby="landing-title" className="landing-hero relative isolate overflow-hidden text-white">
+      <section aria-labelledby="landing-title" className="landing-hero relative isolate overflow-clip text-white">
         <img src="/landing-hero-v2.webp" alt="" {...{ fetchpriority: 'high' }}
           className="landing-hero-photo pointer-events-none absolute inset-0 -z-30 h-full w-full object-cover object-[72%_58%] md:object-[right_60%]" />
         <div aria-hidden="true" className="landing-hero-shade pointer-events-none absolute inset-0 -z-20" />
@@ -444,7 +444,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
       <LandingWorkflow />
 
       {/* ───────── 모든 기능 ───────── */}
-      <section id="features" aria-labelledby="features-heading" className="relative scroll-mt-6 overflow-hidden bg-[#fbfcfa]">
+      <section id="features" aria-labelledby="features-heading" className="relative scroll-mt-6 overflow-clip bg-[#fbfcfa]">
         <div aria-hidden="true" className="landing-soft-glow pointer-events-none absolute -right-40 -top-40 size-[34rem] rounded-full" />
         <div className={`${container} relative py-16 sm:py-24`}>
           <div data-reveal className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
@@ -476,7 +476,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
       </section>
 
       {/* ───────── 자동으로 돌아가는 한 달 ───────── */}
-      <section aria-labelledby="flow-heading" className="landing-flow relative overflow-hidden bg-[#0b2029] text-white">
+      <section aria-labelledby="flow-heading" className="landing-flow relative overflow-clip bg-[#0b2029] text-white">
         <div aria-hidden="true" className="landing-aurora pointer-events-none absolute inset-0">
           <span className="landing-aurora-blob landing-aurora-b opacity-60" />
         </div>
@@ -648,7 +648,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
       </section>
 
       {/* ───────── 시작하기 ───────── */}
-      <section id="getting-started" aria-labelledby="start-heading" className="landing-cta relative scroll-mt-6 overflow-hidden bg-[#102938] text-white">
+      <section id="getting-started" aria-labelledby="start-heading" className="landing-cta relative scroll-mt-6 overflow-clip bg-[#102938] text-white">
         <div aria-hidden="true" className="landing-aurora pointer-events-none absolute inset-0">
           <span className="landing-aurora-blob landing-aurora-a opacity-50" />
           <span className="landing-aurora-blob landing-aurora-c opacity-50" />
