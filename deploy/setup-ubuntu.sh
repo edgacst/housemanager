@@ -37,6 +37,10 @@ if ! command -v /usr/lib/postgresql/18/bin/postgres >/dev/null 2>&1; then
 fi
 systemctl enable --now postgresql
 
+say "한국 시간대 (청구일·미납·안내 날짜 계산 기준)"
+timedatectl set-timezone Asia/Seoul
+sudo -u postgres psql -qX -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET timezone = 'Asia/Seoul';" -c "ALTER SYSTEM SET log_timezone = 'Asia/Seoul';" -c "SELECT pg_reload_conf();" >/dev/null
+
 say "Node.js 24"
 if ! node --version 2>/dev/null | grep -q '^v24\.'; then
   curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
