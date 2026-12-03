@@ -294,7 +294,7 @@ function RotatingWord() {
       {/* 모든 단어를 한 칸에 겹쳐 두어 가장 긴 단어 폭을 유지한다 (글자가 바뀌어도 제목이 흔들리지 않게) */}
       <span aria-hidden="true" className="landing-words inline-grid align-bottom">
         {rotatingWords.map((word, i) => (
-          <span key={word} data-active={i === index ? '' : undefined} className="landing-word landing-word-gold [grid-area:1/1] pr-[.04em] text-left">{word}</span>
+          <span key={word} data-active={i === index ? '' : undefined} className="landing-word landing-word-gold [grid-area:1/1] text-left">{word}</span>
         ))}
       </span>
     </>

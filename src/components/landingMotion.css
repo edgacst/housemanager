@@ -1,10 +1,3 @@
-/* 제목의 바뀌는 단어 전용 글꼴: Black Han Sans (OFL). 오늘도·수납도·계약도·자산도 글자만 담은 15KB 파일 */
-@font-face {
-  font-family: 'HM Hero Words';
-  src: url('/fonts/black-han-sans-hero.woff2') format('woff2');
-  font-display: swap;
-}
-
 .landing-page {
   background: #fbfcfa;
   color: #142a36;
@@ -318,15 +311,15 @@
   70% { transform: translate(-4px, -5px) rotate(-2.5deg); }
 }
 
-/* 바뀌는 단어: 민트색 "한눈에."와 구분되는 금빛-산호 그라데이션과 굵은 제목 글꼴 */
+/* 바뀌는 단어: 제목과 같은 글꼴·크기로, 단어마다 다른 색 그라데이션 (민트색 "한눈에."와 구분) */
 .landing-word-gold {
-  font-family: 'HM Hero Words', 'Pretendard', 'Noto Sans KR', sans-serif;
-  font-weight: 400;
-  letter-spacing: 0;
-  background: linear-gradient(100deg, #ffe08a 0%, #ffb36b 40%, #ff8f7a 60%, #ffe08a 100%);
+  background: linear-gradient(100deg, var(--word-a) 0%, var(--word-b) 50%, var(--word-a) 100%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-shadow: none;
 }
+.landing-word-gold:nth-child(1) { --word-a: #ffe08a; --word-b: #ffab6b; } /* 오늘도: 금빛 */
+.landing-word-gold:nth-child(2) { --word-a: #bae6fd; --word-b: #60a5fa; } /* 수납도: 하늘 */
+.landing-word-gold:nth-child(3) { --word-a: #f5d0fe; --word-b: #f472b6; } /* 계약도: 분홍 */
+.landing-word-gold:nth-child(4) { --word-a: #d9f99d; --word-b: #4ade80; } /* 자산도: 연두 */
