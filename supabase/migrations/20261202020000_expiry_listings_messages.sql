@@ -118,13 +118,13 @@ GRANT EXECUTE ON FUNCTION public.due_lease_expiry_notices(uuid, boolean), public
 
 -- Expiry notices about to go out, for the reminder screen (only contracts the caller can see).
 CREATE FUNCTION public.owner_due_lease_expiry_notices()
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION '로그인이 필요합니다.' USING ERRCODE = '42501'; END IF;
   RETURN COALESCE((SELECT jsonb_agg(item) FROM jsonb_array_elements(public.due_lease_expiry_notices(public.acting_owner(), false)) item
     WHERE public.contract_access((item ->> 'contract_id')::uuid, 'view')), '[]'::jsonb);
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.owner_due_lease_expiry_notices() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.owner_due_lease_expiry_notices() TO authenticated;
 
