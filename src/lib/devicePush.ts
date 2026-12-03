@@ -1,3 +1,4 @@
+import { isAuthSessionMissingError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 const publicKey = import.meta.env.VITE_DEVICE_PUSH_KEY as string | undefined;
@@ -124,6 +125,22 @@ export async function signOutWithDevicePush() {
     clearTimeout(timeout);
   }
   const result = await supabase.auth.signOut();
-  if (!result.error) syncDeviceAppBadge(null);
+  if (!result.error) {
+    syncDeviceAppBadge(null);
+    return result;
+  }
+  // 서버에 이 로그인 기록이 없을 때(데이터 복원으로 그 뒤에 만든 로그인이 사라진 경우 등)에도 이 기기에서는 반드시 로그아웃되게 한다.
+  if (isAuthSessionMissingError(result.error)) {
+    // 사라진 로그인의 갱신 토큰은 서버가 거절하므로, 갱신을 시도하면 라이브러리가 저장된 로그인을 지우고 로그아웃 이벤트를 보낸다.
+    await supabase.auth.refreshSession().catch(() => undefined);
+    const { data } = await supabase.auth.getSession();
+    if (data.session) {
+      // 그래도 남아 있으면 저장된 로그인 정보를 직접 지우고 화면을 새로 연다.
+      Object.keys(localStorage).filter((key) => /^sb-.+-auth-token$/.test(key)).forEach((key) => localStorage.removeItem(key));
+      window.location.reload();
+    }
+    syncDeviceAppBadge(null);
+    return { error: null };
+  }
   return result;
 }
