@@ -47,6 +47,7 @@ import { expenseSummary } from '@/lib/expenses';
 import { generateMonthlyPayments } from '@/lib/payments';
 import { fetchOwnerReminderSettings } from '@/lib/arrearsReminders';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
+import { PageLoading } from '@/components/PageLoading';
 import { fetchOwnerPlanUsage, type PlanUsage } from '@/lib/accountPlan';
 import { currentJeonseLeases, currentMonthlyLeases, groupTenants } from '@/lib/tenants';
 import { useMonthlyExpenses } from '@/lib/useMonthlyExpenses';
@@ -184,9 +185,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
       </div>
 
       {!ready ? (
-        <div role="status" aria-label="대시보드를 불러오는 중" className="flex min-h-[50vh] items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-blue-600 border-t-transparent" />
-        </div>
+        <PageLoading label="대시보드를 불러오는 중" overlay />
       ) : <>
       {remindersOn === false && <ReminderOffNotice unpaidCount={stats.unpaidCount} onSetup={() => onNavigate('reminders')} />}
       <PlanUsageCard today={today} info={planUsage} />

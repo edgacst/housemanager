@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 /** text: 말풍선에 보일 값 (예: "14실", "120만원"). 없으면 숫자를 그대로 쓴다. */
 export interface DonutSegment { label: string; value: number; color: string; text?: string }
@@ -17,12 +17,8 @@ export function DonutChart({ segments, center, size = 128, thickness = 14, label
   /** 화면 낭독기용 설명 */
   label: string;
 }) {
-  const [drawn, setDrawn] = useState(false);
+  // 처음부터 다 그린 상태로 보여 준다 (빈 회색 고리가 먼저 보이면 덜 된 화면처럼 보임). 값이 바뀔 때만 부드럽게 움직인다.
   const [hover, setHover] = useState<number | null>(null);
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setDrawn(true));
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
   const radius = 50 - thickness / 2;
   const circle = 2 * Math.PI * radius;
   const total = segments.reduce((sum, segment) => sum + Math.max(segment.value, 0), 0);
@@ -47,7 +43,7 @@ export function DonutChart({ segments, center, size = 128, thickness = 14, label
             strokeWidth={hover === arc.index ? thickness + 3 : thickness}
             className="pointer-events-none motion-safe:transition-[stroke-dasharray,stroke-dashoffset,stroke-width] motion-safe:duration-700 motion-safe:ease-out"
             style={{ opacity: hover === null || hover === arc.index ? 1 : 0.35 }}
-            strokeDasharray={`${drawn ? Math.max(arc.length - gap, 0.01) : 0} ${circle}`} strokeDashoffset={drawn ? -arc.offset : 0} />
+            strokeDasharray={`${Math.max(arc.length - gap, 0.01)} ${circle}`} strokeDashoffset={-arc.offset} />
         ))}
         {/* 마우스 감지 영역: 조각보다 넓게 잡는다 */}
         {arcs.map((arc) => (

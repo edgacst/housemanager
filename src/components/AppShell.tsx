@@ -30,6 +30,7 @@ import {
   type PendingTeamInvite, type TeamContext,
 } from '@/lib/team';
 import { TeamAccessContext } from '@/lib/teamAccess';
+import { PageLoading } from '@/components/PageLoading';
 
 type Tab = 'dashboard' | DashboardDestination;
 
@@ -82,7 +83,7 @@ export function AppShell({ siteAdmin }: { siteAdmin: boolean }) {
     return () => { cancelled = true; };
   }, [attempt]);
 
-  if (team === undefined) return <ShellMessage><div className="h-8 w-8 animate-spin rounded-full border-blue-600 border-t-transparent" style={{ borderWidth: 3 }} /></ShellMessage>;
+  if (team === undefined) return <PageLoading />;
   if (team === null) return (
     <ShellMessage>
       <p role="alert" className="text-sm text-red-700">계정 권한을 불러오지 못했습니다.</p>
@@ -253,16 +254,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
     expiring: stats.expiring.length,
   };
 
-  if (loading) {
-    return (
-      <div className="landlord-app min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-3 border-blue-600 border-t-transparent" style={{ borderWidth: 3 }} />
-          <p className="text-sm text-gray-500">데이터를 불러오는 중...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoading label="데이터를 불러오는 중" />;
 
   if (error) {
     return (

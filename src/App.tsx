@@ -18,6 +18,7 @@ import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/forms';
 import { TenantPortal } from '@/components/TenantPortal';
 import { ResetPasswordPage } from '@/components/ResetPasswordPage';
+import { PageLoading } from '@/components/PageLoading';
 /** 예전 초대 링크 주소. 이제 팀원은 대표가 등록한 이메일로 가입·로그인하면 자동으로 합류하므로 관리 화면으로 보낸다. */
 const LEGACY_TEAM_INVITE_PATH = '/team-invite';
 
@@ -159,11 +160,7 @@ function SignedInPortal({ entry, managed, path }: { entry: PortalRole; managed: 
 }
 
 function PortalLoading() {
-  return (
-    <div role="status" aria-label="화면을 불러오는 중" className="flex min-h-screen items-center justify-center bg-gray-50">
-      <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-blue-600 border-t-transparent" />
-    </div>
-  );
+  return <PageLoading />;
 }
 
 export default function App() {
