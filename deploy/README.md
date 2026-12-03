@@ -65,6 +65,8 @@ HOUSEMANAGER_MAIL_FROM=no-reply@houserent365.com
 
 ## 백업
 
+두 종류 백업의 차이와 복원 전 주의 사항은 [`../BACKUP.md`](../BACKUP.md)를 먼저 읽으세요.
+
 - 서버가 하루 한 번 `/var/lib/housemanager/backups`에 DB 전체를 백업하고 14일이 지난 파일은 지웁니다 (`HOUSEMANAGER_BACKUP_KEEP_DAYS`로 변경).
 - 서버 장애에 대비해 이 폴더를 다른 곳(개인 PC, 다른 저장소)에 주기적으로 내려받아 두세요. 예: `scp root@서버IP:/var/lib/housemanager/backups/*.dump ./`
 - `/etc/housemanager/housemanager.env`(비밀 값)도 안전한 곳에 따로 보관하세요. 이 파일이 없으면 백업을 복원해도 로그인 키가 달라집니다.
