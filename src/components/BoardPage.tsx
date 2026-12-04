@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, Clock3, EyeOff, Lock, MessageSquareText, PenLine, ShieldCheck, Eye } from 'lucide-react';
+import { ArrowLeft, EyeOff, Lock, MessageSquareText, PenLine, ShieldCheck } from 'lucide-react';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { useAuth } from '@/lib/auth';
 import {
@@ -38,10 +38,10 @@ export function BoardPage({ search, navigate }: { search: string; navigate: (hre
   );
 }
 
-function StatusBadge({ status }: { status: 'waiting' | 'answered' }) {
+function StatusText({ status }: { status: 'waiting' | 'answered' }) {
   return status === 'answered'
-    ? <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#e0f5f2] px-2 py-0.5 text-xs font-bold text-[#14655f]"><CheckCircle2 size={12} aria-hidden="true" /> 답변 완료</span>
-    : <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800"><Clock3 size={12} aria-hidden="true" /> 답변 대기</span>;
+    ? <span className="font-semibold text-[#14655f]">답변 완료</span>
+    : <span className="font-semibold text-amber-700">답변 대기</span>;
 }
 
 function useSignedIn() {
@@ -104,41 +104,47 @@ function BoardListView({ search }: { search: string }) {
       </div>}
       {list && list !== 'error' && (
         <>
-          <div data-tone="sky" className="tinted-card mt-4 overflow-hidden rounded-2xl">
-            {list.rows.length ? (
-              <ul className="divide-y divide-slate-200">
-                {list.rows.map((row, index) => (
-                  <li key={row.id}>
-                    <a href={`/qna?id=${row.id}`} className={`flex items-center gap-3 px-4 py-3 hover:bg-white/60 sm:px-5 ${row.hidden ? 'opacity-60' : ''}`}>
-                      <span className="hidden w-10 shrink-0 text-center text-sm tabular-nums text-slate-500 sm:block">
-                        {boardListNumber(list.total, filter.page, list.page_size, index)}
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
-                        <span className="order-1 flex shrink-0 items-center gap-1.5">
-                          <span className="rounded-md bg-white px-1.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{boardCategoryLabel(row.category)}</span>
-                          <StatusBadge status={row.status} />
-                          {row.hidden && <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><EyeOff size={12} aria-hidden="true" /><span className="hidden sm:inline">숨김</span><span className="sr-only sm:hidden">숨김</span></span>}
-                        </span>
-                        <span className="order-3 flex min-w-0 basis-full items-center gap-1.5 font-semibold text-[#10233a] sm:order-2 sm:flex-1 sm:basis-auto">
-                          {row.secret && <Lock size={14} aria-label="비밀글" className="shrink-0 text-slate-500" />}
-                          <span className="min-w-0 truncate">{row.title ?? '비밀글입니다'}</span>
-                          {row.reply_count > 0 && <span className="shrink-0 text-sm font-bold text-[#14655f]">[{row.reply_count}]</span>}
-                        </span>
-                        <span className="order-2 ml-auto shrink-0 whitespace-nowrap text-xs text-slate-500 sm:order-3">
-                          <span>{row.author_label}{row.mine && ' (나)'} · </span><time dateTime={row.created_at}>{boardShortDate.format(new Date(row.created_at))}</time>
-                          <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-white px-1.5 py-px align-middle font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"><Eye size={11} aria-hidden="true" /><span className="sr-only">조회 </span>{row.view_count.toLocaleString('ko-KR')}</span>
-                        </span>
-                      </span>
+          <table aria-label="문의게시판 글 목록" className="mt-4 w-full table-fixed border-t-2 border-[#10233a] text-sm">
+            <thead className="hidden border-b border-slate-300 bg-slate-50 text-slate-700 sm:table-header-group">
+              <tr>
+                <th scope="col" className="w-16 py-2.5 font-semibold">번호</th>
+                <th scope="col" className="w-24 py-2.5 font-semibold">분류</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">제목</th>
+                <th scope="col" className="w-24 py-2.5 font-semibold">상태</th>
+                <th scope="col" className="w-32 py-2.5 font-semibold">글쓴이</th>
+                <th scope="col" className="w-20 py-2.5 font-semibold">날짜</th>
+                <th scope="col" className="w-16 py-2.5 font-semibold">조회</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.rows.length ? list.rows.map((row, index) => (
+                <tr key={row.id} className={`border-b border-slate-200 hover:bg-slate-50 ${row.hidden ? 'opacity-60' : ''}`}>
+                  <td className="hidden py-3 text-center tabular-nums text-slate-500 sm:table-cell">{boardListNumber(list.total, filter.page, list.page_size, index)}</td>
+                  <td className="hidden py-3 text-center text-slate-600 sm:table-cell">{boardCategoryLabel(row.category)}</td>
+                  <td className="px-3 py-3 sm:px-3">
+                    <a href={`/qna?id=${row.id}`} className="flex min-w-0 items-center gap-1.5 font-medium text-[#10233a] hover:underline">
+                      {row.secret && <Lock size={14} aria-label="비밀글" className="shrink-0 text-slate-500" />}
+                      <span className="min-w-0 truncate">{row.title ?? '비밀글입니다'}</span>
+                      {row.reply_count > 0 && <span className="shrink-0 font-bold text-[#14655f]">[{row.reply_count}]</span>}
+                      {row.hidden && <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-slate-500"><EyeOff size={12} aria-hidden="true" />숨김</span>}
                     </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-4 py-14 text-center text-sm text-slate-600">
-                {filter.page > 1 ? '이 페이지에 표시할 글이 없습니다.' : filter.mine ? '아직 쓴 글이 없습니다.' : '아직 올라온 글이 없습니다. 첫 문의를 남겨 주세요.'}
-              </p>
-            )}
-          </div>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 sm:hidden">
+                      <span>{boardCategoryLabel(row.category)}</span>·<StatusText status={row.status} />·<span>{row.author_label}{row.mine && ' (나)'}</span>·
+                      <time dateTime={row.created_at}>{boardShortDate.format(new Date(row.created_at))}</time>·<span>조회 {row.view_count.toLocaleString('ko-KR')}</span>
+                    </span>
+                  </td>
+                  <td className="hidden py-3 text-center sm:table-cell"><StatusText status={row.status} /></td>
+                  <td className="hidden truncate px-2 py-3 text-center text-slate-600 sm:table-cell">{row.author_label}{row.mine && ' (나)'}</td>
+                  <td className="hidden py-3 text-center tabular-nums text-slate-500 sm:table-cell"><time dateTime={row.created_at}>{boardShortDate.format(new Date(row.created_at))}</time></td>
+                  <td className="hidden py-3 text-center tabular-nums text-slate-500 sm:table-cell">{row.view_count.toLocaleString('ko-KR')}</td>
+                </tr>
+              )) : (
+                <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-600">
+                  {filter.page > 1 ? '이 페이지에 표시할 글이 없습니다.' : filter.mine ? '아직 쓴 글이 없습니다.' : '아직 올라온 글이 없습니다. 첫 문의를 남겨 주세요.'}
+                </td></tr>
+              )}
+            </tbody>
+          </table>
           {(filter.page > 1 || list.total > filter.page * list.page_size) && (
             <nav aria-label="게시판 페이지" className="mt-5 flex flex-wrap items-center justify-center gap-3">
               {filter.page > 1 && <a href={boardListHref({ ...filter, page: filter.page - 1 })} className={linkButton}>이전</a>}
@@ -212,7 +218,7 @@ function BoardDetail({ id, navigate }: { id: string; navigate: (href: string) =>
       </div>}
       {post === null && <p className="py-12 text-center text-sm text-slate-600">글을 찾을 수 없습니다. 지워졌거나 숨겨진 글일 수 있습니다.</p>}
       {post && post !== 'error' && post.locked && (
-        <div data-tone="sky" className="tinted-card mt-5 rounded-2xl px-5 py-12 text-center">
+        <div className="mt-5 border-y-2 border-t-[#10233a] border-b-slate-200 px-5 py-12 text-center">
           <Lock size={28} aria-hidden="true" className="mx-auto text-slate-500" />
           <p className="mt-3 font-semibold text-[#10233a]">비밀글입니다.</p>
           <p className="mt-1 text-sm text-slate-600">{signedIn ? '글쓴이와 운영자만 볼 수 있습니다.' : '글쓴이라면 로그인한 뒤 다시 열어 주세요.'}</p>
@@ -221,24 +227,24 @@ function BoardDetail({ id, navigate }: { id: string; navigate: (href: string) =>
       )}
       {post && post !== 'error' && !post.locked && (
         <>
-          <article data-tone="sky" className="tinted-card mt-5 rounded-2xl px-5 py-6 sm:px-8 sm:py-8">
-            <header className="tint-divider border-b pb-5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-md bg-white px-1.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{boardCategoryLabel(post.category)}</span>
-                <StatusBadge status={post.status} />
-                {post.secret && <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600"><Lock size={12} aria-hidden="true" /> 비밀글</span>}
-                {post.hidden && <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><EyeOff size={12} aria-hidden="true" /> 숨긴 글 (운영자에게만 보임)</span>}
-              </div>
-              <h2 className="mt-2 break-words text-2xl font-bold tracking-tight sm:text-3xl">{post.title}</h2>
-              <p className="mt-2 text-sm text-slate-600">
-                {post.author_label}{post.mine && ' (나)'} · <time dateTime={post.created_at}>{boardDate.format(new Date(post.created_at))}</time>
-                {post.updated_at !== post.created_at && post.replies.length === 0 && ' · 수정됨'}
-                <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-white px-1.5 py-px align-middle font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"><Eye size={12} aria-hidden="true" /> 조회 {post.view_count.toLocaleString('ko-KR')}</span>
+          <article className="mt-5 border-y border-t-2 border-t-[#10233a] border-b-slate-300">
+            <header className="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+              <h2 className="break-words text-lg font-bold text-[#10233a] sm:text-xl">
+                <span className="mr-2 font-semibold text-slate-500">[{boardCategoryLabel(post.category)}]</span>{post.title}
+              </h2>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+                <span>{post.author_label}{post.mine && ' (나)'}</span><span aria-hidden="true" className="text-slate-300">|</span>
+                <time dateTime={post.created_at}>{boardDate.format(new Date(post.created_at))}</time>
+                {post.updated_at !== post.created_at && post.replies.length === 0 && <span>(수정됨)</span>}
+                <span aria-hidden="true" className="text-slate-300">|</span><span>조회 {post.view_count.toLocaleString('ko-KR')}</span>
+                <span aria-hidden="true" className="text-slate-300">|</span><StatusText status={post.status} />
+                {post.secret && <span className="inline-flex items-center gap-1 font-semibold"><Lock size={12} aria-hidden="true" /> 비밀글</span>}
+                {post.hidden && <span className="inline-flex items-center gap-1 font-semibold text-slate-500"><EyeOff size={12} aria-hidden="true" /> 숨긴 글 (운영자에게만 보임)</span>}
               </p>
             </header>
-            <p className="mt-6 whitespace-pre-wrap break-words leading-7 text-slate-700">{post.body}</p>
+            <p className="min-h-32 whitespace-pre-wrap break-words px-4 py-6 leading-7 text-slate-700 sm:px-5">{post.body}</p>
             {(post.can_edit || post.mine || post.admin) && (
-              <div className="mt-6 flex flex-wrap gap-2">
+              <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 sm:px-5">
                 {post.can_edit && <a href={`/qna?edit=${post.id}`} className={linkButton}>고치기</a>}
                 {(post.mine || post.admin) && <Button type="button" variant="ghost" disabled={busy} onClick={remove}>지우기</Button>}
                 {post.admin && <Button type="button" variant="ghost" disabled={busy}
@@ -253,9 +259,9 @@ function BoardDetail({ id, navigate }: { id: string; navigate: (href: string) =>
               <MessageSquareText size={18} aria-hidden="true" /> 답변 {post.replies.length}
             </h3>
             {post.replies.length === 0 && <p className="mt-2 text-sm text-slate-600">아직 답변이 없습니다. 운영자가 확인 후 답변을 드립니다.</p>}
-            <ul className="mt-3 space-y-3 empty:hidden">
+            <ul className="mt-3 border-t border-slate-300 empty:hidden">
               {post.replies.map((item) => (
-                <li key={item.id} className={`rounded-2xl px-4 py-3.5 sm:px-5 ${item.from_admin ? 'border border-[#b6e3dc] bg-[#effaf8]' : 'border border-slate-200 bg-white'}`}>
+                <li key={item.id} className={`border-b border-slate-200 px-4 py-3.5 sm:px-5 ${item.from_admin ? 'bg-[#f3fbf9]' : ''}`}>
                   <p className="flex flex-wrap items-center gap-x-2 text-sm">
                     {item.from_admin && <ShieldCheck size={15} aria-hidden="true" className="text-[#14655f]" />}
                     <span className={`font-bold ${item.from_admin ? 'text-[#14655f]' : 'text-[#10233a]'}`}>{item.author_label}</span>

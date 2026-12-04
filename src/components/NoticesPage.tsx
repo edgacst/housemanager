@@ -70,56 +70,55 @@ export function NoticesPage() {
           <>
             <a href={pageLink(page)} className={navigationLink}><ArrowLeft size={16} aria-hidden="true" /> 공지 목록</a>
             {result.notice ? (
-              <article data-tone="sky" className="tinted-card mt-5 rounded-2xl px-5 py-6 sm:px-8 sm:py-8">
-                <header className="tint-divider border-b pb-5">
-                  <h2 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{result.notice.title}</h2>
-                  <div className="mt-2"><NoticeDate value={result.notice.published_at} /></div>
+              <article className="mt-5 border-y border-t-2 border-t-[#10233a] border-b-slate-300">
+                <header className="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+                  <h2 className="break-words text-lg font-bold text-[#10233a] sm:text-xl">{result.notice.title}</h2>
+                  <p className="mt-1.5 text-sm text-slate-600">하우스매니저 운영자 <span aria-hidden="true" className="mx-1 text-slate-300">|</span><NoticeDate value={result.notice.published_at} /></p>
                 </header>
-                <p className="mt-6 whitespace-pre-wrap break-words leading-7 text-slate-700">{result.notice.body}</p>
+                <p className="min-h-32 whitespace-pre-wrap break-words px-4 py-6 leading-7 text-slate-700 sm:px-5">{result.notice.body}</p>
               </article>
             ) : <p className="py-12 text-center text-sm text-slate-600">해당 공지사항을 찾을 수 없습니다.</p>}
           </>
         ) : (
           <>
-            <div data-tone="sky" className="tinted-card rounded-2xl">
-              <table aria-label="공지 목록" className="w-full table-fixed text-left">
-                <thead className="bg-sky-100/70 text-sm text-slate-700">
-                  <tr>
-                    <th scope="col" className="w-14 rounded-tl-2xl py-3 text-center sm:w-20">순번</th>
-                    <th scope="col" className="rounded-tr-2xl px-3 py-3 sm:px-5">제목</th>
+            <table aria-label="공지 목록" className="w-full table-fixed border-t-2 border-[#10233a] text-left text-sm">
+              <thead className="border-b border-slate-300 bg-slate-50 text-slate-700">
+                <tr>
+                  <th scope="col" className="w-14 py-2.5 text-center font-semibold sm:w-20">번호</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold sm:px-4">
+                    <span className="flex justify-between gap-3"><span>제목</span><span className="pr-7">등록일</span></span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.notices.length ? result.notices.map((notice, index) => (
+                  <tr key={notice.id} className={`border-b border-slate-200 align-top ${notice.pinned ? 'bg-[#f3fbf9]' : ''}`}>
+                    <td className="py-3 text-center tabular-nums text-slate-500">
+                      {notice.pinned
+                        ? <span className="inline-flex items-center gap-0.5 rounded bg-[#14655f] px-1.5 py-0.5 text-xs font-bold text-white"><Pin size={11} aria-hidden="true" />공지</span>
+                        : noticeListNumber(result.total, page - 1, index)}
+                    </td>
+                    <td>
+                      {/* 제목을 누르면 목록 안에서 내용이 펼쳐지고, 다시 누르면 접힌다. */}
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-3 hover:bg-slate-50 focus-visible:!-outline-offset-2 sm:px-4 [&::-webkit-details-marker]:hidden">
+                          <span className={`min-w-0 flex-1 truncate text-[#10233a] group-open:whitespace-normal ${notice.pinned ? 'font-bold' : 'font-medium'}`}>{notice.title}</span>
+                          <span className="shrink-0 whitespace-nowrap tabular-nums"><NoticeDate value={notice.published_at} /></span>
+                          <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                        </summary>
+                        <p className="mx-3 mb-3 whitespace-pre-wrap break-words border-l-2 border-slate-300 bg-slate-50 px-4 py-3 leading-7 text-slate-700 sm:mx-4">{notice.body}</p>
+                      </details>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 border-t border-slate-200">
-                  {result.notices.length ? result.notices.map((notice, index) => (
-                    <tr key={notice.id} className="align-top">
-                      <td className="py-4 text-center text-sm font-medium tabular-nums text-slate-600">{noticeListNumber(result.total, page - 1, index)}</td>
-                      <td>
-                        {/* 제목을 누르면 목록 안에서 내용이 펼쳐지고, 다시 누르면 접힌다. */}
-                        <details className="group">
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md px-3 py-4 hover:bg-slate-50 focus-visible:!-outline-offset-2 sm:px-5 [&::-webkit-details-marker]:hidden">
-                            <div className="min-w-0 space-y-1">
-                              <span className="flex flex-wrap items-center gap-2 font-semibold">
-                                {notice.pinned && <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#e0f5f2] px-2 py-1 text-xs font-bold text-[#14655f]"><Pin size={12} aria-hidden="true" /> 상단 고정</span>}
-                                <span className="min-w-0 break-words">{notice.title}</span>
-                              </span>
-                              <NoticeDate value={notice.published_at} />
-                            </div>
-                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
-                          </summary>
-                          <p className="mx-3 mb-4 whitespace-pre-wrap break-words rounded-lg bg-white/70 px-4 py-3 leading-7 text-slate-700 sm:mx-5">{notice.body}</p>
-                        </details>
-                      </td>
-                    </tr>
-                  )) : (
-                    <tr>
-                      <td colSpan={2} className="px-3 py-12 text-center text-sm text-slate-600">
-                        {page > 1 ? '이 페이지에 표시할 공지사항이 없습니다.' : '아직 게시된 공지사항이 없습니다.'}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                )) : (
+                  <tr>
+                    <td colSpan={2} className="px-3 py-12 text-center text-slate-600">
+                      {page > 1 ? '이 페이지에 표시할 공지사항이 없습니다.' : '아직 게시된 공지사항이 없습니다.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
             {result.total > noticePageSize || page > 1 ? (
               <nav aria-label="공지 페이지" className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 {page > 1 && <a href={pageLink(result.notices.length ? page - 1 : 1)} className={navigationLink}>{result.notices.length ? '이전' : '첫 페이지'}</a>}
