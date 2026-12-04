@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, Clock3, EyeOff, Lock, MessageSquareText, PenLine, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock3, EyeOff, Lock, MessageSquareText, PenLine, ShieldCheck, Eye } from 'lucide-react';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { useAuth } from '@/lib/auth';
 import {
   BOARD_LIMITS, boardCategories, boardCategoryLabel, boardDate, boardListHref, boardListNumber, boardShortDate,
-  createBoardPost, deleteBoardPost, fetchBoardList, fetchBoardPost, isBoardId, readBoardFilter, replyBoardPost,
+  createBoardPost, deleteBoardPost, fetchBoardList, fetchBoardPost, isBoardId, markBoardViewed, readBoardFilter, replyBoardPost,
   setBoardPostHidden, updateBoardPost, validateBoardDraft,
   type BoardDraft, type BoardList, type BoardPost,
 } from '@/lib/board';
@@ -126,6 +126,7 @@ function BoardListView({ search }: { search: string }) {
                         </span>
                         <span className="mt-0.5 block text-xs text-slate-500">
                           {row.author_label}{row.mine && ' (나)'} · <time dateTime={row.created_at}>{boardShortDate.format(new Date(row.created_at))}</time>
+                          <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-white px-1.5 py-px align-middle font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"><Eye size={11} aria-hidden="true" /><span className="sr-only">조회 </span>{row.view_count.toLocaleString('ko-KR')}</span>
                         </span>
                       </span>
                     </a>
@@ -161,6 +162,8 @@ function BoardDetail({ id, navigate }: { id: string; navigate: (href: string) =>
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { signedIn } = useSignedIn();
+
+  useEffect(() => { markBoardViewed(id); }, [id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -230,6 +233,7 @@ function BoardDetail({ id, navigate }: { id: string; navigate: (href: string) =>
               <p className="mt-2 text-sm text-slate-600">
                 {post.author_label}{post.mine && ' (나)'} · <time dateTime={post.created_at}>{boardDate.format(new Date(post.created_at))}</time>
                 {post.updated_at !== post.created_at && post.replies.length === 0 && ' · 수정됨'}
+                <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-white px-1.5 py-px align-middle font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"><Eye size={12} aria-hidden="true" /> 조회 {post.view_count.toLocaleString('ko-KR')}</span>
               </p>
             </header>
             <p className="mt-6 whitespace-pre-wrap break-words leading-7 text-slate-700">{post.body}</p>

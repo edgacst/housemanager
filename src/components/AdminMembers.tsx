@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Trash2 } from 'lucide-react';
 import { Button, Field, Input, Select } from '@/components/forms';
 import { PLAN_LABELS, saveAccountPlan, usageText, type AccountPlan, type PlanId } from '@/lib/accountPlan';
 import { formatDate } from '@/lib/format';
@@ -31,6 +31,8 @@ export function AdminMembers() {
   const [query, setQuery] = useState({ keyword: '', page: 0 });
   const [list, setList] = useState<MemberList | 'forbidden' | 'error' | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const { keyword, page } = query;
 
   useEffect(() => {
@@ -79,6 +81,7 @@ export function AdminMembers() {
         {keyword && <Button type="button" variant="ghost" onClick={() => { setTerm(''); load(''); }}>초기화</Button>}
       </form>
 
+      {notice && <p role="status" className="mt-3 rounded-lg bg-white px-3 py-2 text-sm font-medium text-[#14655f] ring-1 ring-[#14655f]/20">{notice}</p>}
       {!list && <p role="status" className="py-6 text-sm text-slate-600">회원 목록을 불러오는 중입니다.</p>}
       {list === 'forbidden' && <p role="alert" className="py-6 text-sm text-slate-700">운영 관리자 권한이 필요합니다.</p>}
       {list === 'error' && <div className="space-y-3 py-6">
@@ -104,6 +107,12 @@ export function AdminMembers() {
                     <td className="px-3 py-3 [overflow-wrap:anywhere]">
                       <p className="font-semibold">{member.display_name ?? member.login ?? '미등록'}</p>
                       {member.display_name && member.login && <p className="mt-0.5 text-slate-600">{member.login}</p>}
+                      {!member.is_site_admin && (
+                        <button type="button" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 underline"
+                          onClick={() => { setEditing(null); setDeleting(deleting === member.id ? null : member.id); }}>
+                          <Trash2 size={12} aria-hidden="true" />회원 삭제
+                        </button>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       <p className="break-keep font-medium">{memberTypes[member.member_type]}</p>
@@ -116,13 +125,24 @@ export function AdminMembers() {
                         <p className="text-xs text-slate-600">건물 {usageText(member.usage.buildings, member.plan.limits.buildings, '동')}</p>
                         <p className="text-xs text-slate-600">호실 {usageText(member.usage.units, member.plan.limits.units, '개')}</p>
                         {member.plan.ends_at && <p className="text-xs text-slate-600">{formatDate(member.plan.ends_at)}까지</p>}
-                        <button type="button" className="mt-1 text-xs font-semibold text-blue-700 underline" onClick={() => setEditing(editing === member.id ? null : member.id)}>
+                        <button type="button" className="mt-1 text-xs font-semibold text-blue-700 underline" onClick={() => { setDeleting(null); setEditing(editing === member.id ? null : member.id); }}>
                           요금제 변경
                         </button>
                       </>}
                     </td>
                     <td className="hidden px-3 py-3 text-slate-600 sm:table-cell"><time dateTime={member.created_at ?? undefined}>{joined}</time></td>
                   </tr>,
+                  deleting === member.id && (
+                    <tr key={`${member.id}-delete`}>
+                      <td colSpan={4} className="bg-red-50 px-3 py-3">
+                        <DeleteMember member={member} onCancel={() => setDeleting(null)} onDeleted={(message) => {
+                          setDeleting(null);
+                          setNotice(message);
+                          load(keyword, page);
+                        }} />
+                      </td>
+                    </tr>
+                  ),
                   editing === member.id && (
                     <tr key={`${member.id}-plan`}>
                       <td colSpan={4} className="bg-slate-50 px-3 py-3">
@@ -220,6 +240,59 @@ function PlanEditor({ member, onCancel, onSaved }: { member: Member; onCancel: (
         <span className="text-xs text-slate-600">이미 등록된 건물·호실은 한도를 넘어도 그대로 유지되고, 새로 등록할 때만 한도가 적용됩니다.</span>
         {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
       </div>
+    </form>
+  );
+}
+
+function DeleteMember({ member, onCancel, onDeleted }: { member: Member; onCancel: () => void; onDeleted: (message: string) => void }) {
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const login = member.login ?? '';
+  const name = member.display_name ?? login;
+  const owner = member.member_type === 'personal' || member.member_type === 'business';
+  const matches = login !== '' && confirm.trim().toLowerCase() === login.toLowerCase();
+
+  async function remove(event: FormEvent) {
+    event.preventDefault();
+    if (!matches || busy) return;
+    setBusy(true);
+    setError('');
+    const { data, error: rpcError } = await supabase.rpc('site_admin_delete_member', { p_user_id: member.id, p_confirm: confirm.trim() });
+    if (rpcError) {
+      setError(/[가-힣]/.test(rpcError.message) ? rpcError.message : '삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+      setBusy(false);
+      return;
+    }
+    const result = data as { buildings: number; units: number; contracts: number; tenant_accounts: number };
+    const parts = [result.buildings && `건물 ${result.buildings}동`, result.units && `호실 ${result.units}개`, result.contracts && `계약 ${result.contracts}건`, result.tenant_accounts && `세입자 계정 ${result.tenant_accounts}개`].filter(Boolean);
+    onDeleted(`${name} 회원을 삭제했습니다.${parts.length ? ` (함께 삭제: ${parts.join(', ')})` : ''}`);
+  }
+
+  return (
+    <form onSubmit={remove} className="space-y-3" aria-label={`${name} 회원 삭제`}>
+      <p className="font-bold text-red-800">{name} 회원을 삭제할까요? 되돌릴 수 없습니다.</p>
+      <ul className="list-disc space-y-0.5 pl-5 text-sm text-red-900">
+        <li>로그인 계정이 바로 삭제되어 다시 로그인할 수 없습니다.</li>
+        {owner && <li>이 회원이 등록한 건물 {member.usage.buildings}동·호실 {member.usage.units}개와 계약, 입금, 고지서, 지출, 수리, 첨부 파일, 팀원 연결, 세입자 계정까지 모두 삭제됩니다.</li>}
+        {member.member_type === 'staff' && <li>소속 회사의 자료는 그대로 남고, 이 팀원의 연결만 끊어집니다.</li>}
+        {member.member_type === 'tenant' && <li>임대인의 계약 자료는 그대로 남고, 이 세입자의 포털 접속만 끊어집니다.</li>}
+        <li>게시판에 쓴 글은 남되 글쓴이 연결만 끊어집니다. 필요하면 게시판에서 따로 지워 주세요.</li>
+        {owner && <li>삭제 전에 필요하면 회원에게 백업 파일을 내려받도록 안내해 주세요.</li>}
+      </ul>
+      <div className="max-w-lg">
+        <Field label={`확인을 위해 ${login} 을(를) 그대로 입력하세요`}>
+          <Input value={confirm} autoComplete="off" spellCheck={false} disabled={busy} onChange={(event) => setConfirm(event.target.value)} placeholder={login} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" disabled={!matches || busy}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">
+          <Trash2 size={15} aria-hidden="true" />{busy ? '삭제 중…' : '회원 영구 삭제'}
+        </button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>취소</Button>
+      </div>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </form>
   );
 }

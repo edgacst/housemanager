@@ -29,6 +29,8 @@ export interface BoardRow {
   status: 'waiting' | 'answered';
   hidden: boolean;
   reply_count: number;
+  /** 글쓴이 본인을 뺀 조회 수 */
+  view_count: number;
   created_at: string;
   mine: boolean;
 }
@@ -51,10 +53,10 @@ export interface BoardReply {
 }
 
 export type BoardPost =
-  | { id: string; locked: true; category: BoardCategory; author_label: string; secret: true; status: BoardRow['status']; created_at: string }
+  | { id: string; locked: true; category: BoardCategory; author_label: string; secret: true; status: BoardRow['status']; created_at: string; view_count: number }
   | {
     id: string; locked: false; category: BoardCategory; title: string; body: string; author_label: string; secret: boolean;
-    status: BoardRow['status']; hidden: boolean; created_at: string; updated_at: string;
+    status: BoardRow['status']; hidden: boolean; created_at: string; updated_at: string; view_count: number;
     mine: boolean; admin: boolean; can_reply: boolean; can_edit: boolean; replies: BoardReply[];
   };
 
@@ -110,6 +112,16 @@ export async function fetchBoardPost(id: string, signal?: AbortSignal): Promise<
   const { data, error } = await (signal ? query.abortSignal(signal) : query);
   if (error) throw error;
   return (data as BoardPost | null) ?? null;
+}
+
+/** 글을 열면 조회 수를 1 올린다. 같은 창에서 다시 열거나 새로고침한 것은 세지 않는다. */
+export function markBoardViewed(id: string) {
+  const key = 'hm-board-viewed';
+  let seen: string[] = [];
+  try { seen = JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[]; } catch { seen = []; }
+  if (seen.includes(id)) return;
+  try { sessionStorage.setItem(key, JSON.stringify([...seen, id].slice(-200))); } catch { /* 저장 불가여도 진행 */ }
+  void supabase.rpc('board_mark_viewed', { p_id: id }).then(() => undefined, () => undefined);
 }
 
 function messageOf(error: { message?: string; code?: string }, fallback: string) {
