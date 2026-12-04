@@ -60,7 +60,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
       <header className="relative z-10 border-b border-white/15 bg-[#123f5f] text-white">
         <div className={`${container} grid grid-cols-[1fr_auto] items-center gap-x-3 max-[359px]:gap-x-2 max-[359px]:px-3 ${user
           ? 'sm:grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-x-7'
-          : 'lg:grid-cols-[1fr_auto_1fr] lg:gap-x-7'}`}>
+          : 'xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-x-7'}`}>
           <a href="/" className="flex min-h-[4.25rem] w-fit items-center gap-2.5 whitespace-nowrap text-lg font-extrabold tracking-tight max-[359px]:gap-2 max-[359px]:text-base sm:text-xl lg:min-h-[5rem]">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#79ebde]/15 text-[#9bf3ea]">
               <Building2 size={21} aria-hidden="true" />
@@ -69,7 +69,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
           </a>
           <nav aria-label="주 메뉴" className={`col-span-2 row-start-2 max-sm:hidden flex min-h-11 items-center justify-between gap-1 border-t border-white/10 text-xs font-semibold text-slate-200 max-[379px]:flex-wrap max-[379px]:justify-center max-[379px]:gap-x-3 max-[379px]:gap-y-1 max-[379px]:py-1.5 sm:gap-5 sm:text-sm lg:gap-4 xl:gap-8 ${user
             ? 'sm:justify-center xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:border-none'
-            : 'sm:justify-start lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-none'}`}>
+            : 'sm:justify-start xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:justify-center xl:border-none'}`}>
             {mainLinks.map((link) => (
               <a key={link.href} href={link.href} aria-current={link.page && link.page === page ? 'page' : undefined}
                 className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">{link.label}</a>
@@ -77,7 +77,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
           </nav>
           {user && <div className="col-start-2 row-start-1 justify-self-end sm:hidden">{menuButton}</div>}
           {user ? <MarketingAccount key={user.id} user={user} /> : (
-            <div className="col-start-2 row-start-1 flex items-center justify-end gap-2.5 whitespace-nowrap text-sm lg:col-start-3 lg:gap-4">
+            <div className="col-start-2 row-start-1 flex items-center justify-end gap-2.5 whitespace-nowrap text-sm lg:gap-4 xl:col-start-3">
               <a href={page === 'home' ? '#landing-login' : '/#landing-login'} className="rounded-md px-1.5 py-2 font-semibold hover:text-[#9bf3ea] max-[399px]:hidden">로그인</a>
               <a href="/signup" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#79ebde] px-3.5 font-semibold text-[#09242b] transition-colors hover:bg-[#a0f3e9] sm:px-4">회원가입</a>
               {menuButton}
