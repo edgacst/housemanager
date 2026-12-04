@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.edgacst.houserent",
+      "sha256_cert_fingerprints": [
+        "4B:75:AA:93:ED:5B:AE:D6:00:4A:FC:12:54:D7:AD:7F:E4:22:A6:B5:9E:9B:CE:80:9B:C9:68:FD:49:18:59:DF"
+      ]
+    }
+  }
+]
