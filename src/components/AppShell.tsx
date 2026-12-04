@@ -1,3 +1,4 @@
+import { HistoryDebug } from '@/components/HistoryDebug';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Building2, Home, LogOut, FileText, AlertTriangle, ArrowLeft, Receipt, Menu } from 'lucide-react';
 import { MobileMenu } from '@/components/MobileMenu';
@@ -499,6 +500,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
       </FreePlanContext.Provider>
 
       {/* 모바일 하단 탭 */}
+      {siteAdmin && <HistoryDebug />}
       {exitHint && (
         <div role="status" className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[75] flex justify-center px-4 sm:hidden">
           <p className="rounded-full bg-slate-900/90 px-4 py-2.5 text-sm font-medium text-white shadow-lg">뒤로 버튼을 한 번 더 누르면 종료됩니다</p>
