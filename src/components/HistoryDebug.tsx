@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 
 /*
  * 임시 진단: 휴대폰 앱에서 뒤로 가기가 왜 앱을 닫는지 보려고 방문 기록 변화를 화면에 남긴다.
@@ -11,10 +12,19 @@ const time = () => new Date().toLocaleTimeString('ko-KR', { hour12: false });
 function read(): string[] {
   try { return JSON.parse(localStorage.getItem(key) ?? '[]') as string[]; } catch { return []; }
 }
+let uploadTimer: number | undefined;
+/** 기록을 서버로 보낸다 (운영 관리자만 받아 준다). 연달아 바뀌면 1초 뒤 한 번만 */
+function upload() {
+  window.clearTimeout(uploadTimer);
+  uploadTimer = window.setTimeout(() => {
+    void supabase.rpc('site_admin_debug_log', { p_lines: read(), p_user_agent: navigator.userAgent });
+  }, 1000);
+}
 function write(line: string) {
   const lines = [...read(), `${time()} ${line}`].slice(-40);
   try { localStorage.setItem(key, JSON.stringify(lines)); } catch { /* 저장 공간이 없으면 무시 */ }
   window.dispatchEvent(new Event('hm-history-debug'));
+  upload();
 }
 
 let installed = false;
@@ -33,6 +43,11 @@ function install() {
     replace(state, unused, url);
     write(`replace ${JSON.stringify(state)}`);
   };
+  const nav = (window as unknown as { navigation?: { entries(): unknown[]; currentEntry?: { index: number }; addEventListener(type: string, cb: (event: { navigationType: string; canIntercept: boolean; userInitiated?: boolean }) => void): void } }).navigation;
+  if (nav) {
+    write(`navigation entries=${nav.entries().length} index=${nav.currentEntry?.index}`);
+    nav.addEventListener('navigate', (event) => write(`navigate ${event.navigationType} user=${event.userInitiated} entries=${nav.entries().length} index=${nav.currentEntry?.index}`));
+  }
   addEventListener('popstate', (event) => write(`POP ${JSON.stringify(event.state)} len=${history.length}`));
   addEventListener('pagehide', () => write('pagehide (닫힘/이동)'));
   document.addEventListener('visibilitychange', () => write(`visibility ${document.visibilityState}`));
