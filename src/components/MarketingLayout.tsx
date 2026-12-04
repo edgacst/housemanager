@@ -25,10 +25,11 @@ const mainLinks: { href: string; label: string; page?: string }[] = [
   { href: '/notices', label: '공지사항', page: 'notices' },
   { href: '/qna', label: '문의게시판', page: 'qna' },
   { href: '/links', label: '참고 사이트', page: 'links' },
+  { href: '/install', label: '앱 설치', page: 'install' },
   { href: portalPaths.tenant, label: '세입자 포털' },
 ];
 
-export type MarketingPage = 'home' | 'features' | 'guide' | 'pricing' | 'notices' | 'qna' | 'links' | 'privacy' | 'terms';
+export type MarketingPage = 'home' | 'features' | 'guide' | 'pricing' | 'notices' | 'qna' | 'install' | 'links' | 'privacy' | 'terms';
 
 export function MarketingLayout({ page, children, onLinkClick }: {
   page: MarketingPage;
@@ -66,7 +67,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
             </span>
             하우스매니저
           </a>
-          <nav aria-label="주 메뉴" className={`col-span-2 row-start-2 max-sm:hidden flex min-h-11 items-center justify-between gap-1 border-t border-white/10 text-xs font-semibold text-slate-200 max-[379px]:flex-wrap max-[379px]:justify-center max-[379px]:gap-x-3 max-[379px]:gap-y-1 max-[379px]:py-1.5 sm:gap-5 sm:text-sm lg:gap-8 ${user
+          <nav aria-label="주 메뉴" className={`col-span-2 row-start-2 max-sm:hidden flex min-h-11 items-center justify-between gap-1 border-t border-white/10 text-xs font-semibold text-slate-200 max-[379px]:flex-wrap max-[379px]:justify-center max-[379px]:gap-x-3 max-[379px]:gap-y-1 max-[379px]:py-1.5 sm:gap-5 sm:text-sm lg:gap-4 xl:gap-8 ${user
             ? 'sm:justify-center xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:border-none'
             : 'sm:justify-start lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-none'}`}>
             {mainLinks.map((link) => (
@@ -111,6 +112,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
               <p className="mt-2 max-w-sm break-keep leading-relaxed">건물, 호실, 계약, 수납, 지출을 한 곳에서 관리하는 임대관리 웹앱입니다.</p>
               <nav aria-label="포털" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 font-medium">
                 <a href={portalPaths.tenant} className="hover:underline">세입자 포털</a>
+                <a href="/install" className="hover:underline">휴대폰 앱 설치</a>
               </nav>
             </div>
             <dl className="grid content-start gap-x-6 gap-y-2.5 sm:grid-cols-2" aria-label="사업자 정보">

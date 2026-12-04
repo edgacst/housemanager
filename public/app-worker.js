@@ -81,6 +81,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const path = new URL(event.request.url);
-  if (event.request.mode !== 'navigate' || path.origin !== self.location.origin || !/^\/(?:(?:admin|app|features|login|notices|pricing|privacy|qna|signup|staff|tenant|terms)\/?)?$/.test(path.pathname)) return;
+  if (event.request.mode !== 'navigate' || path.origin !== self.location.origin || !/^\/(?:(?:admin|app|features|login|notices|pricing|install|privacy|qna|signup|staff|tenant|terms)\/?)?$/.test(path.pathname)) return;
   event.respondWith(fetch(event.request).catch(async () => (await caches.match(offlinePage)) ?? Response.error()));
 });
