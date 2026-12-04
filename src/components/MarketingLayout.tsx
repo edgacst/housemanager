@@ -1,5 +1,5 @@
-import { useState, type MouseEventHandler, type ReactNode } from 'react';
-import { ArrowRight, Building2 } from 'lucide-react';
+import { useEffect, useState, type MouseEventHandler, type ReactNode } from 'react';
+import { ArrowRight, Building2, Menu, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { useAuth } from '@/lib/auth';
 import { signOutWithDevicePush } from '@/lib/devicePush';
@@ -17,6 +17,16 @@ const companyDetails = [
   { label: '통신판매업', value: siteOperator.mailOrderNumber },
 ];
 
+/** 주 메뉴 (PC는 머리글 가운데, 휴대폰은 삼선 메뉴 안) */
+const mainLinks: { href: string; label: string; page?: string }[] = [
+  { href: '/features', label: '기능 소개', page: 'features' },
+  { href: '/guide', label: '사용설명서', page: 'guide' },
+  { href: '/pricing', label: '요금제', page: 'pricing' },
+  { href: '/notices', label: '공지사항', page: 'notices' },
+  { href: '/links', label: '참고 사이트', page: 'links' },
+  { href: portalPaths.tenant, label: '세입자 포털' },
+];
+
 export type MarketingPage = 'home' | 'features' | 'guide' | 'pricing' | 'notices' | 'links' | 'privacy' | 'terms';
 
 export function MarketingLayout({ page, children, onLinkClick }: {
@@ -26,6 +36,21 @@ export function MarketingLayout({ page, children, onLinkClick }: {
 }) {
   const { session } = useAuth();
   const user = session?.user;
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  const menuButton = (
+    <button type="button" onClick={() => setMenuOpen((value) => !value)} aria-expanded={menuOpen} aria-controls="marketing-menu"
+      aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'} className="grid size-10 place-items-center rounded-lg text-white hover:bg-white/10 sm:hidden">
+      {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+    </button>
+  );
 
   return (
     <div onClick={onLinkClick} className="marketing-site relative bg-white text-[#10233a] [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4">
@@ -40,7 +65,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
             </span>
             하우스매니저
           </a>
-          <nav aria-label="주 메뉴" className={`col-span-2 row-start-2 flex min-h-11 items-center justify-between gap-1 border-t border-white/10 text-xs font-semibold text-slate-200 max-[379px]:flex-wrap max-[379px]:justify-center max-[379px]:gap-x-3 max-[379px]:gap-y-1 max-[379px]:py-1.5 sm:gap-5 sm:text-sm lg:gap-8 ${user
+          <nav aria-label="주 메뉴" className={`col-span-2 row-start-2 max-sm:hidden flex min-h-11 items-center justify-between gap-1 border-t border-white/10 text-xs font-semibold text-slate-200 max-[379px]:flex-wrap max-[379px]:justify-center max-[379px]:gap-x-3 max-[379px]:gap-y-1 max-[379px]:py-1.5 sm:gap-5 sm:text-sm lg:gap-8 ${user
             ? 'sm:justify-center xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:border-none'
             : 'sm:justify-start lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-none'}`}>
             <a href="/features" aria-current={page === 'features' ? 'page' : undefined}
@@ -55,13 +80,33 @@ export function MarketingLayout({ page, children, onLinkClick }: {
               className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">참고 사이트</a>
             <a href={portalPaths.tenant} className="whitespace-nowrap hover:text-[#9bf3ea]">세입자 포털</a>
           </nav>
+          {user && <div className="col-start-2 row-start-1 justify-self-end sm:hidden">{menuButton}</div>}
           {user ? <MarketingAccount key={user.id} user={user} /> : (
             <div className="col-start-2 row-start-1 flex items-center justify-end gap-2.5 whitespace-nowrap text-sm lg:col-start-3 lg:gap-4">
-              <a href={page === 'home' ? '#landing-login' : '/#landing-login'} className="rounded-md px-1.5 py-2 font-semibold hover:text-[#9bf3ea]">로그인</a>
+              <a href={page === 'home' ? '#landing-login' : '/#landing-login'} className="rounded-md px-1.5 py-2 font-semibold hover:text-[#9bf3ea] max-[399px]:hidden">로그인</a>
               <a href="/signup" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#79ebde] px-3.5 font-semibold text-[#09242b] transition-colors hover:bg-[#a0f3e9] sm:px-4">회원가입</a>
+              {menuButton}
             </div>
           )}
         </div>
+        {menuOpen && (
+          <nav id="marketing-menu" aria-label="주 메뉴" className="border-t border-white/10 px-5 pb-5 pt-3 sm:hidden">
+            <ul className="grid grid-cols-2 gap-2">
+              {mainLinks.map((link) => (
+                <li key={link.href}>
+                  <a href={link.href} onClick={() => setMenuOpen(false)} aria-current={link.page === page ? 'page' : undefined}
+                    className="flex min-h-12 items-center rounded-xl bg-white/[0.07] px-4 text-[15px] font-semibold text-slate-100 ring-1 ring-white/10 active:bg-white/15 aria-[current=page]:bg-[#79ebde]/15 aria-[current=page]:text-[#9bf3ea]">
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {!user && (
+              <a href={page === 'home' ? '#landing-login' : '/#landing-login'} onClick={() => setMenuOpen(false)}
+                className="mt-2 flex min-h-12 items-center justify-center rounded-xl border border-white/25 text-[15px] font-semibold text-white active:bg-white/10">로그인</a>
+            )}
+          </nav>
+        )}
       </header>
       {children}
       <footer className="border-t border-slate-200 bg-slate-50 text-sm text-slate-600">

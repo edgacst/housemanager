@@ -216,11 +216,15 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           <p className="mt-1 text-sm text-gray-500">{formatDate(today)} 기준</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {/* 휴대폰에서는 이 바로가기들이 위쪽 삼선 메뉴 안에 있다 (알림만 여기 남긴다) */}
+          <div className="hidden sm:contents">
           {siteAdmin && <a href="/admin" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700"><ShieldCheck size={16} aria-hidden="true" /> 사이트 운영 관리자</a>}
           <a href="/notices" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Megaphone size={16} aria-hidden="true" /> 공지사항</a>
           <a href="/links" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Link2 size={16} aria-hidden="true" /> 참고 사이트</a>
+          </div>
           {!free && <>
           <DeviceNotifications onOpen={(kind) => { const target = ownerNoticeTarget[kind]; if (target) onNavigate(target); }} opensSomewhere={(kind) => Boolean(ownerNoticeTarget[kind])} />
+          <div className="hidden sm:contents">
           <Button type="button" variant="secondary" onClick={() => onNavigate('reminders')}><Send aria-hidden="true" className="h-4 w-4" /> 미납 자동 안내</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('fee-notices')}><ReceiptText aria-hidden="true" className="h-4 w-4" /> 관리비 고지서</Button>
           <Button type="button" variant="secondary" onClick={() => onNavigate('messages')}>
@@ -233,6 +237,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           <Button type="button" variant="secondary" onClick={() => onNavigate('operations')}><Settings2 aria-hidden="true" className="h-4 w-4" /> 운영 도구</Button>
           {(canCompanyWide('manage') || canCompanyWide('payments')) && <Button type="button" variant="secondary" onClick={() => onNavigate('import')}><FileSpreadsheet aria-hidden="true" className="h-4 w-4" /> 엑셀 가져오기</Button>}
           {isOwner && <Button type="button" variant="secondary" onClick={() => onNavigate('team')}><UsersRound aria-hidden="true" className="h-4 w-4" /> 팀원 관리</Button>}
+          </div>
           </>}
         </div>
       </div>

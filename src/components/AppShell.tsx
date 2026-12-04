@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Building2, Home, LogOut, FileText, AlertTriangle, ArrowLeft, Receipt } from 'lucide-react';
+import { Building2, Home, LogOut, FileText, AlertTriangle, ArrowLeft, Receipt, Menu } from 'lucide-react';
+import { MobileMenu } from '@/components/MobileMenu';
 import { signOutWithDevicePush } from '@/lib/devicePush';
 import { useRenterData } from '@/lib/useRenterData';
 import { Dashboard, type DashboardDestination } from '@/components/Dashboard';
@@ -218,6 +219,9 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   const tabs = freePlan ? TABS.filter(({ key }) => FREE_PLAN_TABS.has(key)) : TABS;
   const tabAllowed = !freePlan || FREE_PLAN_TABS.has(tab);
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
   function navigate(nextTab: Tab) {
     if (nextTab === tab) return;
     if (tab === 'dashboard') dashboardScroll.current = window.scrollY;
@@ -296,7 +300,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   );
 
   return (
-    <div className="landlord-app min-h-screen bg-gray-50 pb-20 sm:pb-0">
+    <div className="landlord-app min-h-screen bg-gray-50 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-0">
       {/* 상단 헤더 (PC) */}
       <header className="sticky top-0 z-40 hidden sm:block border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 lg:px-6">
@@ -340,8 +344,14 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
           </div>
           <span className="text-base font-bold text-gray-900">하우스매니저</span>
         </a>
-        <SignOutButton onSignOut={signOutWithDevicePush} />
+        <button type="button" onClick={() => setMenuOpen(true)} aria-label="전체 메뉴 열기" aria-expanded={menuOpen} aria-haspopup="dialog"
+          className="relative -mr-2 grid h-11 w-11 place-items-center rounded-xl text-gray-700 active:bg-gray-100">
+          <Menu className="h-6 w-6" aria-hidden="true" />
+          {(badges.unpaid ?? 0) + (badges.expiring ?? 0) > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" aria-hidden="true" />}
+        </button>
       </header>
+      <MobileMenu open={menuOpen} onClose={closeMenu} tab={tab} onNavigate={navigate} badges={badges}
+        freePlan={freePlan === true} siteAdmin={siteAdmin} onSignOut={signOutWithDevicePush} />
 
       {team.is_member && <div className="sm:hidden"><TeamMemberBar team={team} /></div>}
 
@@ -410,7 +420,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
       </FreePlanContext.Provider>
 
       {/* 모바일 하단 탭 */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white sm:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
         <div className={`grid ${tabs.length === 6 ? 'grid-cols-6' : 'grid-cols-3'}`}>
           {tabs.map(({ key, label, icon: Icon }) => (
             <button

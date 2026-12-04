@@ -134,7 +134,7 @@ function AccountNotifications({ account, onOpen, opensSomewhere }: { account: st
   return (
     <>
       <Button type="button" variant="secondary" onClick={() => { setStatus(null); setError(''); setNotice(''); setOpen(true); }}>
-        <Bell aria-hidden="true" className="h-4 w-4" /> PC 알림
+        <Bell aria-hidden="true" className="h-4 w-4" /> <span className="hidden sm:inline">PC </span>알림
         {unread > 0 && <span className="min-w-5 rounded-full bg-red-600 px-1 text-xs leading-5 text-white">
           <span className="sr-only">읽지 않은 알림 </span>{unread > 99 ? '99+' : unread}<span className="sr-only">건</span>
         </span>}
