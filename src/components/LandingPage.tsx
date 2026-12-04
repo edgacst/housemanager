@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import {
   ArrowRight, BadgeCheck, BellRing, Building2, Calculator, CalendarClock, Check, CircleCheck, KeyRound, Landmark, Plus,
-  ReceiptText, Send, ShieldCheck, Smartphone, Store, UsersRound, Wallet, Wrench,
+  ReceiptText, Send, ShieldCheck, Smartphone, Store, UsersRound, Wallet, Wrench, Lock, DatabaseBackup, ServerCog,
 } from 'lucide-react';
 import { AuthForm } from '@/components/AuthScreen';
 import { LandingWorkflow } from '@/components/LandingWorkflow';
@@ -443,7 +443,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               </a>
             </div>
             <ul data-intro className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-200 [--intro-delay:480ms]">
-              {['3개월 무료 체험', '결제 정보 없이 시작', '안내는 우리 회사 이름으로'].map((item) => (
+              {['3개월 무료 체험', '결제 정보 없이 시작', '안내는 우리 회사 이름으로', '암호화 접속·매일 자동 백업'].map((item) => (
                 <li key={item} className="flex items-center gap-1.5"><BadgeCheck size={16} aria-hidden="true" className="text-[#7cdbc2]" /> {item}</li>
               ))}
             </ul>
@@ -474,6 +474,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
       </section>
 
       <StatStrip />
+      <SecuritySection />
       <FeatureMarquee />
 
       <LandingWorkflow />
@@ -721,5 +722,40 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
         </div>
       </section>
     </main>
+  );
+}
+
+/** 보안 안내: 실제로 적용한 조치만 사실대로 적는다 (등급·인증 표현은 쓰지 않는다). */
+const securityItems = [
+  { icon: Lock, title: '모든 접속 암호화', text: '사이트와 앱의 모든 통신은 HTTPS로 암호화되고, 암호화되지 않은 주소로 들어와도 자동으로 암호화 접속으로 바뀝니다. 비밀번호는 복원할 수 없는 방식으로 저장합니다.' },
+  { icon: ShieldCheck, title: '회원별 자료 완전 분리', text: '데이터베이스의 모든 표에 행 단위 보안을 적용해, 로그인한 회원은 자기 회사 자료만 보고 고칠 수 있습니다. 팀원은 대표가 허락한 건물과 권한만 씁니다.' },
+  { icon: DatabaseBackup, title: '매일 자동 백업', text: '서버 전체를 매일 자동으로 백업해 서버 밖에 보관합니다. 장애가 나도 자료를 되살릴 수 있습니다. 회원은 언제든 내 자료를 파일로 내려받을 수도 있습니다.' },
+  { icon: ServerCog, title: '서버 접근 통제', text: '데이터베이스는 외부에서 접속할 수 없고, 서버 관리 접속은 등록된 보안 키로만 허용합니다. 반복 공격은 자동으로 차단하고 보안 업데이트는 자동으로 설치합니다.' },
+];
+
+function SecuritySection() {
+  return (
+    <section aria-labelledby="security-heading" className="border-y border-[#cfe7df] bg-[#effaf6]">
+      <div className={`${container} py-12 sm:py-16`}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-[#14685f] px-3 py-1 text-xs font-bold text-white">
+              <ShieldCheck size={14} aria-hidden="true" /> 보안 안내
+            </p>
+            <h2 id="security-heading" className="landing-section-title mt-3 break-keep">소중한 임대 자료, 안전하게 지킵니다.</h2>
+          </div>
+          <p className="max-w-md break-keep text-sm leading-relaxed text-slate-600">계약서, 연락처, 입금 내역처럼 민감한 자료를 다루는 만큼 아래 보안 조치를 기본으로 적용하고 있습니다. <span className="whitespace-nowrap text-slate-500">(2026년 12월 점검)</span></p>
+        </div>
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {securityItems.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="rounded-2xl border border-[#cfe7df] bg-white p-5 shadow-sm">
+              <span className="grid size-11 place-items-center rounded-xl bg-[#dff5ef] text-[#14685f]"><Icon size={22} aria-hidden="true" /></span>
+              <h3 className="mt-4 font-extrabold text-[#10233a]">{title}</h3>
+              <p className="mt-1.5 break-keep text-sm leading-relaxed text-slate-600">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
