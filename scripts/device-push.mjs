@@ -13,6 +13,11 @@ const notices = {
   tenant_message: { body: '세입자 문의가 도착했습니다.', path: '/app' },
   owner_message: { body: '임대인이 문의에 답장했습니다.', path: '/tenant' },
   test: { body: '이 기기의 하우스매니저 테스트 알림입니다.' },
+  admin_signup: { body: '새 회원이 가입했습니다.', path: '/admin' },
+  admin_board: { body: '문의게시판에 새 글이 올라왔습니다.', path: '/qna?waiting=1' },
+  admin_inquiry: { body: '새 요금제 문의가 접수됐습니다.', path: '/admin' },
+  admin_daily: { body: '어제 운영 요약이 도착했습니다.', path: '/admin' },
+  board_answer: { body: '문의게시판 글에 답변이 달렸습니다.', path: '/qna?mine=1' },
 };
 
 export function loadPushKeys(path) {
@@ -39,7 +44,10 @@ export async function deliverDevicePush(delivery, vapidDetails, send = webPush.s
   if (!Object.hasOwn(notices, delivery.kind) || !isPushEndpoint(delivery.endpoint)) return 'gone';
   try {
     await send({ endpoint: delivery.endpoint, keys: { p256dh: delivery.p256dh, auth: delivery.auth_key } }, JSON.stringify({
-      ...notices[delivery.kind], id: delivery.id,
+      ...notices[delivery.kind],
+      // 운영 알림은 짧은 상세 문구(연락처 없음)를 잠금 화면 본문으로 쓴다.
+      ...(typeof delivery.detail === 'string' && delivery.detail ? { body: delivery.detail.slice(0, 120) } : {}),
+      id: delivery.id,
       badge: { account: delivery.account_id, count: delivery.badge_count, revision: delivery.badge_revision },
     }), { vapidDetails, TTL: 3600, timeout: 8000 });
     return 'sent';

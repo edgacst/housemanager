@@ -236,6 +236,12 @@ async function main() {
     } catch {
       console.error('Automatic rent billing did not complete. It will retry on the next run.');
     }
+    // 운영자 휴대폰으로 보내는 매일 아침 요약 (9시 이후 하루 한 번만 실제로 보낸다)
+    try {
+      if (psql("SET statement_timeout = '8s'; SELECT public.site_admin_daily_digest();", 10000).trim() === 't') console.log('Sent the daily operator summary.');
+    } catch {
+      console.error('The daily operator summary did not complete. It will retry on the next run.');
+    }
   };
   const sendReminders = async () => {
     try {

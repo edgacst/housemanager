@@ -63,7 +63,7 @@ export function AdminInquiries() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 id="admin-inquiries-title" className="flex items-center gap-2 text-xl font-bold">
-            <Inbox size={20} aria-hidden="true" className="tint-accent" /> 문의 접수
+            <Inbox size={20} aria-hidden="true" className="tint-accent" /> 요금제 문의 접수
           </h2>
           {list && typeof list !== 'string' && <span className="text-sm text-slate-600">전체 {list.total.toLocaleString('ko-KR')}건</span>}
         </div>

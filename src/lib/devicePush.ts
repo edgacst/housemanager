@@ -16,12 +16,17 @@ export const deviceNoticeLabels = {
   tenant_message: '새 세입자 문의',
   owner_message: '임대인 답장',
   test: 'PC 테스트 알림',
+  admin_signup: '새 회원 가입',
+  admin_board: '문의게시판 새 글',
+  admin_inquiry: '요금제 문의 접수',
+  admin_daily: '어제 운영 요약',
+  board_answer: '문의 답변 도착',
 };
 
 export interface DeviceNoticeSnapshot {
   unread: number;
   revision: number;
-  items: { id: string; kind: keyof typeof deviceNoticeLabels; created_at: string; read_at: string | null }[];
+  items: { id: string; kind: keyof typeof deviceNoticeLabels; detail?: string | null; created_at: string; read_at: string | null }[];
 }
 
 export async function fetchDeviceNotices(signal?: AbortSignal): Promise<DeviceNoticeSnapshot> {

@@ -274,6 +274,11 @@ async function main() {
     } catch {
       console.error('Automatic rent billing did not complete. It will retry on the next scheduled run.');
     }
+    try {
+      if (psql("SET statement_timeout = '8s'; SELECT public.site_admin_daily_digest();", 10000).trim() === 't') console.log('Sent the daily operator summary.');
+    } catch {
+      console.error('The daily operator summary did not complete. It will retry on the next scheduled run.');
+    }
   }
 
   issueInvoices();

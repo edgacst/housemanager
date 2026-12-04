@@ -23,11 +23,12 @@ const mainLinks: { href: string; label: string; page?: string }[] = [
   { href: '/guide', label: '사용설명서', page: 'guide' },
   { href: '/pricing', label: '요금제', page: 'pricing' },
   { href: '/notices', label: '공지사항', page: 'notices' },
+  { href: '/qna', label: '문의게시판', page: 'qna' },
   { href: '/links', label: '참고 사이트', page: 'links' },
   { href: portalPaths.tenant, label: '세입자 포털' },
 ];
 
-export type MarketingPage = 'home' | 'features' | 'guide' | 'pricing' | 'notices' | 'links' | 'privacy' | 'terms';
+export type MarketingPage = 'home' | 'features' | 'guide' | 'pricing' | 'notices' | 'qna' | 'links' | 'privacy' | 'terms';
 
 export function MarketingLayout({ page, children, onLinkClick }: {
   page: MarketingPage;
@@ -68,17 +69,10 @@ export function MarketingLayout({ page, children, onLinkClick }: {
           <nav aria-label="주 메뉴" className={`col-span-2 row-start-2 max-sm:hidden flex min-h-11 items-center justify-between gap-1 border-t border-white/10 text-xs font-semibold text-slate-200 max-[379px]:flex-wrap max-[379px]:justify-center max-[379px]:gap-x-3 max-[379px]:gap-y-1 max-[379px]:py-1.5 sm:gap-5 sm:text-sm lg:gap-8 ${user
             ? 'sm:justify-center xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:border-none'
             : 'sm:justify-start lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-none'}`}>
-            <a href="/features" aria-current={page === 'features' ? 'page' : undefined}
-              className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">기능 소개</a>
-            <a href="/guide" aria-current={page === 'guide' ? 'page' : undefined}
-              className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">사용설명서</a>
-            <a href="/pricing" aria-current={page === 'pricing' ? 'page' : undefined}
-              className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">요금제</a>
-            <a href="/notices" aria-current={page === 'notices' ? 'page' : undefined}
-              className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">공지사항</a>
-            <a href="/links" aria-current={page === 'links' ? 'page' : undefined}
-              className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">참고 사이트</a>
-            <a href={portalPaths.tenant} className="whitespace-nowrap hover:text-[#9bf3ea]">세입자 포털</a>
+            {mainLinks.map((link) => (
+              <a key={link.href} href={link.href} aria-current={link.page && link.page === page ? 'page' : undefined}
+                className="whitespace-nowrap hover:text-[#9bf3ea] aria-[current=page]:text-[#9bf3ea]">{link.label}</a>
+            ))}
           </nav>
           {user && <div className="col-start-2 row-start-1 justify-self-end sm:hidden">{menuButton}</div>}
           {user ? <MarketingAccount key={user.id} user={user} /> : (

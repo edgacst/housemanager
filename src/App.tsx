@@ -14,6 +14,7 @@ import { NoticesPage } from '@/components/NoticesPage';
 import { ReferenceSitesPage } from '@/components/ReferenceSitesPage';
 import { LegalPage } from '@/components/LegalPage';
 import { MarketingLayout, type MarketingPage } from '@/components/MarketingLayout';
+import { BoardPage } from '@/components/BoardPage';
 import { SiteAdminDashboard } from '@/components/SiteAdminDashboard';
 import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/forms';
@@ -30,6 +31,7 @@ const marketingPages: Partial<Record<string, MarketingPage>> = {
   '/guide': 'guide',
   '/notices': 'notices',
   '/links': 'links',
+  '/qna': 'qna',
   '/privacy': 'privacy',
   '/terms': 'terms',
 };
@@ -88,6 +90,12 @@ function MarketingSite({ signedIn }: { signedIn: boolean }) {
     }
   }, [url, scroll]);
 
+  function goTo(href: string) {
+    const nextUrl = new URL(href, window.location.href);
+    window.history.pushState(null, '', nextUrl.href);
+    setNavigation({ url: nextUrl, scroll: 'link' });
+  }
+
   function followLink(event: MouseEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
@@ -117,6 +125,7 @@ function MarketingSite({ signedIn }: { signedIn: boolean }) {
       {page === 'guide' && <GuidePage signedIn={signedIn} />}
       {page === 'notices' && <NoticesPage key={url.search} />}
       {page === 'links' && <ReferenceSitesPage />}
+      {page === 'qna' && <BoardPage search={url.search} navigate={goTo} />}
       {(page === 'privacy' || page === 'terms') && <LegalPage kind={page} />}
     </MarketingLayout>
   );

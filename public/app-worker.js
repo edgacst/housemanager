@@ -6,7 +6,7 @@ const badgeStateUrl = new URL('/.housemanager-badge-state', self.location.origin
 let badgeQueue = Promise.resolve();
 
 function notificationPath(path) {
-  return path === '/tenant' || path === '/staff' ? path : '/app';
+  return ['/tenant', '/staff', '/admin', '/qna?waiting=1', '/qna?mine=1'].includes(path) ? path : '/app';
 }
 
 function updateBadge(badge, fromPush = false) {
@@ -65,7 +65,7 @@ self.addEventListener('notificationclick', (event) => {
   const target = new URL(notificationPath(event.notification.data?.path), self.location.origin);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const existing = windows.find((client) => new URL(client.url).pathname === target.pathname);
+    const existing = windows.find((client) => { const url = new URL(client.url); return url.pathname === target.pathname && url.search === target.search; });
     if (existing) await existing.focus();
     else await self.clients.openWindow(target.href);
   })());
@@ -81,6 +81,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const path = new URL(event.request.url);
-  if (event.request.mode !== 'navigate' || path.origin !== self.location.origin || !/^\/(?:(?:admin|app|features|login|notices|pricing|privacy|signup|staff|tenant|terms)\/?)?$/.test(path.pathname)) return;
+  if (event.request.mode !== 'navigate' || path.origin !== self.location.origin || !/^\/(?:(?:admin|app|features|login|notices|pricing|privacy|qna|signup|staff|tenant|terms)\/?)?$/.test(path.pathname)) return;
   event.respondWith(fetch(event.request).catch(async () => (await caches.match(offlinePage)) ?? Response.error()));
 });

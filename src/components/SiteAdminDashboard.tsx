@@ -6,6 +6,7 @@ import { DONUT_COLORS } from '@/lib/chartColors';
 import { Button, Field, Input, Select, Textarea } from '@/components/forms';
 import { Modal } from '@/components/Modal';
 import { AdminInquiries } from '@/components/AdminInquiries';
+import { AdminAlertSettings } from '@/components/AdminAlertSettings';
 import { AdminSubscriptionRequests } from '@/components/AdminSubscriptionRequests';
 import { AdminMembers } from '@/components/AdminMembers';
 import { LocalBackupPanel } from '@/components/LocalBackupPanel';
@@ -56,7 +57,9 @@ export function SiteAdminDashboard() {
             <a href="/notices" className="hover:underline">공지사항</a>
             {overview && typeof overview !== 'string' && <>
               <a href={portalPaths.landlord} className="hover:underline">임대 관리</a>
-              <a href="#admin-inquiries" className="hover:underline">문의 접수</a>
+              <a href="#admin-alerts" className="hover:underline">운영 알림</a>
+              <a href="/qna" className="hover:underline">문의게시판</a>
+              <a href="#admin-inquiries" className="hover:underline">요금제 문의</a>
               <a href="#admin-members" className="hover:underline">회원 목록</a>
               <a href="#admin-import-presets" className="hover:underline">가져오기 양식</a>
             </>}
@@ -76,6 +79,7 @@ export function SiteAdminDashboard() {
         </div>}
         {overview && typeof overview !== 'string' && <>
           <OverviewCards overview={overview} />
+          <AdminAlertSettings />
           <AdminSubscriptionRequests />
           <AdminInquiries />
           <AdminMembers />

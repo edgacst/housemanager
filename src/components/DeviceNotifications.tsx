@@ -165,7 +165,8 @@ function AccountNotifications({ account, onOpen, opensSomewhere }: { account: st
                 const linked = Boolean(onOpen && opensSomewhere?.(item.kind));
                 const body = <>
                   <span className="min-w-0">
-                    {deviceNoticeLabels[item.kind]}
+                    {deviceNoticeLabels[item.kind] ?? '알림'}
+                    {item.detail && <span className="block break-words text-xs font-normal text-gray-700">{item.detail}</span>}
                     {!item.read_at && <span className="sr-only"> · 읽지 않음</span>}
                     <time dateTime={item.created_at} className="block text-xs font-normal text-gray-600">{noticeDate.format(new Date(item.created_at))}</time>
                   </span>

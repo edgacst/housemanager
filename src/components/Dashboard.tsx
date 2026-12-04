@@ -28,7 +28,7 @@ import {
   Wallet,
   Wrench,
   type LucideIcon,
-  Link2,
+  Link2, MessageCircleQuestion,
 } from 'lucide-react';
 import { fetchAssetRecords, formatWonShort, portfolioTotals, summarizeBuilding, type AssetRecords } from '@/lib/assets';
 import { useTeamAccess } from '@/lib/teamAccess';
@@ -221,6 +221,7 @@ export function Dashboard({ buildings, contracts, payments, units, today, siteAd
           {siteAdmin && <a href="/admin" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700"><ShieldCheck size={16} aria-hidden="true" /> 사이트 운영 관리자</a>}
           <a href="/notices" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Megaphone size={16} aria-hidden="true" /> 공지사항</a>
           <a href="/links" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Link2 size={16} aria-hidden="true" /> 참고 사이트</a>
+          <a href="/qna" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"><MessageCircleQuestion size={16} aria-hidden="true" /> 문의게시판</a>
           </div>
           {!free && <>
           <DeviceNotifications onOpen={(kind) => { const target = ownerNoticeTarget[kind]; if (target) onNavigate(target); }} opensSomewhere={(kind) => Boolean(ownerNoticeTarget[kind])} />

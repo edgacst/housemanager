@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   AlertTriangle, Banknote, BookOpen, Building2, CalendarClock, Crown, UserCog, FileSpreadsheet, FileText, Gauge, Home, Landmark, Link2, LogOut, Megaphone,
-  MessagesSquare, Receipt, ReceiptText, Send, Settings2, ShieldCheck, Store, UsersRound, Wallet, Wrench, X, type LucideIcon,
+  MessageCircleQuestion, MessagesSquare, Receipt, ReceiptText, Send, Settings2, ShieldCheck, Store, UsersRound, Wallet, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 import type { DashboardDestination } from '@/components/Dashboard';
 import { useAuth } from '@/lib/auth';
@@ -96,6 +96,7 @@ export function MobileMenu({ open, onClose, tab, onNavigate, badges, freePlan, s
     { title: '바로가기', items: [
       ...(siteAdmin ? ([{ icon: ShieldCheck, label: '사이트 운영 관리자', href: '/admin' }] as Item[]) : []),
       { icon: Megaphone, label: '공지사항', href: '/notices' },
+      { icon: MessageCircleQuestion, label: '문의게시판', href: '/qna' },
       { icon: Link2, label: '참고 사이트', href: '/links' },
       { icon: BookOpen, label: '사용설명서', href: '/guide' },
       { icon: Crown, label: '요금제', href: '/pricing' },
