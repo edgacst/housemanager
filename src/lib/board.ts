@@ -29,7 +29,7 @@ export interface BoardRow {
   status: 'waiting' | 'answered';
   hidden: boolean;
   reply_count: number;
-  /** 글쓴이 본인을 뺀 조회 수 */
+  /** 조회 수 (같은 창에서는 글마다 한 번만 센다) */
   view_count: number;
   created_at: string;
   mine: boolean;
