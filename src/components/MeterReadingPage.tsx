@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Camera, CheckCircle2, Gauge, ImageIcon, Network, Trash2 } from 'lucide-react';
 import { Button, Field, Input, Select } from '@/components/forms';
 import { fetchOwnerPlanUsage } from '@/lib/accountPlan';
+import { FEE_KIND_LABELS } from '@/lib/feeNotices';
 import {
   deleteMeterReading, fetchMeterSheet, meterPhotoUrl, parseMeterValue, saveMeterReading,
   type MeterItem, type MeterSheet, type MeterUnit,
@@ -15,7 +16,7 @@ const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('ko
 const monthOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
 /** 휴대폰 검침 (엔터프라이즈): 호실을 돌며 검침값을 입력하면 바로 저장되고, 관리비 고지서 일괄 발행에 자동으로 채워진다. */
-export function MeterReadingPage({ buildings, backAction }: { buildings: Building[]; backAction: ReactNode }) {
+export function MeterReadingPage({ buildings, backAction, onEditFeeItems }: { buildings: Building[]; backAction: ReactNode; onEditFeeItems?: (buildingId: string) => void }) {
   const { can } = useTeamAccess();
   const [enterprise, setEnterprise] = useState<boolean | null>(null);
   const [buildingId, setBuildingId] = useState(buildings[0]?.id ?? '');
@@ -99,11 +100,26 @@ export function MeterReadingPage({ buildings, backAction }: { buildings: Buildin
 
         {error && <p role="alert" className="text-sm text-red-700">{error} <button type="button" className="underline" onClick={() => void load()}>다시 시도</button></p>}
         {!error && !sheet && buildingId && <p role="status" className="text-sm text-gray-500">검침표를 불러오는 중…</p>}
-        {sheet && sheet.items.length === 0 && (
-          <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
-            이 건물의 관리비 항목표에 <strong>사용량 배분</strong> 항목(전기·수도·가스 등)이 없습니다. 관리비 고지서 화면의 항목표에서 먼저 추가해 주세요.
-          </p>
-        )}
+        {sheet && sheet.items.length === 0 && (() => {
+          const feeItems = buildings.find((building) => building.id === buildingId)?.fee_items ?? [];
+          return (
+            <div className="space-y-2 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+              <p>검침은 관리비 항목표에서 배분 방식이 <strong>사용량 배분</strong>인 항목(전기·수도·가스 등)만 입력할 수 있습니다.</p>
+              {feeItems.length > 0 ? <>
+                <p>이 건물의 항목은 모두 다른 방식이라 검침할 항목이 없습니다.</p>
+                <ul className="flex flex-wrap gap-1.5">
+                  {feeItems.map((entry) => (
+                    <li key={entry.id} className="rounded-full bg-white px-2.5 py-1 text-xs ring-1 ring-amber-200">
+                      <b>{entry.label}</b> · {FEE_KIND_LABELS[entry.kind]}
+                    </li>
+                  ))}
+                </ul>
+                <p>호실마다 계량기가 있는 항목(예: 자가전기료)은 항목표 편집에서 배분 방식을 <strong>사용량 배분</strong>으로 바꾸고 단위(kWh·㎥)를 적어 주세요. 계량기가 없는 공용 요금은 지금처럼 면적·균등 배분이 맞습니다.</p>
+              </> : <p>이 건물에는 아직 관리비 항목표가 없습니다. 항목표에서 사용량 배분 항목을 먼저 추가해 주세요.</p>}
+              {onEditFeeItems && <Button type="button" variant="secondary" onClick={() => onEditFeeItems(buildingId)}>관리비 항목표 편집하러 가기</Button>}
+            </div>
+          );
+        })()}
         {sheet && item && (
           <section aria-labelledby="meter-list-title" className="space-y-2">
             <div className="flex items-center justify-between gap-2">

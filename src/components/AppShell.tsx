@@ -278,6 +278,8 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
     };
   }, [showTab]);
 
+  const [feeBuildingId, setFeeBuildingId] = useState<string | undefined>();
+
   function navigate(nextTab: Tab) {
     const fromMenu = (window.history.state as { hmMenu?: boolean } | null)?.hmMenu;
     setMenuOpen(false);
@@ -466,7 +468,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
         {tab === 'reminders' && <ArrearsRemindersPage buildings={buildings} units={units} contracts={contracts}
           backAction={dashboardBack} reload={() => reload(false)} />}
         {tab === 'fee-notices' && <FeeNoticesPage buildings={buildings} units={units} contracts={contracts} today={today}
-          backAction={dashboardBack} reloadPayments={() => reload(false)} />}
+          backAction={dashboardBack} reloadPayments={() => reload(false)} initialBuildingId={feeBuildingId} />}
         {tab === 'expenses' &&<ExpensesPage buildings={buildings} units={units} today={today} backAction={dashboardBack} />}
         {tab === 'repairs' && <RepairHistoryPage buildings={buildings} backAction={dashboardBack} onViewExpenses={() => navigate('repair-expenses')} />}
         {tab === 'repair-expenses' && <ExpensesPage buildings={buildings} units={units} today={today} repairOnly backAction={(
@@ -481,7 +483,8 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
         )}
         {tab === 'team' && !team.is_member && <TeamPage buildings={buildings} backAction={dashboardBack} />}
         {tab === 'tenant-notices' && <TenantNoticesPage buildings={buildings} backAction={dashboardBack} />}
-        {tab === 'meters' && <MeterReadingPage buildings={buildings} backAction={dashboardBack} />}
+        {tab === 'meters' && <MeterReadingPage buildings={buildings} backAction={dashboardBack}
+          onEditFeeItems={(id) => { setFeeBuildingId(id); navigate('fee-notices'); }} />}
         {tab === 'listings' && <VacancyListingsPage backAction={dashboardBack} />}
         {tab === 'messages' && <MessagesPage backAction={dashboardBack} />}
         {tab === 'assets' && !team.is_member && <AssetsPage buildings={buildings} units={units} contracts={contracts} today={today} backAction={dashboardBack} />}

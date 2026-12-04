@@ -22,6 +22,8 @@ interface FeeNoticesPageProps {
   today: string;
   backAction: ReactNode;
   reloadPayments: () => Promise<void>;
+  /** 다른 화면(휴대폰 검침)에서 넘어올 때 처음 고를 건물 */
+  initialBuildingId?: string;
 }
 
 interface MonthData {
@@ -30,9 +32,9 @@ interface MonthData {
   payments: Map<string, Payment>;
 }
 
-export function FeeNoticesPage({ buildings, units, contracts, today, backAction, reloadPayments }: FeeNoticesPageProps) {
+export function FeeNoticesPage({ buildings, units, contracts, today, backAction, reloadPayments, initialBuildingId }: FeeNoticesPageProps) {
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [buildingId, setBuildingId] = useState('');
+  const [buildingId, setBuildingId] = useState(() => (initialBuildingId && buildings.some((building) => building.id === initialBuildingId) ? initialBuildingId : ''));
   const [data, setData] = useState<MonthData | null>(null);
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
