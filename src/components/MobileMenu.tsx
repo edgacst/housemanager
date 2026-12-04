@@ -149,7 +149,7 @@ export function MobileMenu({ open, onClose, tab, onNavigate, badges, freePlan, s
                       {item.href
                         ? <a href={item.href} className={className}>{content}</a>
                         : <button type="button" aria-current={current ? 'page' : undefined} className={className}
-                          onClick={() => { onClose(); if (item.tab) onNavigate(item.tab); }}>{content}</button>}
+                          onClick={() => { if (item.tab) onNavigate(item.tab); }}>{content}</button>}
                     </li>
                   );
                 })}

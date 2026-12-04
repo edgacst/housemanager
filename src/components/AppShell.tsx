@@ -207,7 +207,6 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   const dashboardScroll = useRef(0);
   // 목록 어디서든 누른 계약의 상세 창 (닫으면 보던 목록 그대로)
   const [openContractId, setOpenContractId] = useState<string | null>(null);
-  const closeContractDetail = useCallback(() => setOpenContractId(null), []);
   const stats = useDashboardData(contracts, payments, today);
   // 무료 플랜이면 건물·계약 화면만 (undefined = 확인 중: 자동 청구 생성을 미룬다)
   const [freePlan, setFreePlan] = useState<boolean>();
@@ -220,14 +219,61 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   const tabAllowed = !freePlan || FREE_PLAN_TABS.has(tab);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
+  /*
+   * 휴대폰 뒤로 가기: 화면 이동·메뉴·계약 상세를 브라우저 방문 기록에 남긴다 (주소는 그대로).
+   * 기록 한 칸 = { hmTab, hmMenu?, hmContract? }. 뒤로 가면 popstate에서 그 칸의 상태로 되돌린다.
+   */
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const showTab = useCallback((nextTab: Tab) => {
+    if (nextTab === tabRef.current) return;
+    if (tabRef.current === 'dashboard') dashboardScroll.current = window.scrollY;
+    setTab(nextTab);
+  }, []);
+  useEffect(() => {
+    const state = window.history.state as { hmTab?: Tab } | null;
+    if (!state?.hmTab) window.history.replaceState({ ...state, hmTab: 'dashboard' }, '');
+    else if (state.hmTab !== 'dashboard') window.history.replaceState({ hmTab: 'dashboard' }, '');
+    const onPop = (event: PopStateEvent) => {
+      const next = event.state as { hmTab?: Tab; hmMenu?: boolean; hmContract?: string } | null;
+      setMenuOpen(Boolean(next?.hmMenu));
+      setOpenContractId(next?.hmContract ?? null);
+      showTab(next?.hmTab ?? 'dashboard');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [showTab]);
 
   function navigate(nextTab: Tab) {
-    if (nextTab === tab) return;
-    if (tab === 'dashboard') dashboardScroll.current = window.scrollY;
+    const fromMenu = (window.history.state as { hmMenu?: boolean } | null)?.hmMenu;
+    setMenuOpen(false);
     setOpenContractId(null);
-    setTab(nextTab);
+    if (nextTab === tab) {
+      if (fromMenu) window.history.back();
+      return;
+    }
+    // 메뉴에서 고른 화면은 메뉴 기록 칸을 바꿔 쓴다 (뒤로 가면 메뉴가 아니라 이전 화면으로)
+    if (fromMenu) window.history.replaceState({ hmTab: nextTab }, '');
+    else window.history.pushState({ hmTab: nextTab }, '');
+    showTab(nextTab);
   }
+  const openMenu = () => {
+    window.history.pushState({ hmTab: tab, hmMenu: true }, '');
+    setMenuOpen(true);
+  };
+  const closeMenu = useCallback(() => {
+    if ((window.history.state as { hmMenu?: boolean } | null)?.hmMenu) window.history.back();
+    else setMenuOpen(false);
+  }, []);
+  const openContract = useCallback((contractId: string) => {
+    window.history.pushState({ hmTab: tabRef.current, hmContract: contractId }, '');
+    setOpenContractId(contractId);
+  }, []);
+  const closeContractDetail = useCallback(() => {
+    if ((window.history.state as { hmContract?: string } | null)?.hmContract) window.history.back();
+    else setOpenContractId(null);
+  }, []);
 
   useLayoutEffect(() => {
     window.scrollTo({ top: tab === 'dashboard' ? dashboardScroll.current : 0, behavior: 'instant' });
@@ -344,7 +390,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
           </div>
           <span className="text-base font-bold text-gray-900">하우스매니저</span>
         </a>
-        <button type="button" onClick={() => setMenuOpen(true)} aria-label="전체 메뉴 열기" aria-expanded={menuOpen} aria-haspopup="dialog"
+        <button type="button" onClick={openMenu} aria-label="전체 메뉴 열기" aria-expanded={menuOpen} aria-haspopup="dialog"
           className="relative -mr-2 grid h-11 w-11 place-items-center rounded-xl text-gray-700 active:bg-gray-100">
           <Menu className="h-6 w-6" aria-hidden="true" />
           {(badges.unpaid ?? 0) + (badges.expiring ?? 0) > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" aria-hidden="true" />}
@@ -356,7 +402,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
       {team.is_member && <div className="sm:hidden"><TeamMemberBar team={team} /></div>}
 
       <FreePlanContext.Provider value={freePlan === true}>
-      <OpenContractProvider value={setOpenContractId}>
+      <OpenContractProvider value={openContract}>
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
         {!tabAllowed ? <PaidFeatureNotice backAction={dashboardBack} /> : <>
         {tab === 'dashboard' && (
