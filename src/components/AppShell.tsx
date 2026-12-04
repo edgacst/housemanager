@@ -226,6 +226,9 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
    */
   const tabRef = useRef(tab);
   tabRef.current = tab;
+  const exitGuardArmed = useRef(false);
+  const exitHintTimer = useRef<number>();
+  const [exitHint, setExitHint] = useState(false);
   const showTab = useCallback((nextTab: Tab) => {
     if (nextTab === tabRef.current) return;
     if (tabRef.current === 'dashboard') dashboardScroll.current = window.scrollY;
@@ -235,14 +238,39 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
     const state = window.history.state as { hmTab?: Tab } | null;
     if (!state?.hmTab) window.history.replaceState({ ...state, hmTab: 'dashboard' }, '');
     else if (state.hmTab !== 'dashboard') window.history.replaceState({ hmTab: 'dashboard' }, '');
+    /*
+     * 대시보드에서 뒤로 가기를 바로 종료로 쓰지 않도록, 첫 터치 때 대시보드 위에 '종료 대기' 칸을 하나 더 쌓는다.
+     * 뒤로 가서 그 칸이 빠지면 "한 번 더 누르면 종료" 안내를 띄우고, 그 상태에서 한 번 더 누르면 앱이 닫힌다.
+     * (브라우저는 사용자의 터치 없이 쌓은 기록 칸을 뒤로 가기에서 건너뛰므로, 반드시 터치할 때 쌓는다.)
+     */
+    const armExitGuard = (event: PointerEvent) => {
+      // PC 마우스는 제외: 휴대폰 터치나 홈 화면에 설치한 앱에서만
+      if (event.pointerType !== 'touch' && !window.matchMedia('(display-mode: standalone)').matches) return;
+      const current = window.history.state as { hmTab?: Tab; hmMenu?: boolean; hmContract?: string; hmGuard?: boolean } | null;
+      if (exitGuardArmed.current || current?.hmGuard || current?.hmMenu || current?.hmContract || (current?.hmTab ?? 'dashboard') !== 'dashboard') return;
+      exitGuardArmed.current = true;
+      window.history.pushState({ hmTab: 'dashboard', hmGuard: true }, '');
+    };
+    window.addEventListener('pointerdown', armExitGuard, { capture: true });
     const onPop = (event: PopStateEvent) => {
-      const next = event.state as { hmTab?: Tab; hmMenu?: boolean; hmContract?: string } | null;
+      const next = event.state as { hmTab?: Tab; hmMenu?: boolean; hmContract?: string; hmGuard?: boolean } | null;
+      if (exitGuardArmed.current && !next?.hmGuard && !next?.hmMenu && !next?.hmContract && (next?.hmTab ?? 'dashboard') === 'dashboard') {
+        // 종료 대기 칸이 빠졌다 = 대시보드에서 뒤로 가기를 한 번 눌렀다
+        exitGuardArmed.current = false;
+        setExitHint(true);
+        window.clearTimeout(exitHintTimer.current);
+        exitHintTimer.current = window.setTimeout(() => setExitHint(false), 2500);
+      }
       setMenuOpen(Boolean(next?.hmMenu));
       setOpenContractId(next?.hmContract ?? null);
       showTab(next?.hmTab ?? 'dashboard');
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pointerdown', armExitGuard, { capture: true });
+      window.clearTimeout(exitHintTimer.current);
+    };
   }, [showTab]);
 
   function navigate(nextTab: Tab) {
@@ -466,6 +494,11 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
       </FreePlanContext.Provider>
 
       {/* 모바일 하단 탭 */}
+      {exitHint && (
+        <div role="status" className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[75] flex justify-center px-4 sm:hidden">
+          <p className="rounded-full bg-slate-900/90 px-4 py-2.5 text-sm font-medium text-white shadow-lg">뒤로 버튼을 한 번 더 누르면 종료됩니다</p>
+        </div>
+      )}
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
         <div className={`grid ${tabs.length === 6 ? 'grid-cols-6' : 'grid-cols-3'}`}>
           {tabs.map(({ key, label, icon: Icon }) => (
