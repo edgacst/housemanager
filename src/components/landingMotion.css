@@ -323,3 +323,12 @@
 .landing-word-gold:nth-child(2) { --word-a: #bae6fd; --word-b: #60a5fa; } /* 수납도: 하늘 */
 .landing-word-gold:nth-child(3) { --word-a: #f5d0fe; --word-b: #f472b6; } /* 계약도: 분홍 */
 .landing-word-gold:nth-child(4) { --word-a: #d9f99d; --word-b: #4ade80; } /* 자산도: 연두 */
+
+/* 보안 안내 배지: 빨간색으로 깜박인다. 움직임 줄이기를 켠 사람에게는 멈춰 있다. */
+@keyframes landing-security-blink {
+  0%, 55%, 100% { opacity: 1; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18); }
+  70%, 85% { opacity: 0.35; box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-security-blink { animation: landing-security-blink 1.4s ease-in-out infinite; }
+}

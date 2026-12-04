@@ -739,8 +739,8 @@ function SecuritySection() {
       <div className={`${container} py-12 sm:py-16`}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-[#14685f] px-3 py-1 text-xs font-bold text-white">
-              <ShieldCheck size={14} aria-hidden="true" /> 보안 안내
+            <p className="landing-security-blink inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-1.5 text-sm font-extrabold text-white shadow-[0_0_0_4px_rgba(220,38,38,0.18)]">
+              <ShieldCheck size={16} aria-hidden="true" /> 보안 안내
             </p>
             <h2 id="security-heading" className="landing-section-title mt-3 break-keep">소중한 임대 자료, 안전하게 지킵니다.</h2>
           </div>
