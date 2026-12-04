@@ -59,7 +59,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
       <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-md focus:bg-white focus:px-4 focus:py-2">본문으로 이동</a>
       <header className="relative z-10 border-b border-white/15 bg-[#123f5f] text-white">
         <div className={`${container} grid grid-cols-[1fr_auto] items-center gap-x-3 max-[359px]:gap-x-2 max-[359px]:px-3 ${user
-          ? 'sm:grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-x-7'
+          ? 'sm:grid-cols-[auto_minmax(0,1fr)]'
           : 'xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-x-7'}`}>
           <a href="/" className="flex min-h-[4.25rem] w-fit items-center gap-2.5 whitespace-nowrap text-lg font-extrabold tracking-tight max-[359px]:gap-2 max-[359px]:text-base sm:text-xl lg:min-h-[5rem]">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#79ebde]/15 text-[#9bf3ea]">
@@ -68,7 +68,7 @@ export function MarketingLayout({ page, children, onLinkClick }: {
             하우스매니저
           </a>
           <nav aria-label="주 메뉴" className={`col-span-2 row-start-2 max-sm:hidden flex min-h-11 items-center justify-between gap-1 border-t border-white/10 text-xs font-semibold text-slate-200 max-[379px]:flex-wrap max-[379px]:justify-center max-[379px]:gap-x-3 max-[379px]:gap-y-1 max-[379px]:py-1.5 sm:gap-5 sm:text-sm lg:gap-4 xl:gap-8 ${user
-            ? 'sm:justify-center xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:border-none'
+            ? 'sm:justify-center'
             : 'sm:justify-start xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:justify-center xl:border-none'}`}>
             {mainLinks.map((link) => (
               <a key={link.href} href={link.href} aria-current={link.page && link.page === page ? 'page' : undefined}
@@ -159,10 +159,10 @@ function MarketingAccount({ user }: { user: User }) {
   }
 
   return (
-    <div className="col-span-2 row-start-3 min-w-0 border-t border-white/10 py-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:border-none xl:col-start-3">
+    <div className="col-span-2 row-start-3 min-w-0 border-t border-white/10 py-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:border-none">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:justify-end xl:flex-nowrap">
         <p title={`${displayName}님 로그인 되었습니다`}
-          className="flex min-w-0 max-w-full items-baseline text-xs font-semibold leading-5 text-slate-100 sm:max-w-[16rem] xl:max-w-[13rem]">
+          className="flex min-w-0 max-w-full items-baseline text-xs font-semibold leading-5 text-slate-100 sm:max-w-[16rem]">
           <span className="min-w-0 truncate">{displayName}</span><span className="shrink-0 whitespace-nowrap">님 로그인 되었습니다</span>
         </p>
         <div className="flex max-w-full shrink-0 items-center gap-2 whitespace-nowrap text-xs font-bold sm:text-sm">
