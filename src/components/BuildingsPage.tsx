@@ -88,26 +88,28 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
               <button
                 onClick={() => { setDeleteError(null); setViewBuilding(b); }}
                 data-tone="blue"
-                className="tinted-card w-full rounded-2xl p-4 text-left shadow-sm transition hover:shadow-md focus-visible:outline-blue-600"
+                className="tinted-card w-full rounded-2xl px-4 py-3 text-left shadow-sm transition hover:shadow-md focus-visible:outline-blue-600"
               >
                 <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="tint-icon flex h-10 w-10 items-center justify-center rounded-xl">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="tint-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
                       <Building2 className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-bold text-gray-900">{b.name}</p>
-                      <p className="text-xs text-gray-600">{buildingTypeLabel(b.building_type)}</p>
+                      <p className="truncate text-xs text-gray-600">
+                        {buildingTypeLabel(b.building_type)}
+                        {b.address && <span className="text-gray-500"> · {b.address}</span>}
+                      </p>
                     </div>
                   </div>
-                  <ChevronRight className="tint-accent h-5 w-5" />
+                  <ChevronRight className="tint-accent h-5 w-5 shrink-0" />
                 </div>
-                {b.address && <p className="mt-2 truncate text-xs text-gray-500">{b.address}</p>}
                 {buildingUnits.length === 0 ? (
-                  <p className="mt-3 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                  <p className="mt-2.5 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
                     호실 미등록 · 눌러서 호실을 추가하세요
                   </p>
-                ) : <div className="mt-3 flex gap-2">
+                ) : <div className="mt-2.5 flex gap-2">
                   <span className="rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600">
                     호실 {buildingUnits.length}
                   </span>
@@ -123,7 +125,7 @@ export function BuildingsPage({ buildings, units, contracts, today, reload }: Bu
               {b.address?.trim() && (
                 // 카드 버튼 안에 링크를 넣을 수 없어 카드 오른쪽 아래에 겹쳐 둔다
                 <a href={naverMapUrl(b.address)} target="_blank" rel="noopener noreferrer"
-                  className="absolute bottom-4 right-4 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-gray-700 shadow-sm ring-1 ring-gray-200 transition hover:text-blue-700 hover:ring-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  className="absolute bottom-3 right-4 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-gray-700 shadow-sm ring-1 ring-gray-200 transition hover:text-blue-700 hover:ring-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
                   <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-green-600" /> 지도<span className="sr-only">에서 {b.name} 위치 보기 (새 탭)</span>
                 </a>
               )}
