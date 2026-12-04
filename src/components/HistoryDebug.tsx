@@ -17,7 +17,7 @@ let uploadTimer: number | undefined;
 function upload() {
   window.clearTimeout(uploadTimer);
   uploadTimer = window.setTimeout(() => {
-    void supabase.rpc('site_admin_debug_log', { p_lines: read(), p_user_agent: navigator.userAgent });
+    void supabase.rpc('site_admin_debug_log', { p_lines: read(), p_user_agent: navigator.userAgent }).then(() => undefined, () => undefined);
   }, 1000);
 }
 function write(line: string) {
