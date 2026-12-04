@@ -241,17 +241,21 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
     /*
      * 대시보드에서 뒤로 가기를 바로 종료로 쓰지 않도록, 첫 터치 때 대시보드 위에 '종료 대기' 칸을 하나 더 쌓는다.
      * 뒤로 가서 그 칸이 빠지면 "한 번 더 누르면 종료" 안내를 띄우고, 그 상태에서 한 번 더 누르면 앱이 닫힌다.
-     * (브라우저는 사용자의 터치 없이 쌓은 기록 칸을 뒤로 가기에서 건너뛰므로, 반드시 터치할 때 쌓는다.)
+     * 크롬은 사용자 동작 없이 쌓은 기록 칸을 뒤로 가기에서 건너뛴다. 터치는 손가락을 뗄 때(pointerup·click)
+     * 사용자 동작으로 인정되므로 그때, 그리고 실제로 인정된 상태(userActivation.isActive)에서만 쌓는다.
      */
-    const armExitGuard = (event: PointerEvent) => {
+    const armExitGuard = (event: PointerEvent | MouseEvent) => {
       // PC 마우스는 제외: 휴대폰 터치나 홈 화면에 설치한 앱에서만
-      if (event.pointerType !== 'touch' && !window.matchMedia('(display-mode: standalone)').matches) return;
+      const pointerType = 'pointerType' in event ? event.pointerType : '';
+      if (pointerType === 'mouse' || (pointerType !== 'touch' && pointerType !== 'pen' && !window.matchMedia('(display-mode: standalone)').matches)) return;
+      if (navigator.userActivation && !navigator.userActivation.isActive) return;
       const current = window.history.state as { hmTab?: Tab; hmMenu?: boolean; hmContract?: string; hmGuard?: boolean } | null;
       if (exitGuardArmed.current || current?.hmGuard || current?.hmMenu || current?.hmContract || (current?.hmTab ?? 'dashboard') !== 'dashboard') return;
       exitGuardArmed.current = true;
       window.history.pushState({ hmTab: 'dashboard', hmGuard: true }, '');
     };
-    window.addEventListener('pointerdown', armExitGuard, { capture: true });
+    window.addEventListener('pointerup', armExitGuard, { capture: true });
+    window.addEventListener('click', armExitGuard, { capture: true });
     const onPop = (event: PopStateEvent) => {
       const next = event.state as { hmTab?: Tab; hmMenu?: boolean; hmContract?: string; hmGuard?: boolean } | null;
       if (exitGuardArmed.current && !next?.hmGuard && !next?.hmMenu && !next?.hmContract && (next?.hmTab ?? 'dashboard') === 'dashboard') {
@@ -268,7 +272,8 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
-      window.removeEventListener('pointerdown', armExitGuard, { capture: true });
+      window.removeEventListener('pointerup', armExitGuard, { capture: true });
+      window.removeEventListener('click', armExitGuard, { capture: true });
       window.clearTimeout(exitHintTimer.current);
     };
   }, [showTab]);
