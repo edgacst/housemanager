@@ -35,6 +35,20 @@
 .tinted-card .tint-accent { color: var(--card-accent); }
 .tinted-card .tint-divider { border-color: var(--card-edge); }
 
+/*
+ * 휴대폰 상태 표시줄(시계·배터리)과 겹치지 않게: 화면을 상태 표시줄 밑까지 그리는 기기(갤럭시 크롬 등)에서는
+ * 그 높이만큼 위를 비우고, 그 자리를 머리글 색 띠로 덮는다. 상태 표시줄이 없는 PC에서는 0이라 아무 변화가 없다.
+ */
+body { padding-top: env(safe-area-inset-top); }
+body::before {
+  content: ''; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top);
+  background: #ffffff; z-index: 70; pointer-events: none;
+}
+html:has(.marketing-site) body::before { background: #123f5f; }
+html:has(.site-admin) body::before { background: #07182d; }
+html:has(.auth-screen) body::before { background: #2563eb; }
+@media print { body { padding-top: 0; } body::before { display: none; } }
+
 @media screen {
   html:has(.landlord-app, .marketing-site) { scrollbar-gutter: stable; }
   html:has(.feature-details-page) { overflow-anchor: none; }

@@ -23,7 +23,7 @@ export function ScrollTopButton() {
 
   return (
     <button type="button" onClick={toTop} aria-label="맨 위로" title="맨 위로" tabIndex={shown ? 0 : -1} aria-hidden={!shown}
-      className={`fixed bottom-20 right-4 z-40 grid size-11 place-items-center rounded-full bg-slate-900/85 text-white shadow-lg ring-2 ring-white/70 backdrop-blur transition duration-200 hover:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:bottom-6 sm:right-6 sm:size-12 ${shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'}`}>
+      className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-11 place-items-center rounded-full bg-slate-900/85 text-white shadow-lg ring-2 ring-white/70 backdrop-blur transition duration-200 hover:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:bottom-6 sm:right-6 sm:size-12 ${shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'}`}>
       <ArrowUp size={20} aria-hidden="true" />
     </button>
   );

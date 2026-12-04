@@ -48,7 +48,7 @@ export function SiteAdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-[#10233a]">
+    <div className="site-admin min-h-screen bg-slate-50 text-[#10233a]">
       <header className="bg-[#07182d] text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7">
           <a href="/admin" className="flex items-center gap-2 font-bold"><ShieldCheck size={21} aria-hidden="true" className="text-[#79ebde]" /> 하우스매니저 운영</a>

@@ -17,7 +17,7 @@ const roles = {
 
 export function AuthScreen({ role, initialMode = 'signin', admin = false }: { role: PortalRole; initialMode?: Mode; admin?: boolean }) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-600 to-blue-800 flex flex-col justify-center px-4 py-12">
+    <div className="auth-screen min-h-screen bg-gradient-to-b from-blue-600 to-blue-800 flex flex-col justify-center px-4 py-12">
       <div className="mx-auto w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 backdrop-blur">

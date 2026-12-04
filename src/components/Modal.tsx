@@ -30,14 +30,14 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center pt-[env(safe-area-inset-top)] sm:items-center">
       <button
         aria-hidden="true"
         tabIndex={-1}
         className="absolute inset-0 bg-gray-900/50"
         onClick={onClose}
       />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-t-2xl sm:rounded-2xl shadow-xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] rounded-t-2xl sm:pb-0 sm:rounded-2xl shadow-xl">
         <div className="sticky top-0 bg-white flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 id={titleId} className="text-lg font-bold text-gray-900">{title}</h2>
           <button

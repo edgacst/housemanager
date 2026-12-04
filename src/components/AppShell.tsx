@@ -348,7 +348,7 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
   return (
     <div className="landlord-app min-h-screen bg-gray-50 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-0">
       {/* 상단 헤더 (PC) */}
-      <header className="sticky top-0 z-40 hidden sm:block border-b border-gray-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-[env(safe-area-inset-top)] z-40 hidden sm:block border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 lg:px-6">
           <a href="/" aria-label="하우스매니저 서비스 소개" className="flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
@@ -380,10 +380,10 @@ function LandlordApp({ siteAdmin, team }: { siteAdmin: boolean; team: TeamContex
         </div>
       </header>
 
-      {team.is_member && <div className="sticky top-16 z-30 hidden sm:block"><TeamMemberBar team={team} /></div>}
+      {team.is_member && <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 hidden sm:block"><TeamMemberBar team={team} /></div>}
 
       {/* 모바일 헤더 */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-gray-200 bg-white/95 px-4 backdrop-blur sm:hidden">
+      <header className="sticky top-[env(safe-area-inset-top)] z-40 flex h-14 items-center justify-between border-b border-gray-200 bg-white/95 px-4 backdrop-blur sm:hidden">
         <a href="/" aria-label="하우스매니저 서비스 소개" className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600">
             <Building2 className="h-4 w-4 text-white" />
