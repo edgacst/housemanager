@@ -4,6 +4,7 @@ import { Button, Field, Input, Select } from '@/components/forms';
 import { PLAN_LABELS, saveAccountPlan, usageText, type AccountPlan, type PlanId } from '@/lib/accountPlan';
 import { formatDate } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { signupSourceLabel } from '@/lib/signupSource';
 
 const pageSize = 20;
 const memberTypes = { personal: '개인회원', business: '사업자 회원', tenant: '세입자', staff: '팀원' } as const;
@@ -16,6 +17,8 @@ interface Member {
   member_type: keyof typeof memberTypes;
   is_site_admin: boolean;
   created_at: string | null;
+  signup_source: string | null;
+  signup_campaign: string | null;
   plan: AccountPlan;
   subscription: { max_buildings: number | null; max_units: number | null; max_members: number | null; max_storage_gb: number | null; note: string } | null;
   usage: { buildings: number; units: number };
@@ -81,6 +84,8 @@ export function AdminMembers() {
         {keyword && <Button type="button" variant="ghost" onClick={() => { setTerm(''); load(''); }}>초기화</Button>}
       </form>
 
+      <SignupSources />
+
       {notice && <p role="status" className="mt-3 rounded-lg bg-white px-3 py-2 text-sm font-medium text-[#14655f] ring-1 ring-[#14655f]/20">{notice}</p>}
       {!list && <p role="status" className="py-6 text-sm text-slate-600">회원 목록을 불러오는 중입니다.</p>}
       {list === 'forbidden' && <p role="alert" className="py-6 text-sm text-slate-700">운영 관리자 권한이 필요합니다.</p>}
@@ -118,6 +123,7 @@ export function AdminMembers() {
                       <p className="break-keep font-medium">{memberTypes[member.member_type]}</p>
                       {member.is_site_admin && <p className="mt-0.5 text-xs font-semibold text-[#14655f]">운영 관리자</p>}
                       <time dateTime={member.created_at ?? undefined} className="mt-1 block text-xs text-slate-600 sm:hidden"><span className="sr-only">가입일 </span>{joined}</time>
+                      {member.signup_source && <span className="sm:hidden"><SourceTag member={member} /></span>}
                     </td>
                     <td className="px-3 py-3 align-top">
                       {member.member_type === 'tenant' || member.member_type === 'staff' ? <span className="text-xs text-slate-500">{member.member_type === 'staff' ? '소속 회사 요금제' : '해당 없음'}</span> : <>
@@ -130,7 +136,8 @@ export function AdminMembers() {
                         </button>
                       </>}
                     </td>
-                    <td className="hidden px-3 py-3 text-slate-600 sm:table-cell"><time dateTime={member.created_at ?? undefined}>{joined}</time></td>
+                    <td className="hidden px-3 py-3 text-slate-600 sm:table-cell"><time dateTime={member.created_at ?? undefined}>{joined}</time>
+                      {member.signup_source && <SourceTag member={member} />}</td>
                   </tr>,
                   deleting === member.id && (
                     <tr key={`${member.id}-delete`}>
@@ -294,5 +301,57 @@ function DeleteMember({ member, onCancel, onDeleted }: { member: Member; onCance
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </form>
+  );
+}
+
+function SourceTag({ member }: { member: Member }) {
+  return (
+    <span className="mt-1 inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700" title="가입 유입 경로">
+      {signupSourceLabel(member.signup_source)}{member.signup_campaign ? ` · ${member.signup_campaign}` : ''}
+    </span>
+  );
+}
+
+const sourcePeriods = [[7, '7일'], [30, '30일'], [90, '90일'], [0, '전체']] as const;
+
+/** 가입 유입 경로 집계: 어느 광고·매체를 보고 가입했는지 */
+function SignupSources() {
+  const [days, setDays] = useState<number>(30);
+  const [rows, setRows] = useState<{ source: string; count: number }[] | 'error' | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setRows(null);
+    void supabase.rpc('site_admin_signup_sources', { p_days: days }).then(({ data, error }) => {
+      if (alive) setRows(error ? 'error' : (data as { source: string; count: number }[]));
+    });
+    return () => { alive = false; };
+  }, [days]);
+  const total = Array.isArray(rows) ? rows.reduce((sum, row) => sum + row.count, 0) : 0;
+  return (
+    <section aria-labelledby="signup-sources-title" className="mt-4 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="signup-sources-title" className="font-bold">가입 유입 경로 <span className="text-xs font-normal text-slate-500">(대표 회원 기준)</span></h3>
+        <div role="group" aria-label="기간" className="flex gap-1">
+          {sourcePeriods.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${days === value ? 'bg-[#14655f] text-white' : 'bg-slate-100 text-slate-700'}`}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {rows === null && <p role="status" className="mt-3 text-sm text-slate-600">불러오는 중입니다.</p>}
+      {rows === 'error' && <p role="alert" className="mt-3 text-sm text-slate-700">유입 경로를 불러오지 못했습니다.</p>}
+      {Array.isArray(rows) && (rows.length === 0 ? <p className="mt-3 text-sm text-slate-600">이 기간에 가입한 회원이 없습니다.</p> : (
+        <ul className="mt-3 space-y-2">
+          {rows.map((row) => (
+            <li key={row.source} className="grid grid-cols-[7.5rem_1fr_4.5rem] items-center gap-2 text-sm">
+              <span className="truncate font-medium">{row.source === 'unknown' ? '기록 없음(이전 가입)' : signupSourceLabel(row.source)}</span>
+              <span className="h-2.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-[#14655f]" style={{ width: `${(row.count / total) * 100}%` }} /></span>
+              <span className="text-right tabular-nums text-slate-700">{row.count}명 <span className="text-xs text-slate-500">{Math.round((row.count / total) * 100)}%</span></span>
+            </li>
+          ))}
+        </ul>
+      ))}
+      <p className="mt-3 break-keep text-xs text-slate-500">광고 링크에 꼬리표를 붙이면 매체별로 집계됩니다. 예: houserent365.com/?from=youtube · ?from=naver · ?from=tiktok · ?from=instagram (캠페인 구분은 &amp;c=winter)</p>
+    </section>
   );
 }

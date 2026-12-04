@@ -5,6 +5,7 @@ import { tenantAccountRequest } from '@/lib/managedTenant';
 import { portalPaths, type PortalRole } from '@/lib/portalEntry';
 import { Button, Field, Input } from '@/components/forms';
 import { PasswordInput } from '@/components/PasswordInput';
+import { signupSourceMeta } from '@/lib/signupSource';
 
 type Mode = 'signin' | 'signup';
 const membershipTypes = { personal: '개인회원', business: '사업자 회원' } as const;
@@ -93,6 +94,7 @@ export function AuthForm({ role, initialMode = 'signin', showModeSwitch = true, 
           options: {
             data: {
               portal_role: role,
+              ...signupSourceMeta(),
               ...(chooseMembership ? { account_type: membershipType, contact_phone: phone } : {}),
               ...(businessSignup ? { company_name: company, business_registration_number: registrationNumber } : {}),
             },

@@ -4,9 +4,11 @@ import App from './App.tsx';
 import { UpdateBanner } from './components/UpdateBanner';
 import './index.css';
 import { captureInstallPrompt } from './lib/appInstall';
+import { captureSignupSource } from './lib/signupSource';
 
 // 설치 안내 창 신호는 앱이 뜨자마자 한 번만 오므로 화면을 그리기 전에 받아 둔다.
 captureInstallPrompt();
+captureSignupSource();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
