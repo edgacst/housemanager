@@ -119,14 +119,16 @@ function BoardListView({ search }: { search: string }) {
                           <StatusBadge status={row.status} />
                           {row.hidden && <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><EyeOff size={12} aria-hidden="true" /> 숨김</span>}
                         </span>
-                        <span className="mt-1 flex items-center gap-1.5 font-semibold text-[#10233a]">
-                          {row.secret && <Lock size={14} aria-label="비밀글" className="shrink-0 text-slate-500" />}
-                          <span className="min-w-0 truncate">{row.title ?? '비밀글입니다'}</span>
-                          {row.reply_count > 0 && <span className="shrink-0 text-sm font-bold text-[#14655f]">[{row.reply_count}]</span>}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-slate-500">
+                        <span className="mt-1 flex items-center gap-3">
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5 font-semibold text-[#10233a]">
+                            {row.secret && <Lock size={14} aria-label="비밀글" className="shrink-0 text-slate-500" />}
+                            <span className="min-w-0 truncate">{row.title ?? '비밀글입니다'}</span>
+                            {row.reply_count > 0 && <span className="shrink-0 text-sm font-bold text-[#14655f]">[{row.reply_count}]</span>}
+                          </span>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-slate-500">
                           {row.author_label}{row.mine && ' (나)'} · <time dateTime={row.created_at}>{boardShortDate.format(new Date(row.created_at))}</time>
                           <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-white px-1.5 py-px align-middle font-semibold tabular-nums text-slate-600 ring-1 ring-slate-200"><Eye size={11} aria-hidden="true" /><span className="sr-only">조회 </span>{row.view_count.toLocaleString('ko-KR')}</span>
+                          </span>
                         </span>
                       </span>
                     </a>
