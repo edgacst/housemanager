@@ -5,7 +5,7 @@ import { Modal } from '@/components/Modal';
 import { useAuth } from '@/lib/auth';
 import {
   deviceNoticeLabels, devicePushStatus, disableDevicePush, enableDevicePush, fetchDeviceNotices, rememberPushOptOut, restoreDevicePush,
-  markDeviceNoticeRead, markDeviceNoticesRead, syncDeviceAppBadge, testDevicePush, type DeviceNoticeKind, type DeviceNoticeSnapshot, type DevicePushStatus,
+  markDeviceNoticeRead, markDeviceNoticesRead, syncDeviceAppBadge, type DeviceNoticeKind, type DeviceNoticeSnapshot, type DevicePushStatus,
 } from '@/lib/devicePush';
 
 const descriptions: Record<DevicePushStatus, string> = {
@@ -91,7 +91,7 @@ function AccountNotifications({ account, onOpen, opensSomewhere }: { account: st
     return () => { cancelled = true; controller.abort(); };
   }, [open, loadInbox]);
 
-  async function change(action: 'enable' | 'disable' | 'test') {
+  async function change(action: 'enable' | 'disable') {
     if (busy) return;
     setBusy(true);
     setError('');
@@ -106,11 +106,6 @@ function AccountNotifications({ account, onOpen, opensSomewhere }: { account: st
         await disableDevicePush();
         rememberPushOptOut(account, true);
         setStatus('off');
-      }
-      if (action === 'test') {
-        const queued = await testDevicePush();
-        setNotice(queued ? '테스트 알림을 요청했습니다. 잠시 후 PC 알림을 확인해 주세요.' : '등록 상태를 확인하거나 1분 뒤 다시 시도해 주세요.');
-        if (queued) await loadInbox();
       }
     } catch (err) {
       setError(err instanceof DOMException ? '브라우저 알림 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
@@ -155,10 +150,7 @@ function AccountNotifications({ account, onOpen, opensSomewhere }: { account: st
           {!status && !error && <p role="status" className="text-sm text-gray-600">이 기기의 알림 설정을 확인하는 중입니다.</p>}
           <div className="flex flex-wrap gap-2">
             {status === 'off' && <Button type="button" disabled={busy} onClick={() => change('enable')}>알림 켜기</Button>}
-            {status === 'on' && <>
-              <Button type="button" variant="secondary" disabled={busy} onClick={() => change('test')}>테스트 알림</Button>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => change('disable')}>알림 끄기</Button>
-            </>}
+            {status === 'on' && <Button type="button" variant="secondary" disabled={busy} onClick={() => change('disable')}>알림 끄기</Button>}
           </div>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {notice && <p role="status" className="text-sm text-blue-900">{notice}</p>}
