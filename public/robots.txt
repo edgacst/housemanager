@@ -1,0 +1,14 @@
+# 하우스매니저: 소개·요금·사용설명서 같은 공개 페이지만 검색에 노출한다. 회원 화면은 수집하지 않는다.
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /tenant
+Disallow: /admin
+Disallow: /team
+Disallow: /team-invite
+Disallow: /reset-password
+Disallow: /verify
+Disallow: /auth/
+Disallow: /rest/
+
+Sitemap: https://houserent365.com/sitemap.xml
