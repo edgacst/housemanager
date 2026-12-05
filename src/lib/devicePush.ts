@@ -77,6 +77,30 @@ export async function devicePushStatus(): Promise<DevicePushStatus> {
   return subscription && await ownsSubscription(subscription) ? 'on' : 'off';
 }
 
+/** 사용자가 이 기기에서 [알림 끄기]를 직접 누른 계정인지 (그 계정은 다시 로그인해도 저절로 켜지 않는다). */
+const optOutKey = (account: string) => `hm-push-off:${account}`;
+export function rememberPushOptOut(account: string, off: boolean) {
+  try { if (off) localStorage.setItem(optOutKey(account), '1'); else localStorage.removeItem(optOutKey(account)); } catch { /* 저장소를 못 쓰면 기억하지 않는다 */ }
+}
+
+/**
+ * 로그아웃하면 이 기기의 알림 등록을 지우므로(다른 사람이 같은 기기를 쓸 때를 위해), 다시 로그인했을 때
+ * 브라우저가 이미 알림을 허용한 상태라면 묻지 않고 조용히 다시 등록한다. 직접 끈 계정은 건드리지 않는다.
+ */
+export async function restoreDevicePush(account: string): Promise<boolean> {
+  try {
+    if (!browserSupportsPush() || !publicKey || Notification.permission !== 'granted') return false;
+    if (localStorage.getItem(optOutKey(account))) return false;
+    // 페이지를 막 열었을 때는 서비스 워커가 아직 준비 중일 수 있어 최대 10초 기다린다.
+    const ready = await Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise<boolean>((done) => setTimeout(() => done(false), 10000))]);
+    if (!ready) return false;
+    if (await devicePushStatus() === 'on') return false;
+    return await enableDevicePush() === 'on';
+  } catch {
+    return false;
+  }
+}
+
 export async function enableDevicePush(): Promise<DevicePushStatus> {
   if (!browserSupportsPush()) return 'unsupported';
   if (!publicKey) return 'unconfigured';

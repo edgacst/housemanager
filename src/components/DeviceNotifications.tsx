@@ -4,7 +4,7 @@ import { Button } from '@/components/forms';
 import { Modal } from '@/components/Modal';
 import { useAuth } from '@/lib/auth';
 import {
-  deviceNoticeLabels, devicePushStatus, disableDevicePush, enableDevicePush, fetchDeviceNotices,
+  deviceNoticeLabels, devicePushStatus, disableDevicePush, enableDevicePush, fetchDeviceNotices, rememberPushOptOut, restoreDevicePush,
   markDeviceNoticeRead, markDeviceNoticesRead, syncDeviceAppBadge, testDevicePush, type DeviceNoticeKind, type DeviceNoticeSnapshot, type DevicePushStatus,
 } from '@/lib/devicePush';
 
@@ -76,6 +76,11 @@ function AccountNotifications({ account, onOpen, opensSomewhere }: { account: st
     if (inbox) syncDeviceAppBadge(account, inbox.unread, inbox.revision);
   }, [account, inbox]);
 
+  // 다시 로그인했을 때: 이미 알림을 허용한 브라우저면 [알림 켜기]를 또 누르지 않아도 되게 한다.
+  useEffect(() => {
+    void restoreDevicePush(account).then((restored) => { if (restored) setStatus('on'); });
+  }, [account]);
+
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
@@ -92,9 +97,14 @@ function AccountNotifications({ account, onOpen, opensSomewhere }: { account: st
     setError('');
     setNotice('');
     try {
-      if (action === 'enable') setStatus(await enableDevicePush());
+      if (action === 'enable') {
+        const next = await enableDevicePush();
+        setStatus(next);
+        if (next === 'on') rememberPushOptOut(account, false);
+      }
       if (action === 'disable') {
         await disableDevicePush();
+        rememberPushOptOut(account, true);
         setStatus('off');
       }
       if (action === 'test') {
