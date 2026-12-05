@@ -2,12 +2,13 @@
 // 빌드된 화면(dist)을 내보내며 /auth/v1, /rest/v1, /local/v1 요청을 각 서비스로 넘긴다.
 // HTTPS는 앞단의 Caddy가 맡고, 이 서버는 127.0.0.1에서만 듣는다.
 import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createServer, request as httpRequest } from 'node:http';
 import { delimiter, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTenantAccountService } from './tenant-account-service.mjs';
+import { htmlForPage } from './page-meta.mjs';
 import { createArrearsReminders, loadMailServerConfig } from './arrears-reminders.mjs';
 import { loadPushKeys, startDevicePush } from './device-push.mjs';
 import { createLocalBackup, listLocalBackups, localBackupDirectory } from './local-backup.mjs';
@@ -131,6 +132,16 @@ function serveFile(req, res) {
     file = join(distRoot, 'index.html');
   }
   const ext = extname(file).toLowerCase();
+  // 공개 페이지(소개·요금·사용설명서 등)는 주소에 맞는 제목·설명을 넣어 보낸다.
+  if (file === join(distRoot, 'index.html')) {
+    const page = htmlForPage(readFileSync(file, 'utf8'), pathname);
+    if (page) {
+      const body = Buffer.from(page);
+      res.writeHead(200, { ...securityHeaders, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-length': body.length });
+      res.end(req.method === 'HEAD' ? undefined : body);
+      return;
+    }
+  }
   const immutable = file.startsWith(join(distRoot, 'assets') + sep);
   const cache = immutable ? 'public, max-age=31536000, immutable'
     : ['.html', '.webmanifest'].includes(ext) || file.endsWith('app-worker.js') ? 'no-cache' : 'public, max-age=3600';
